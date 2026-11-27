@@ -1,5 +1,6 @@
 import React from 'react';
-import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
+import { Spec } from '../../-test.ui.ts';
+import { Color, css, D, Dev, Keyboard, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 type Storage = {
   debug?: boolean;
@@ -22,7 +23,10 @@ const defaults: Storage = {
  * Types:
  */
 export type DebugProps = { debug: DebugSignals; style?: t.CssInput };
-export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
+export type DebugSignals = ReturnType<typeof hostSignals>;
+type Channel = 'subject' | 'footer';
+type Preferences = { [K in keyof Required<Storage>]: t.Signal<Storage[K]> };
+const harnessSelector = '[data-component="@sys/ui-dev:Harness"]';
 
 /**
  * Signals:
@@ -39,16 +43,62 @@ export async function createDebugSignals() {
     textFooter: s(snap.textFooter),
     overflow: s(snap.overflow),
     maxLines: s(snap.maxLines),
+  };
+  const p = props;
+  const hosts = new WeakMap<t.DevCtx, DebugSignals>();
+  const attached = new Set<DebugSignals>();
+  const { attach } = Spec.attachments({
+    shared() {
+      using setup = new DisposableStack();
+      setup.defer(Signal.effect(() => {
+        store.change((d) => {
+          d.theme = p.theme.value;
+          d.debug = p.debug.value;
+          d.textSubject = p.textSubject.value;
+          d.textFooter = p.textFooter.value;
+          d.overflow = p.overflow.value;
+          d.maxLines = p.maxLines.value;
+        });
+      }));
+      setup.use(Keyboard.on('Escape', (e) => {
+        if (e.event.stage !== 'Down' || e.event.code !== 'Escape') return;
+        const footer = escapeTarget(attached);
+        if (!footer) return;
+        footer.focus();
+        e.consume();
+      }));
+      const resources = setup.move();
+      return () => resources.dispose();
+    },
+  });
+
+  function host(ctx: t.DevCtx) {
+    let debug = hosts.get(ctx);
+    if (!debug) {
+      debug = hostSignals(props);
+      hosts.set(ctx, debug);
+    }
+    return debug;
+  }
+
+  function activate(debug: DebugSignals) {
+    attached.add(debug);
+    return () => void (attached.delete(debug));
+  }
+
+  return { props, host, attach, activate };
+}
+
+function hostSignals(preferences: Preferences) {
+  const s = Signal.create;
+  // Debug reset clears the binding signals, not React's mounted-editor identity.
+  const mounted: Partial<Record<Channel, t.Monaco.Editor>> = {};
+  const props = {
+    ...preferences,
     stateSubject: s<t.EditorPrompt.State>(),
     stateFooter: s<t.EditorPrompt.State>(),
     editorSubject: s<t.Monaco.Editor>(),
     editorFooter: s<t.Monaco.Editor>(),
-  };
-  const p = props;
-  const api = {
-    props,
-    listen,
-    reset,
   };
 
   function listen() {
@@ -56,25 +106,50 @@ export async function createDebugSignals() {
   }
 
   function reset() {
-    Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
-    p.editorSubject.value = undefined;
-    p.editorFooter.value = undefined;
-    p.stateSubject.value = undefined;
-    p.stateFooter.value = undefined;
+    Signal.walk(props, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.textSubject = p.textSubject.value;
-      d.textFooter = p.textFooter.value;
-      d.overflow = p.overflow.value;
-      d.maxLines = p.maxLines.value;
-    });
-  });
+  function mount(channel: Channel, editor: t.Monaco.Editor) {
+    mounted[channel] = editor;
+    editorSignal(channel).value = editor;
+  }
 
-  return api;
+  function unmount(channel: Channel, editor: t.Monaco.Editor) {
+    if (mounted[channel] !== editor) return;
+    delete mounted[channel];
+    editorSignal(channel).value = undefined;
+    const state = channel === 'subject' ? props.stateSubject : props.stateFooter;
+    state.value = undefined;
+  }
+
+  function editorSignal(channel: Channel) {
+    return channel === 'subject' ? props.editorSubject : props.editorFooter;
+  }
+
+  return {
+    props,
+    listen,
+    reset,
+    mount,
+    unmount,
+    get footer() {
+      return mounted.footer;
+    },
+  };
+}
+
+function escapeTarget(attached: ReadonlySet<DebugSignals>) {
+  const eligible = [...attached].flatMap(({ footer }) => {
+    const node = footer?.getDomNode();
+    if (!footer || !node?.isConnected) return [];
+    return [{ footer, node }];
+  });
+  if (eligible.length === 1) return eligible[0]?.footer;
+  // Resolve focus against the full harness, including its debug panel.
+  return eligible.find(({ node }) => {
+    const host = node.closest(harnessSelector);
+    return host && node.ownerDocument.activeElement?.closest(harnessSelector) === host;
+  })?.footer;
 }
 
 const Styles = {
