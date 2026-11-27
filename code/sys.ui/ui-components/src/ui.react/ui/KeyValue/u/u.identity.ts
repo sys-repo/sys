@@ -19,6 +19,6 @@ export function toDuplicateIds(items: readonly t.KeyValue.Item[]): ReadonlySet<s
   return duplicates;
 }
 
-function isStableId(id: unknown): id is string {
+export function isStableId(id: unknown): id is string {
   return Is.string(id) && !Is.blank(id);
 }

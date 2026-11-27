@@ -2,6 +2,7 @@ import React from 'react';
 
 import { Color, css, D, type t } from './common.ts';
 import { toCssSize, toFont, toLayout, toProjectionAnimation, toReorderModel } from './u/mod.ts';
+import { toDuplicateIds } from './u/u.identity.ts';
 import { useCursorArrivalCue } from './m.Cursor/u/use.arrival.ts';
 import { applyCursorFill, isCursorRootFocused } from './m.Cursor/u/u.affordance.ts';
 import { toNavigationHandler, toNavigationRootProps } from './m.Cursor/u/u.navigation.ts';
@@ -102,6 +103,13 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
   };
 
   if (reorderModel && onReorderChange) {
+    const rootScope: t.ObjectPath = [];
+    const duplicateIds = props.cursor && props.cursor.enabled !== false
+      ? toDuplicateIds(items)
+      : undefined;
+    const cursorBoundary = duplicateIds
+      ? (item: t.KeyValue.Item) => toCursorBoundary(item, renderContext, rootScope, duplicateIds)
+      : undefined;
     return (
       <ReorderList
         style={style}
@@ -115,14 +123,14 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         cursorRootRef={cursorRootRef}
         cursorCurrentFill={cursorCurrentFill}
         cursorArrival={cursorArrival}
-        cursorBoundary={(item) => toCursorBoundary(item, renderContext, [])}
+        cursorBoundary={cursorBoundary}
         cursorRootFocusHandlers={cursorRootFocusHandlers}
         renderItem={(item, cursor) => renderRootItem(item, renderContext, cursor)}
       />
     );
   }
 
-  const elRows = renderItems(items, renderContext);
+  const elRows = renderItems(items, renderContext, []);
 
   return (
     <div
