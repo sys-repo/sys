@@ -1,7 +1,7 @@
+import { KeyValue } from '../KeyValue/mod.ts';
 import { css, D, Is, type t } from './common.ts';
 import { newest, shownCount } from './u.ts';
 import { Count } from './ui.Value.Count.tsx';
-import { EmptyValue } from './ui.Value.Empty.tsx';
 import { Items } from './ui.Value.Items.tsx';
 
 type Props<E extends t.EventWithKind> = Omit<t.EventsView.ValueProps<E>, 'disclosure'> & {
@@ -18,7 +18,7 @@ export function ValueContent<E extends t.EventWithKind>(props: Props<E>) {
 
 function renderContent<E extends t.EventWithKind>(props: Props<E>) {
   const { items, renderItem, mode = D.mode, tail, theme, panel } = props;
-  if (items.length === 0) return mode === 'list' ? null : <EmptyValue />;
+  if (items.length === 0) return mode === 'list' ? null : <KeyValue.EmptyValue />;
 
   const shown = shownCount(items.length, tail);
   if (mode === 'list') return <Items items={newest(items, shown)} renderItem={renderItem} />;

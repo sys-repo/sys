@@ -4,11 +4,13 @@ import { Cursor } from './m.Cursor/mod.ts';
 import { fromObject } from './u/mod.ts';
 import { KeyValue as UI } from './ui.tsx';
 import { ActionButton } from './ui/ui.ActionButton.tsx';
+import { EmptyValue } from './ui/ui.EmptyValue.tsx';
 
 /** Key-value renderer with switches and object conversion helpers. */
 export const KeyValue: t.KeyValue.Lib = {
   UI,
   ActionButton,
+  EmptyValue,
   Cursor,
   Switches,
   fromObject,

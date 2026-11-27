@@ -1,6 +1,5 @@
 import { LuMemoryStick } from 'react-icons/lu';
 import { Anchor, Bullet, Color, css, D, Is, KeyValue, type t } from './common.ts';
-import { EmptyValue } from './ui.EmptyValue.tsx';
 
 /** Conceptual references used in the sample README. */
 const references = {
@@ -29,12 +28,16 @@ export function AccountService(
     </span>
   );
   const rows: t.KeyValue.Item.Row[] = [
-    { id: 'accounts', k: key('accounts'), v: counts?.accounts ?? <EmptyValue /> },
-    { id: 'passkeys', k: key('passkeys'), v: counts?.registeredPasskeys ?? <EmptyValue /> },
+    { id: 'accounts', k: key('accounts'), v: counts?.accounts ?? <KeyValue.EmptyValue /> },
+    {
+      id: 'passkeys',
+      k: key('passkeys'),
+      v: counts?.registeredPasskeys ?? <KeyValue.EmptyValue />,
+    },
     {
       id: 'valid-sessions',
       k: key('sessions', 'Valid'),
-      v: counts?.validSessions ?? <EmptyValue />,
+      v: counts?.validSessions ?? <KeyValue.EmptyValue />,
     },
   ];
   const items: t.KeyValue.Item[] = rows.map((row) => ({ ...row, userSelect: 'text' }));

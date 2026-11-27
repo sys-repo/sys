@@ -2,7 +2,6 @@ import { KeyValue } from '../KeyValue/mod.ts';
 import { D, type t } from './common.ts';
 import { EventsLabel } from './ui.Label.Events.tsx';
 import { ValueContent } from './ui.Value.Content.tsx';
-import { EmptyValue } from './ui.Value.Empty.tsx';
 import { useDisclosure } from './use.Disclosure.ts';
 
 export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<E>) {
@@ -31,7 +30,7 @@ function toRows<E extends t.EventWithKind>(
     {
       k: labels?.latest ?? 'latest event',
       v: !latest
-        ? <EmptyValue />
+        ? <KeyValue.EmptyValue />
         : renderItem
         ? <ValueContent items={[latest]} mode='list' renderItem={renderItem} />
         : latest.kind,

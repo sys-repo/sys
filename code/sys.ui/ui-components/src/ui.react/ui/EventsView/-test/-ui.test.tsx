@@ -28,6 +28,13 @@ function rendered(root: Element) {
 describe('EventsView', () => {
   DomMock.init({ beforeAll, afterAll });
 
+  it('no occurrences → latest and count both report absence', async () => {
+    using res = await TestReact.render(
+      <EventsView.UI items={[]} labels={{ latest: 'Latest', events: 'Count' }} />,
+    );
+    expect(res.container.textContent).to.eql('Latest—Count—');
+  });
+
   it('label and count disclose the same bounded window of supplied occurrences', async () => {
     const older = Array.from({ length: 997 }, () => ({ kind: 'sample:ready' } as const));
     const items = Object.freeze([...older, observed, observed, finished]);
@@ -205,8 +212,11 @@ describe('EventsView', () => {
       const value = (
         <EventsView.Value {...props} mode='list' renderItem={(e) => <em>{e.kind}</em>} />
       );
-      using res = await TestReact.render(<KeyValue.UI items={[{ k: 'History', v: value }]} />);
-      expect(rendered(res.container)).to.eql(expected);
+      const history = <section aria-label='History entries'>{value}</section>;
+      using res = await TestReact.render(<KeyValue.UI items={[{ k: 'History', v: history }]} />);
+      const entries = within(res.container).getByRole('region', { name: 'History entries' });
+      if (expected.length === 0) expect(entries.textContent).to.eql('');
+      else expect(rendered(entries)).to.eql(expected);
       expect(res.container.querySelector(button)).to.eql(null);
       expect(res.container.querySelectorAll('[data-component$=":KeyValue"]').length).to.eql(1);
     }

@@ -127,7 +127,7 @@ describe('passkey specimen ownership', () => {
       using sidebar = await TestReact.render(await owner.sidebar());
       const counts = (root: HTMLElement) => valueCell(root, 'Total accounts').textContent;
       const accounts = () => [counts(subject.container), counts(sidebar.container)];
-      expect(accounts()).to.eql(['-', '-']);
+      expect(accounts()).to.eql(['—', '—']);
       React.act(() => reply.resolve());
       await Time.waitFor(async () => {
         await React.act(() => Time.wait(0));
@@ -164,7 +164,7 @@ describe('passkey specimen ownership', () => {
         return !!section.querySelector('[role="img"][aria-label="Accounts API: available"]');
       });
       for (const label of ['Total accounts', 'Total passkeys', 'Valid sessions']) {
-        expect(valueCell(section, label).textContent).to.eql('-');
+        expect(valueCell(section, label).textContent).to.eql('—');
       }
     }
     expect(valueCell(subject.container, 'Authentication').textContent).to.eql('Signed out');

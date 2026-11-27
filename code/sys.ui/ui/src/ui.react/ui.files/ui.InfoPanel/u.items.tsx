@@ -23,7 +23,8 @@ export function toItems(input: Input): t.KeyValue.Item[] {
       items.push({ id: 'title', kind: 'title', v: title(input, fields) });
     }
     if (field === 'status') {
-      items.push({ id: 'status', k: 'status', v: snapshot?.status ?? '-', mono: true });
+      const v = snapshot?.status ?? <KeyValue.EmptyValue />;
+      items.push({ id: 'status', k: 'status', v, mono: true });
     }
     if (field === 'transport' && canShowTransport(input)) {
       items.push({

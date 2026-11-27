@@ -1,6 +1,5 @@
-import { css, type t } from './common.ts';
+import { css, KeyValue, type t } from './common.ts';
 import { actionLabel } from './u.actions.ts';
-import { EmptyValue } from './ui.EmptyValue.tsx';
 
 /** Stable announcement for the latest supplied result. */
 export const Result: t.FC<t.Passkey.ResultProps> = (props) => {
@@ -36,7 +35,7 @@ export const Result: t.FC<t.Passkey.ResultProps> = (props) => {
     >
       {result
         ? `${actionLabel(result.action)} — ${labels[result.kind]}: ${result.summary}`
-        : <EmptyValue />}
+        : <KeyValue.EmptyValue />}
     </div>
   );
 };

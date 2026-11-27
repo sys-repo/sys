@@ -94,7 +94,7 @@ export function buttons(container: HTMLElement): HTMLElement[] {
 }
 
 /** Find a text leaf without depending on its tag, generated classes or wrapper depth. */
-export function textElement(container: HTMLElement, text: string): HTMLElement {
+export function textElement(container: Element, text: string): HTMLElement {
   const el = [...container.querySelectorAll<HTMLElement>('*')].find((el) =>
     el.childElementCount === 0 && el.textContent === text
   );

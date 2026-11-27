@@ -12,6 +12,8 @@ export declare namespace KeyValue {
   export type Lib = {
     readonly UI: React.FC<Props>;
     readonly ActionButton: React.FC<ActionButton.Props>;
+    /** Muted placeholder for an explicitly absent value. */
+    readonly EmptyValue: React.FC;
     readonly Cursor: Cursor.Lib;
     readonly Switches: Switches.Lib;
     fromObject: FromObject;

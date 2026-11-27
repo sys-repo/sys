@@ -1,5 +1,4 @@
 import { Anchor, Bullet, Color, css, D, KeyValue, type t } from './common.ts';
-import { EmptyValue } from './ui.EmptyValue.tsx';
 import { Operation } from './ui.Operation.tsx';
 import { Result } from './ui.Result.tsx';
 import { Warning } from './ui.Warning.tsx';
@@ -37,7 +36,9 @@ export const Status: t.FC<t.Passkey.StatusProps> = (props) => {
     {
       id: 'principal',
       k: key('Principal', references.principal),
-      v: authentication.kind === 'signed-in' ? value(authentication.principal) : <EmptyValue />,
+      v: authentication.kind === 'signed-in'
+        ? value(authentication.principal)
+        : <KeyValue.EmptyValue />,
     },
   ];
   if (authentication.kind === 'signed-in') {

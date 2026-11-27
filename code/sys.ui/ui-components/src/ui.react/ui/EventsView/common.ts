@@ -11,5 +11,4 @@ export const D = {
   name,
   displayName: Pkg.toString(pkg, name, false),
   mode: 'count' satisfies t.EventsView.Mode,
-  emptyOpacity: 0.5 satisfies t.Percent,
 } as const;

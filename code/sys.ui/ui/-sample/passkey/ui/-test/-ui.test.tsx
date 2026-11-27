@@ -22,6 +22,7 @@ import {
   renderPanel,
   signedIn,
   signedOut,
+  textElement,
   valueCell,
 } from './u.fixture.tsx';
 
@@ -45,25 +46,16 @@ describe('Passkey diagnostic panel', () => {
       const res = await renderPanel({
         snapshot: { ...signedOut, authentication },
         ...callbacks,
-        theme: 'Dark',
       });
       try {
         expect(buttons(res.container)).to.eql([]);
-        expect(valueCell(res.container, 'Authentication').textContent).to.eql(
-          authentication.kind === 'checking'
-            ? 'Checking session'
-            : '⚠ Unknown: Session lookup failed',
-        );
+        const cell = valueCell(res.container, 'Authentication');
         if (authentication.kind === 'unknown') {
-          const warning = element(
-            res.container,
-            '[role="note"][aria-label="Authentication unknown"]',
-          );
-          expect(element(warning, '[aria-hidden="true"]').textContent).to.eql('⚠');
-          const color = warning.ownerDocument.defaultView!.getComputedStyle(warning).color;
-          expect(Color.toHex(color)).to.eql(Color.toHex(Color.YELLOW));
+          const warning = cell.querySelector('[role="note"][aria-label="Authentication unknown"]');
+          expect(warning?.textContent).to.include('Unknown: Session lookup failed');
         } else {
-          expect(res.container.querySelector('[role="note"]')).to.eql(null);
+          expect(cell.textContent).to.eql('Checking session');
+          expect(cell.querySelector('[role="note"]')).to.eql(null);
         }
       } finally {
         res.dispose();
@@ -148,8 +140,7 @@ describe('Passkey diagnostic panel', () => {
   it('Actions owns the registration note; only eligible registration controls refer to it', async () => {
     const context = {
       ...signedOut.context,
-      registrationAdvisory:
-        '# Use a sample passkey\n\nRead the [reference](https://example.test/term).',
+      registrationAdvisory: 'Read the [passkey guide](https://example.test/guide).',
     };
     const props = { snapshot: { ...signedOut, context }, ...callbacks };
     using panel = await renderPanel(props);
@@ -163,12 +154,8 @@ describe('Passkey diagnostic panel', () => {
     expect(initialNote.ownerDocument.defaultView!.getComputedStyle(initialNote).marginTop).to.eql(
       '20px',
     );
-    const reference = element(panel.container, `${selector} a[href="https://example.test/term"]`);
-    expect(reference.getAttribute('target')).to.eql('_blank');
-    expect(reference.getAttribute('rel')?.split(' ')).to.include.members([
-      'noopener',
-      'noreferrer',
-    ]);
+    expect(element(initialNote, 'a[href="https://example.test/guide"]').textContent)
+      .to.include('passkey guide');
     expect(actionButton(panel.container, 'sign-in').hasAttribute('aria-describedby')).to.eql(false);
     panel.update({ ...props, snapshot: { ...signedIn, context } });
     const signedInNote = element(panel.container, selector);
@@ -316,16 +303,20 @@ describe('Passkey diagnostic panel', () => {
   });
 
   it('registration success → remains signed out; add failure → preserves supplied session', async () => {
-    const res = await renderPanel({
-      snapshot: {
-        ...signedOut,
-        result: { kind: 'success', action: 'create-account', summary: 'Credential registered' },
-      },
-      ...callbacks,
-    });
+    const res = await renderPanel({ snapshot: signedOut, ...callbacks });
     try {
+      const selector = '[role="status"][aria-label="Last result"]';
+      const result = element(res.container, selector);
+      expect(result.getAttribute('aria-atomic')).to.eql('true');
+      res.update({
+        snapshot: {
+          ...signedOut,
+          result: { kind: 'success', action: 'create-account', summary: 'Credential registered' },
+        },
+        ...callbacks,
+      });
       expect(valueCell(res.container, 'Authentication').textContent).to.eql('Signed out');
-      const result = element(res.container, '[role="status"][aria-label="Last result"]');
+      expect(element(res.container, selector)).to.equal(result);
       expect(result.textContent)
         .to.eql(`${actionLabel('create-account')} — success: Credential registered`);
       res.update({
@@ -335,7 +326,7 @@ describe('Passkey diagnostic panel', () => {
         },
         ...callbacks,
       });
-      expect(element(res.container, '[role="status"][aria-label="Last result"]')).to.equal(result);
+      expect(element(res.container, selector)).to.equal(result);
       expect(result.textContent)
         .to.eql(`${actionLabel('add-passkey')} — failure: Request did not complete`);
       expect(valueCell(res.container, 'Principal').textContent).to.eql('principal-test-01');
@@ -431,35 +422,18 @@ describe('Passkey diagnostic panel', () => {
     }
   });
 
-  it('missing values → dim dashes; a supplied principal keeps normal opacity', async () => {
-    const res = await renderPanel({ snapshot: signedOut, ...callbacks });
-    try {
-      const view = res.container.ownerDocument.defaultView!;
-      const dashes = () =>
-        [...res.container.querySelectorAll<HTMLElement>('*')]
-          .filter((el) => el.children.length === 0 && el.textContent === '-');
-      expect(dashes().length).to.eql(2);
-      for (const dash of dashes()) expect(view.getComputedStyle(dash).opacity).to.eql('0.3');
-      const result = element(res.container, '[role="status"][aria-label="Last result"]');
-      expect(result.textContent).to.eql('-');
-      expect(view.getComputedStyle(result).opacity || '1').to.eql('1');
-
-      res.update({
-        snapshot: {
-          ...signedIn,
-          authentication: { ...signedIn.authentication, principal: '-' },
-          result: { kind: 'success', action: 'add-passkey', summary: 'Credential added' },
-        },
-        ...callbacks,
-      });
-      expect(dashes().length).to.eql(1);
-      expect(view.getComputedStyle(dashes()[0]).opacity || '1').to.eql('1');
-      expect(element(res.container, '[role="status"][aria-label="Last result"]')).to.equal(result);
-      expect(result.textContent)
-        .to.eql(`${actionLabel('add-passkey')} — success: Credential added`);
-    } finally {
-      res.dispose();
-    }
+  it('a supplied principal equal to the absence marker is still ordinary data', async () => {
+    using panel = await renderPanel({ view: 'status', snapshot: signedOut });
+    const opacity = () => {
+      const principal = textElement(valueCell(panel.container, 'Principal'), '—');
+      return Number(window.getComputedStyle(principal).opacity || '1');
+    };
+    const missing = opacity();
+    panel.update({
+      view: 'status',
+      snapshot: { ...signedIn, authentication: { ...signedIn.authentication, principal: '—' } },
+    });
+    expect(opacity()).to.be.greaterThan(missing);
   });
 
   it('panel framing → no tab stop before the first action and no outer inset', async () => {

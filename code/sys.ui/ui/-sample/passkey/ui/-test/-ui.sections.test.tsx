@@ -158,7 +158,7 @@ describe('Passkey diagnostic sections', () => {
     using res = await renderPanel({ snapshot: signedIn, service });
     const block = element(res.container, '[data-passkey-service]');
     expect(textWithoutHidden(block).trim()).to.match(
-      /^Account Service\s*Total accounts\s*-\s*Total passkeys\s*-\s*Valid sessions\s*-$/,
+      /^Account Service\s*Total accounts\s*—\s*Total passkeys\s*—\s*Valid sessions\s*—$/,
     );
     const links = [...block.querySelectorAll('a')];
     expect(links.map((link) => [link.textContent, link.href])).to.eql([
@@ -168,7 +168,7 @@ describe('Passkey diagnostic sections', () => {
     ]);
     expect(links.map((link) => link.target)).to.eql(['_blank', '_blank', '_blank']);
     expect(valueCell(res.container, 'Authentication').textContent).to.eql('Signed in');
-    expect(valueCell(res.container, 'Last result').textContent).to.eql('-');
+    expect(valueCell(res.container, 'Last result').textContent).to.eql('—');
   });
 
   it('authentication cue follows the session even when the action outcome suggests otherwise', async () => {
