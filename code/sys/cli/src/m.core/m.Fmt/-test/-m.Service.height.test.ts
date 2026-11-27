@@ -1,7 +1,14 @@
-import { describe, expect, it, Str, type t } from '../../../-test.ts';
+import { c, describe, expect, it, Str, type t } from '../../../-test.ts';
 import { Fmt, stripAnsi } from '../../mod.ts';
 import { formatListWith } from '../m/m.Service.ts';
-import type { composeServiceText, ServiceTextPart } from '../u.service/u.layout.ts';
+import {
+  type composeServiceText,
+  serviceLayout,
+  type ServiceTextPart,
+} from '../u.service/u.layout.ts';
+
+const OSC8_LINK_PREFIX = '\x1b]8;;';
+const OSC_STRING_TERMINATOR = '\x1b\\';
 
 const services: t.CliFormat.Service.Input[] = ['A', 'B'].map((name) => ({
   name,
@@ -18,8 +25,8 @@ describe('Cli.Fmt.Service height', () => {
     const [a, moduleA, urlA, rule, b, moduleB, urlB] = full.split('\n');
     expect(stripAnsi(a)).to.eql('service   A');
     expect(stripAnsi(b)).to.eql('service   B');
-    expect(urlA).to.include('\x1b]8;;https://a.test/');
-    expect(urlB).to.include('\x1b]8;;https://b.test/');
+    expect(urlA).to.include(`${OSC8_LINK_PREFIX}https://a.test/`);
+    expect(urlB).to.include(`${OSC8_LINK_PREFIX}https://b.test/`);
     const expected = [
       [],
       [a + Fmt.omission(' +1 more')],
@@ -88,7 +95,7 @@ describe('Cli.Fmt.Service height', () => {
     expect(render(7)).to.eql(full);
     expect(stripAnsi(full)).to.include('invalid URL');
     const four = render(4);
-    expect(four).to.include(`\x1b]8;;${href}\x1b\\`);
+    expect(four).to.include(`${OSC8_LINK_PREFIX}${href}${OSC_STRING_TERMINATOR}`);
     expect(four).not.to.include('invalid URL');
     expect(stripAnsi(four).split('\n')[1]).to.match(/^ url +ftp:\/\/files\.test\/$/);
     const three = render(3);
@@ -97,7 +104,7 @@ describe('Cli.Fmt.Service height', () => {
        url      ftp://files.test/
       service   B
     `));
-    expect(three).not.to.include('\x1b]8;;');
+    expect(three).not.to.include(OSC8_LINK_PREFIX);
     expect(stripAnsi(render(2))).to.eql(Str.dedent(`
       service   A
       service   B
@@ -123,11 +130,10 @@ describe('Cli.Fmt.Service height', () => {
     expect(stripAnsi(render(50))).to.contain(' capabilities    list');
     for (const width of [12, 50]) {
       for (const maxRows of [undefined, 6]) {
-        const lines = render(width, maxRows).split('\n');
-        const column = Fmt.Text.Width.measure(stripAnsi(lines[0]).split('A')[0]);
-        const prefixes = lines.filter((line) => line.includes('\x1b]8;;')).map((line) =>
-          stripAnsi(line.split('\x1b]8;;')[0])
-        );
+        const output = render(width, maxRows);
+        const [title] = output.split('\n', 1);
+        const column = Fmt.Text.Width.measure(stripAnsi(title).split('A')[0]);
+        const prefixes = textBeforeHyperlinks(output).map(stripAnsi);
         expect(prefixes.map((prefix) => Fmt.Text.Width.measure(prefix))).to.eql(
           Array(4).fill(column),
         );
@@ -149,9 +155,52 @@ describe('Cli.Fmt.Service height', () => {
     for (const width of [3, 4, 5, 6]) expect(render(marked, width)).to.eql(render(input, width));
 
     const line = render(marked, 7).split('\n')[1];
-    const [prefix, value] = line.split(`\x1b]8;;${href}\x1b\\`);
+    const [prefix, value] = line.split(`${OSC8_LINK_PREFIX}${href}${OSC_STRING_TERMINATOR}`);
     expect(stripAnsi(prefix).slice(-4)).to.eql(' ⦿  ');
     expect(Fmt.Text.Width.measure(value)).to.eql(2);
+  });
+
+  it('moves the fit boundary with the destination marker footprint', () => {
+    const labels = ['service', ' url'];
+    expect(serviceLayout(labels, 7, 4)).to.eql(serviceLayout(labels, 7));
+    expect(serviceLayout(labels, 8, 4)).to.eql({
+      labelWidth: 1,
+      reserve: 6,
+      valueWidth: 2,
+      markerLane: true,
+    });
+  });
+
+  it('uses the active ANSI style for each marker without moving the URL column', () => {
+    const previous = c.getColorEnabled();
+    const [a, b] = services;
+    const urlDisplay = { mark: () => true };
+    const inputs: t.CliFormat.Service.Input[] = [
+      { ...a, urlDisplay },
+      {
+        ...b,
+        urlDisplay,
+        status: { ...b.status!, details: [{ label: 'detail', value: 'text' }] },
+        presentation: {
+          formatDetail() {
+            c.setColorEnabled(false);
+            return undefined;
+          },
+        },
+      },
+    ];
+    try {
+      c.setColorEnabled(true);
+      const styledMarker = `${c.cyan('⦿')}  `;
+      const plainMarker = '⦿  ';
+      const output = Fmt.Service.formatList(inputs, { width: 44, urlHyperlinks: true });
+      const [first, second] = textBeforeHyperlinks(output);
+      expect(first.slice(-styledMarker.length)).to.eql(styledMarker);
+      expect(second.slice(-plainMarker.length)).to.eql(plainMarker);
+      expect(Fmt.Text.Width.measure(first)).to.eql(Fmt.Text.Width.measure(second));
+    } finally {
+      c.setColorEnabled(previous);
+    }
   });
 
   it('drops suffix lines of either column without mistaking authored blanks for spacing', () => {
@@ -222,3 +271,9 @@ describe('Cli.Fmt.Service height', () => {
     for (const limit of [-1, NaN, Infinity]) expect(render(limit)).to.eql('');
   });
 });
+
+function textBeforeHyperlinks(output: string): string[] {
+  return output.split('\n')
+    .filter((line) => line.includes(OSC8_LINK_PREFIX))
+    .map((line) => line.split(OSC8_LINK_PREFIX, 1)[0]);
+}

@@ -239,6 +239,16 @@ export declare namespace CliFormat {
       readonly format: Format.Method;
       /** Format service URLs in caller-supplied order. */
       readonly formatList: FormatList.Method;
+      /** Render a marker for a caller-selected browser destination. */
+      readonly destinationMarker: () => DestinationMarker;
+    };
+
+    /** A prefix for a visible URL, separate from the URL text and any hyperlink. */
+    export type DestinationMarker = {
+      /** Styled glyph followed by spacing. */
+      readonly text: string;
+      /** Terminal cells occupied by the prefix, excluding ANSI codes. */
+      readonly cells: number;
     };
 
     /** A URL split into display text and its original address. */

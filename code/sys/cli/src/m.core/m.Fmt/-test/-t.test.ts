@@ -449,6 +449,14 @@ type CanonicalFormatterProof = [
   >,
   Assert<
     Exact4<
+      t.CliFormat.ServiceUrl.DestinationMarker,
+      t.Cli.Fmt.ServiceUrl.DestinationMarker,
+      CliFormatFromT.ServiceUrl.DestinationMarker,
+      CliFromT.Fmt.ServiceUrl.DestinationMarker
+    >
+  >,
+  Assert<
+    Exact4<
       t.CliFormat.ServiceUrl.DisplayHostname.Method,
       t.Cli.Fmt.ServiceUrl.DisplayHostname.Method,
       CliFormatFromT.ServiceUrl.DisplayHostname.Method,

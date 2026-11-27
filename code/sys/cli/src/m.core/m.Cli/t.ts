@@ -500,6 +500,8 @@ export declare namespace Cli {
       export type Lib = t.CliFormat.ServiceUrl.Lib;
       /** A URL split into display text and its original address. */
       export type Part = t.CliFormat.ServiceUrl.Part;
+      /** A prefix for a visible URL, separate from the URL text and any hyperlink. */
+      export type DestinationMarker = t.CliFormat.ServiceUrl.DestinationMarker;
 
       /**
        * Hostname display, including IPv4 loopback spelling.

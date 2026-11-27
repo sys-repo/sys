@@ -72,11 +72,12 @@ export function composeServiceText(parts: readonly ServiceTextPart[], underline:
 }
 
 /** Choose label and value column widths for the whole service list. */
-export function serviceLayout(labels: string[], width: number | undefined, marked: boolean) {
+export function serviceLayout(labels: string[], width: number | undefined, markerCells?: number) {
   const natural = Text.Width.max(labels);
-  // Keep one label cell and two value cells (source plus ellipsis) beside the four-cell gutter.
-  const markerLane = marked && (width === undefined || width >= 7);
-  const gap = markerLane ? 4 : width !== undefined && width < 4 ? 0 : 3;
+  const markedGap = 1 + (markerCells ?? 0);
+  // Keep one label cell and two value cells (source plus ellipsis) beside the gutter.
+  const markerLane = markerCells !== undefined && (width === undefined || width >= markedGap + 3);
+  const gap = markerLane ? markedGap : width !== undefined && width < 4 ? 0 : 3;
   const labelWidth = width === undefined
     ? natural
     : Math.min(natural, Math.floor((width - gap) / 2));

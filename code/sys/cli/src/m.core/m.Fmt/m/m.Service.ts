@@ -26,6 +26,7 @@ import {
 import { serviceUrlValue, serviceUrlValues } from '../u.service/u.url.ts';
 import type { composeUrlPart, ServiceUrlAdmission } from '../u.service/u.url.prepare.ts';
 import { displayPath } from './m.Path.ts';
+import { DESTINATION_MARKER_CELLS, ServiceUrl } from './m.ServiceUrl.ts';
 
 type WriteLine = (line: string, hasSource?: boolean) => void;
 type Row = {
@@ -53,7 +54,6 @@ type PhysicalLinesOptions = {
 };
 
 const DEPS: Dependencies = { terminal, size };
-const URL_MARKER_CELLS = 3; // Glyph and two trailing spaces.
 
 /**
  * Format service status as text without printing or managing the service.
@@ -87,9 +87,9 @@ export function formatListWith(
   }
   const labels = sections.flatMap(({ rows }) => rows.flatMap((row) => row.label));
   const marked = sections.some(({ rows }) => rows.some((row) => row.marked));
-  const layout = serviceLayout(labels, width, marked);
+  const layout = serviceLayout(labels, width, marked ? DESTINATION_MARKER_CELLS : undefined);
   const fitRow = (row: Row): FittedRow => {
-    const mark = row.marked && layout.markerLane ? `${c.cyan('⦿')}  ` : '';
+    const mark = row.marked && layout.markerLane ? ServiceUrl.destinationMarker() : undefined;
     const pair = budget.pair(layout.reserve, mark);
     const color: ServiceColor = row.kind === 'title' ? 'green' : 'dim';
     const style = { color, compose, check: pair.checkLabel };
@@ -419,11 +419,11 @@ function createBudget() {
       assertOutputCodeUnits(urls + length);
       urls += length;
     },
-    pair(reserve: number, marker: string) {
+    pair(reserve: number, marker?: t.CliFormat.ServiceUrl.DestinationMarker) {
       const left: string[] = [];
       const right: string[] = [];
       let markerCells = 0;
-      const netCost = marker ? marker.length - URL_MARKER_CELLS : 0;
+      const netCost = marker ? marker.text.length - marker.cells : 0;
       // Check each line's padded size before storing it.
       return {
         checkLabel(length: number, cells: number) {
@@ -447,12 +447,12 @@ function createBudget() {
         },
         value(line: string, hasSource = false) {
           // Only single-line URL rows can consume the gap.
-          const mark = hasSource ? marker : '';
-          markerCells = mark ? URL_MARKER_CELLS : 0;
+          const mark = hasSource ? marker : undefined;
+          markerCells = mark?.cells ?? 0;
           const length = line.length + (mark ? netCost : 0);
           if (right.length < left.length) addOutput(length);
           else addLine(reserve + length);
-          right.push(mark + line);
+          right.push((mark?.text ?? '') + line);
         },
         finish() {
           const lines = fittedPairLines(left, right, reserve - markerCells);
