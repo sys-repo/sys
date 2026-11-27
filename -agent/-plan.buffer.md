@@ -5,17 +5,7 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
-@sys.driver-vite
-open-target-marker.plan.md
-- [ ] feat(cli): share the browser destination marker for service URLs
-- [ ] feat(driver-vite): mark the dev URL opened by the keyboard shortcut
 
-
-
-@sys.cli
-keyboard-delivery.plan.md
-- [x] 93637936e test(cli): pin buffered keyboard delivery without a wake-up key
-- [x] dbdad01e7 fix(driver-vite): use managed keyboard input for dev shortcuts
 
 @sys.ui-components
 event-view.plan.md
@@ -34,7 +24,8 @@ event-view.plan.md
 - [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
 - [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
 - [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
-- [ ] refactor(ui-components): render expanded EventsView occurrences as aligned KeyValue rows
+- [ ] refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [ ] refactor(ui-components): show expanded EventsView history at full width
 - [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
 
