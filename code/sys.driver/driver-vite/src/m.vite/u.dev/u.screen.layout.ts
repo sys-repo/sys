@@ -171,7 +171,7 @@ const wrangle = {
     const output = wrangle.outputDir(args);
     return [
       '',
-      ViteScreenLayout.serviceUrl(args.url, metadataColumn, width),
+      ViteScreenLayout.serviceUrl(args.url, metadataColumn, width, { mark: true }),
       `${indent}${c.green('↑')}`,
       metadataRow({
         label: 'input',
@@ -213,11 +213,15 @@ const wrangle = {
           left: Cli.Fmt.Keyboard.command({
             label: 'open',
             keys: ['o'],
+            keyColor: 'cyan',
             context: 'browser',
           }),
           right: quit,
         },
-        { left: Cli.Fmt.Keyboard.command({ label: 'open', keys: ['o'] }), right: quit },
+        {
+          left: Cli.Fmt.Keyboard.command({ label: 'open', keys: ['o'], keyColor: 'cyan' }),
+          right: quit,
+        },
       ],
     });
     if (!row) return [];

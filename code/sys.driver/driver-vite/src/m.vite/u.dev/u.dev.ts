@@ -64,6 +64,7 @@ export async function devWithDeps(input: t.Vite.Dev.Args, deps: t.ViteDevDeps = 
     };
     rollback = disposeChild;
     let screen: t.ViteDev.Screen.Reporter | undefined;
+    let readyUrl: string | undefined;
     const { life, signal, ownInputRelease } = createDevLifecycle({
       proc,
       until: input.until,
@@ -78,7 +79,7 @@ export async function devWithDeps(input: t.Vite.Dev.Args, deps: t.ViteDevDeps = 
         versionLink: input.versionLink,
         dist,
         paths,
-        url: ready.url,
+        url: () => readyUrl ?? ready.url(),
         output,
         logLines,
         until: life.dispose$,
@@ -100,6 +101,8 @@ export async function devWithDeps(input: t.Vite.Dev.Args, deps: t.ViteDevDeps = 
       elapsed: Time.elapsed(startedAt).msec,
     }, { level: 1 });
     end({ port, resolvedUrl, elapsed: Time.elapsed(startedAt).msec });
+    // The ready screen and keyboard use the same resolved destination from here on.
+    readyUrl = resolvedUrl;
     screen?.ready();
 
     const keyboard = createKeyboard({

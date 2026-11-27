@@ -110,7 +110,7 @@ describe('DevScreen', () => {
       const href = 'http://127.0.0.1:1234/';
       const expected = Cli.Fmt.ServiceUrl.format(
         { href: href as t.StringUrl },
-        { origin: 'highlight' },
+        { origin: 'highlight', ipv4Loopback: 'exact' },
       );
       const raw = DevScreen.toString({
         identity: pkg(),
@@ -120,8 +120,28 @@ describe('DevScreen', () => {
         ...frame(80),
       });
 
-      expect(raw).to.include(expected);
-      expect(stripAnsi(raw)).to.include(stripAnsi(expected));
+      expect(raw).to.include(`${c.cyan('⦿')}  ${expected}`);
+    });
+
+    it('preserves empty URL delimiters without restoring user info to the ready display', () => {
+      const render = (url: string) =>
+        stripAnsi(DevScreen.toString({
+          identity: pkg(),
+          paths: paths(),
+          url,
+          lines: [],
+          ...frame(80),
+        }));
+      const origin = 'http://127.0.0.1:1234';
+      for (const suffix of ['/?', '/#', '/?#', '/?#section', '/?q=x#']) {
+        const href = `${origin}${suffix}`;
+        expect(render(href).split('\n').map((row) => row.trim())).to.include(`⦿  ${href}`);
+      }
+
+      const withUserInfo = render('http://fixture-user:fixture-pass@127.0.0.1:1234/?#');
+      expect(withUserInfo).to.include(`${origin}/`);
+      expect(withUserInfo).not.to.include('fixture-');
+      expect(withUserInfo).not.to.include('⦿');
     });
 
     it('renders one compound identity across startup, ready, and width pressure', () => {
@@ -178,7 +198,7 @@ describe('DevScreen', () => {
       const outputLine = rows.find((line) => line.includes('output')) ?? '';
 
       expectRowsBounded(text, width);
-      expect(urlLine.trim()).to.eql('http://localhost:12345/');
+      expect(urlLine.trim()).to.eql('⦿  http://localhost:12345/');
       expect(inputLine).to.include('src/');
       expect(inputLine).to.include('…');
       expect(inputLine).to.include('.html');
@@ -222,6 +242,27 @@ describe('DevScreen', () => {
       expect(text).to.not.include(' out  one');
       expect(text).to.not.include(' out  two');
       expect(text).to.include(' err  warn');
+    });
+
+    it('marks a clipped URL only when a source cell survives', () => {
+      const render = (width: number) =>
+        DevScreen.toString({
+          identity: pkg(),
+          paths: paths(),
+          url: 'http://localhost:1234/',
+          lines: [],
+          ...frame(width),
+        });
+      const omitted = render(5);
+      const clipped = render(6);
+      const omission = c.dim(c.gray('…'));
+
+      expect(render(4)).not.to.include('⦿');
+      expect(stripAnsi(omitted).split('\n')).to.include('    …');
+      expect(omitted).not.to.include('⦿');
+      expect(omitted.split('\n')).to.include(`    ${omission}`);
+      expect(stripAnsi(clipped).split('\n')).to.include(' ⦿  h…');
+      expect(clipped.split('\n')).to.include(` ${c.cyan('⦿')}  h${omission}`);
     });
 
     it('keeps startup and ready output physically bounded in tiny viewports', () => {
@@ -416,6 +457,10 @@ describe('DevScreen', () => {
             expect(outputLine.indexOf('output')).to.eql(metadataColumn);
           }
 
+          expect(startup).not.to.include('⦿');
+          expect(readyLines).to.include(
+            `${' '.repeat(metadataColumn - 3)}⦿  http://localhost:1234/`,
+          );
           expect(logLine).to.eql(` ${sequence}  out  line-${sequence}`);
           expect(readyLines[0].indexOf('0.0.0')).to.eql(width - '0.0.0'.length);
         }
@@ -680,7 +725,8 @@ describe('DevScreen', () => {
         });
       const wide = render(120, 40);
       const wideLines = stripAnsi(wide).split('\n');
-      const compactLines = stripAnsi(render(25, 40)).split('\n');
+      const compact = render(25, 40);
+      const compactLines = stripAnsi(compact).split('\n');
       const omitted = stripAnsi(render(15, 40));
       const short = stripAnsi(render(120, 10));
       const output = DevOutputLog.create({ maxLines: 1 });
@@ -699,8 +745,12 @@ describe('DevScreen', () => {
         c.dim(c.gray(Cli.Fmt.hr({ width: 120, weight: 'dashed' }))),
       );
       expect(wideLines.at(-2)).to.eql('┄'.repeat(120));
-      expect(wide).to.include(c.dim(c.gray('open:')));
-      expect(wide).to.include(c.bold(c.white('q')));
+      for (const frame of [wide, compact]) {
+        const footer = frame.split('\n').at(-1);
+        expect(footer).to.include(c.dim(c.gray('open:')));
+        expect(footer).to.include(c.bold(c.cyan('o')));
+        expect(footer).to.include(c.bold(c.white('q')));
+      }
       expect(wideLines.at(-1)).to.include('open: o (browser)');
       expect(wideLines.at(-1)).to.include('quit: q');
       expect(compactLines.at(-1)).to.eql('open: o           quit: q');
