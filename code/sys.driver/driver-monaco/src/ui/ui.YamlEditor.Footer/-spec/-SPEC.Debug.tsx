@@ -1,5 +1,5 @@
 import React from 'react';
-import { createUiRepo } from '../../-test.ui.ts';
+import { createUiRepo, Spec } from '../../-test.ui.ts';
 import { css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 type P = t.YamlEditorFooterProps;
@@ -60,27 +60,28 @@ export function createDebugSignals() {
     },
   };
   const p = props;
-  const api = {
+  const { attach } = Spec.attachments({
+    shared() {
+      store.change((d) => {
+        d.theme = p.theme.value;
+        d.debug = p.debug.value;
+        d.visible = p.visible.value;
+        d.path = p.path.value;
+        d.errors = p.errors.value as t.Json | undefined;
+        d.crdt.repo = p.crdt.repo.value;
+        d.crdt.visible = p.crdt.visible.value;
+      });
+    },
+  });
+
+  return {
     props,
     repo,
+    attach,
     listen() {
       Signal.listen(props, true);
     },
   };
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.visible = p.visible.value;
-      d.path = p.path.value;
-      d.errors = p.errors.value as t.Json | undefined;
-      d.crdt.repo = p.crdt.repo.value;
-      d.crdt.visible = p.crdt.visible.value;
-    });
-  });
-
-  return api;
 }
 
 const Styles = {

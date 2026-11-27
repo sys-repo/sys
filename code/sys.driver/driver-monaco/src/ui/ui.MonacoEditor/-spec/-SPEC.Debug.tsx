@@ -1,4 +1,5 @@
 import React from 'react';
+import { Spec } from '../../-test.ui.ts';
 import { css, D, Dev, Is, LocalStorage, Obj, Signal, type t, Util } from './common.ts';
 import { SAMPLE_CODE } from './-SAMPLE.ts';
 import { LanguagesList } from './-ui.ts';
@@ -76,29 +77,25 @@ export function createDebugSignals() {
     selectedPath: s<t.ObjectPath>([]),
   };
   const p = props;
-  const api = {
-    props,
-    reset,
-    listen,
-  };
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.render = p.render.value;
-      d.enabled = p.enabled.value;
-      d.readOnly = p.readOnly.value;
-      d.fontSize = p.fontSize.value;
-      d.minimap = p.minimap.value;
-      d.autoFocus = p.autoFocus.value;
-      d.tabSize = p.tabSize.value;
-      d.wordWrap = p.wordWrap.value;
-      d.language = p.language.value;
-      d.placeholder = p.placeholder.value;
-      d.spinning = p.spinning.value;
-      d.contentInset = p.contentInset.value;
-    });
+  const { attach } = Spec.attachments({
+    shared() {
+      store.change((d) => {
+        d.theme = p.theme.value;
+        d.debug = p.debug.value;
+        d.render = p.render.value;
+        d.enabled = p.enabled.value;
+        d.readOnly = p.readOnly.value;
+        d.fontSize = p.fontSize.value;
+        d.minimap = p.minimap.value;
+        d.autoFocus = p.autoFocus.value;
+        d.tabSize = p.tabSize.value;
+        d.wordWrap = p.wordWrap.value;
+        d.language = p.language.value;
+        d.placeholder = p.placeholder.value;
+        d.spinning = p.spinning.value;
+        d.contentInset = p.contentInset.value;
+      });
+    },
   });
 
   function listen() {
@@ -110,7 +107,7 @@ export function createDebugSignals() {
     p.selectedPath.value = [];
   }
 
-  return api;
+  return { props, reset, listen, attach };
 }
 
 const Styles = {

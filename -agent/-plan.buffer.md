@@ -5,6 +5,13 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
+@sys.driver-vite
+open-target-marker.plan.md
+- [ ] feat(cli): share the browser destination marker for service URLs
+- [ ] feat(driver-vite): mark the dev URL opened by the keyboard shortcut
+
+
+
 @sys.cli
 keyboard-delivery.plan.md
 - [x] 93637936e test(cli): pin buffered keyboard delivery without a wake-up key
