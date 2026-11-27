@@ -119,17 +119,17 @@ const perf = {
   },
 
   detailFromBuild(res: SerializedBuild) {
-    const stderr = perf.stripAnsi(res.cmd.output.text.stderr).trim();
-    const stdout = perf.stripAnsi(res.cmd.output.text.stdout).trim();
+    const stderr = perf.stripSgr(res.cmd.output.text.stderr).trim();
+    const stdout = perf.stripSgr(res.cmd.output.text.stdout).trim();
     return stderr || stdout || 'build failed';
   },
 
   detailFromError(error: unknown) {
     const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    return perf.stripAnsi(text);
+    return perf.stripSgr(text);
   },
 
-  stripAnsi(text: string) {
+  stripSgr(text: string) {
     return text.replace(/\u001b\[[0-9;]*m/g, '');
   },
 } as const;
