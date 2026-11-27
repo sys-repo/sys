@@ -12,10 +12,24 @@ keyboard-delivery.plan.md
 
 @sys.ui-components
 event-view.plan.md
-- [ ] chore(ui-components): scaffold EventViewer with the @sys/tmpl UI template
-- [ ] refactor(passkey): retain callback occurrences in the pure specimen
-- [ ] feat(ui-components): render supplied events with count and list modes
-- [ ] feat(passkey): use EventViewer in the Action callbacks readout
+- [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
+- [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
+- [x] 3a4410398 refactor(tmpl): supply Dev from the generated package UI test barrel
+- [x] 0f80bc5d2 refactor(specimens): source Dev from package UI test barrels
+- [x] 28b3ff3b4  refactor(passkey): retain callback occurrences in the pure specimen
+- [x] 55991a168 refactor(ui-components): rename the EventView scaffold to EventsView
+- [x] 80c40cc79 refactor(tmpl): drop the unused DEFAULTS alias from UI scaffolds
+- [x] 5bce8faaa feat(ui-components): add Anchor.Button for inline actions
+- [x] bdc01fe39 feat(ui-components): render supplied events with count and list modes
+- [x] 1b7fba0a2 feat(ui-components): forward aria-expanded and aria-controls on Button
+- [x] db9fb57e7 fix(ui-components): align the KeyValue.ActionButton focus ring with its filled edge
+- [x] 0a7b77610 feat(ui-components): support host-owned EventsView disclosure
+- [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
+- [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
+- [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
+- [ ] refactor(ui-components): render expanded EventsView occurrences as aligned KeyValue rows
+- [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
+- [ ] feat(passkey): use EventsView in the Action callbacks readout
 
 
 
