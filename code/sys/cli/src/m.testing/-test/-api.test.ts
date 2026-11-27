@@ -1,12 +1,15 @@
-import { describe, expect, it } from '../../-test.ts';
+import { describe, expect, expectTypeOf, it } from '../../-test.ts';
 import { Cli } from '../../m.core/mod.ts';
-import { FakeSpinner, withSelectPrompt } from '../mod.ts';
+import type { t } from '../common.ts';
+import { FakeSpinner, TerminalLink, withSelectPrompt } from '../mod.ts';
 
 describe('CLI: testing / API', () => {
-  it('exports the FakeSpinner surface', async () => {
+  it('exports the CLI test helpers', async () => {
     const m = await import('@sys/cli/testing');
 
     expect(m.FakeSpinner).to.equal(FakeSpinner);
+    expect(m.TerminalLink).to.equal(TerminalLink);
+    expectTypeOf(m.TerminalLink).toEqualTypeOf<t.TerminalLink.Lib>();
     expect(m.withSelectPrompt).to.equal(withSelectPrompt);
   });
 

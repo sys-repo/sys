@@ -1,4 +1,4 @@
-import { FakeSpinner } from '@sys/cli/testing';
+import { FakeSpinner, TerminalLink } from '@sys/cli/testing';
 import { Cli, describe, expect, it, Rx, stripAnsi } from '../../-test.ts';
 import type { t } from '../common.ts';
 import { DevOutputLog } from '../u.dev/u.output.ts';
@@ -28,10 +28,10 @@ describe('DevScreen runtime', () => {
         const [title, rule] = frame.split('\n');
         expect(stripAnsi(title).trim().split(/\s+/)).to.eql(pin ? [name, pin] : [name]);
         expect(title.includes(link)).to.eql(pin !== undefined);
-        expect(title.replace(link, '')).not.to.contain('\x1b]8;;');
+        expect(title.replace(link, '')).not.to.contain(TerminalLink.prefix);
         expect(Cli.Fmt.Text.Width.measure(title)).to.be.at.most(width);
         expect(stripAnsi(rule)).to.eql('━'.repeat(width));
-        expect(rule).not.to.contain('\x1b]8;;');
+        expect(rule).not.to.contain(TerminalLink.prefix);
       }
 
       expectHeader(repaints[0], 80, full, version);
@@ -68,9 +68,9 @@ describe('DevScreen runtime', () => {
         for (const frame of runtime.repaints) {
           const [title, rule] = frame.split('\n');
           expect(stripAnsi(title).split(/\s{2,}/)).to.eql(['@sys/example/ui/preview', label]);
-          expect(title).not.to.contain('\x1b]8;;');
-          expect(rule).not.to.contain('\x1b]8;;');
-          if (!options.isTerminal) expect(frame).not.to.contain('\x1b]8;;');
+          expect(title).not.to.contain(TerminalLink.prefix);
+          expect(rule).not.to.contain(TerminalLink.prefix);
+          if (!options.isTerminal) expect(frame).not.to.contain(TerminalLink.prefix);
         }
       }
     });

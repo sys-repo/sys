@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import {
   c,
   Cli,
@@ -531,10 +532,10 @@ describe('DevScreen', () => {
       const missing = renderRow(60, false);
       const clippedRows = [renderRow(24, true, true), renderRow(24, true)];
 
-      expect(missing).to.not.include('\x1b]8;;');
+      expect(missing).to.not.include(TerminalLink.prefix);
       expect(missing).to.include(c.gray(customPaths.app.outDir));
       for (const row of clippedRows) {
-        const label = hyperlinkLabel(row, directoryUrl);
+        const label = TerminalLink.label(row, directoryUrl);
         expect(label).to.not.eql(undefined);
         expect(stripAnsi(label ?? '')).to.include('…');
         expect(label?.startsWith('\x1b[4m\x1b[90m')).to.eql(true);
@@ -631,10 +632,10 @@ describe('DevScreen', () => {
           ...frame(width, 40),
         });
         const row = raw.split('\n').find((line) => stripAnsi(line).includes('output')) ?? '';
-        const digest = hyperlinkLabel(row, manifestUrl);
+        const digest = TerminalLink.label(row, manifestUrl);
         if (!digest) continue;
 
-        const directory = hyperlinkLabel(row, directoryUrl);
+        const directory = TerminalLink.label(row, directoryUrl);
         expect(directory).to.not.eql(undefined);
         expect(stripAnsi(directory ?? '')).to.include('…');
         expect(directory?.startsWith('\x1b[4m\x1b[90m')).to.eql(true);
@@ -919,16 +920,6 @@ function expectRowsBounded(text: string, width: number) {
   text.split('\n').forEach((line) => {
     expect(Cli.Fmt.Text.Width.measure(line) <= width).to.eql(true);
   });
-}
-
-function hyperlinkLabel(input: string, url: URL) {
-  const open = `\x1b]8;;${url.href}\x1b\\`;
-  const close = '\x1b]8;;\x1b\\';
-  const start = input.indexOf(open);
-  if (start < 0) return undefined;
-  const labelStart = start + open.length;
-  const end = input.indexOf(close, labelStart);
-  return end < 0 ? undefined : input.slice(labelStart, end);
 }
 
 function dist(): t.DistPkg {

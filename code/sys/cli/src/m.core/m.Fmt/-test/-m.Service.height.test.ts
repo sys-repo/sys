@@ -1,4 +1,5 @@
 import { c, describe, expect, it, Str, type t } from '../../../-test.ts';
+import { TerminalLink } from '../../../m.testing/mod.ts';
 import { Fmt, stripAnsi } from '../../mod.ts';
 import { formatListWith } from '../m/m.Service.ts';
 import {
@@ -6,9 +7,6 @@ import {
   serviceLayout,
   type ServiceTextPart,
 } from '../u.service/u.layout.ts';
-
-const OSC8_LINK_PREFIX = '\x1b]8;;';
-const OSC_STRING_TERMINATOR = '\x1b\\';
 
 const services: t.CliFormat.Service.Input[] = ['A', 'B'].map((name) => ({
   name,
@@ -25,8 +23,9 @@ describe('Cli.Fmt.Service height', () => {
     const [a, moduleA, urlA, rule, b, moduleB, urlB] = full.split('\n');
     expect(stripAnsi(a)).to.eql('service   A');
     expect(stripAnsi(b)).to.eql('service   B');
-    expect(urlA).to.include(`${OSC8_LINK_PREFIX}https://a.test/`);
-    expect(urlB).to.include(`${OSC8_LINK_PREFIX}https://b.test/`);
+    for (const [row, href] of [[urlA, 'https://a.test/'], [urlB, 'https://b.test/']]) {
+      expect(stripAnsi(TerminalLink.label(row, new URL(href)) ?? '')).to.eql(href);
+    }
     const expected = [
       [],
       [a + Fmt.omission(' +1 more')],
@@ -95,7 +94,7 @@ describe('Cli.Fmt.Service height', () => {
     expect(render(7)).to.eql(full);
     expect(stripAnsi(full)).to.include('invalid URL');
     const four = render(4);
-    expect(four).to.include(`${OSC8_LINK_PREFIX}${href}${OSC_STRING_TERMINATOR}`);
+    expect(TerminalLink.label(four, new URL(href))).not.to.eql(undefined);
     expect(four).not.to.include('invalid URL');
     expect(stripAnsi(four).split('\n')[1]).to.match(/^ url +ftp:\/\/files\.test\/$/);
     const three = render(3);
@@ -104,7 +103,7 @@ describe('Cli.Fmt.Service height', () => {
        url      ftp://files.test/
       service   B
     `));
-    expect(three).not.to.include(OSC8_LINK_PREFIX);
+    expect(three).not.to.include(TerminalLink.prefix);
     expect(stripAnsi(render(2))).to.eql(Str.dedent(`
       service   A
       service   B
@@ -155,9 +154,11 @@ describe('Cli.Fmt.Service height', () => {
     for (const width of [3, 4, 5, 6]) expect(render(marked, width)).to.eql(render(input, width));
 
     const line = render(marked, 7).split('\n')[1];
-    const [prefix, value] = line.split(`${OSC8_LINK_PREFIX}${href}${OSC_STRING_TERMINATOR}`);
+    const [prefix] = textBeforeHyperlinks(line);
+    const label = TerminalLink.label(line, new URL(href));
     expect(stripAnsi(prefix).slice(-4)).to.eql(' ⦿  ');
-    expect(Fmt.Text.Width.measure(value)).to.eql(2);
+    expect(Fmt.Text.Width.measure(label ?? '')).to.eql(2);
+    expect(Fmt.Text.Width.measure(line) - Fmt.Text.Width.measure(prefix)).to.eql(2);
   });
 
   it('moves the fit boundary with the destination marker footprint', () => {
@@ -274,6 +275,6 @@ describe('Cli.Fmt.Service height', () => {
 
 function textBeforeHyperlinks(output: string): string[] {
   return output.split('\n')
-    .filter((line) => line.includes(OSC8_LINK_PREFIX))
-    .map((line) => line.split(OSC8_LINK_PREFIX, 1)[0]);
+    .filter((line) => line.includes(TerminalLink.prefix))
+    .map((line) => line.split(TerminalLink.prefix, 1)[0]);
 }
