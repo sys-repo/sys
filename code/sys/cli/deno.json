@@ -19,7 +19,8 @@
     "./fmt": "./src/m.core/m.Fmt/mod.ts",
     "./fmt/code": "./src/m.core/m.Fmt.Code/mod.ts",
     "./shell": "./src/m.shell/mod.ts",
-    "./testing": "./src/m.testing/mod.ts"
+    "./testing": "./src/m.testing/mod.ts",
+    "./testing/t": "./src/m.testing/t.ts"
   },
   "permissions": {
     "clean": {
@@ -39,4 +40,3 @@
     }
   }
 }
-

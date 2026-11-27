@@ -1,4 +1,4 @@
-import type { t } from './common.ts';
+import type * as t from './t.ts';
 
 const PREFIX = '\x1b]8;;';
 const STRING_TERMINATOR = '\x1b\\';

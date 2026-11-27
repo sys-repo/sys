@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it, type t } from '../../-test.ts';
+import { describe, expect, expectTypeOf, it, type t } from '../../../-test.ts';
 import { FakeSpinner } from '../mod.ts';
 
 describe('CLI: testing / FakeSpinner', () => {

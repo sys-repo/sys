@@ -1,4 +1,4 @@
-import { describe, expect, it } from '../../-test.ts';
+import { describe, expect, it } from '../../../-test.ts';
 import { TerminalLink } from '../mod.ts';
 
 const target = new URL('https://example.test/report');

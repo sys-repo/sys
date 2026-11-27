@@ -1,7 +1,9 @@
+import type * as t from '@sys/cli/testing/t';
 import { describe, expect, expectTypeOf, it } from '../../-test.ts';
 import { Cli } from '../../m.core/mod.ts';
-import type { t } from '../common.ts';
-import { FakeSpinner, TerminalLink, withSelectPrompt } from '../mod.ts';
+import { FakeSpinner } from '../m.FakeSpinner/mod.ts';
+import { TerminalLink } from '../m.TerminalLink/mod.ts';
+import { withSelectPrompt } from '../mod.ts';
 
 describe('CLI: testing / API', () => {
   it('exports the CLI test helpers', async () => {
@@ -9,6 +11,7 @@ describe('CLI: testing / API', () => {
 
     expect(m.FakeSpinner).to.equal(FakeSpinner);
     expect(m.TerminalLink).to.equal(TerminalLink);
+    expectTypeOf(m.FakeSpinner).toEqualTypeOf<t.FakeSpinner.Lib>();
     expectTypeOf(m.TerminalLink).toEqualTypeOf<t.TerminalLink.Lib>();
     expect(m.withSelectPrompt).to.equal(withSelectPrompt);
   });
