@@ -1,5 +1,5 @@
 import React from 'react';
-import { spawnUiRepoWorker } from '../../-test.ui.ts';
+import { spawnUiRepoWorker, Spec } from '../../-test.ui.ts';
 import { Repo } from '../../ui.Repo/mod.ts';
 import {
   Color,
@@ -32,7 +32,6 @@ type Doc = { count?: number };
  * Signals:
  */
 export async function createDebugSignals() {
-  const life = Rx.lifecycle();
   const s = Signal.create;
 
   const store = LocalStorage.immutable<Storage>(STORAGE_KEY.DEV, defaults);
@@ -47,14 +46,25 @@ export async function createDebugSignals() {
     render: s(true),
   };
   const p = props;
-  const api = {
-    life,
-    props,
-    reset,
-    listen,
-    redraw,
-    repo,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      using effects = new DisposableStack();
+      effects.defer(Signal.effect(() => {
+        store.change((d) => {
+          d.theme = p.theme.value;
+          d.debug = p.debug.value;
+        });
+      }));
+
+      const events = repo.events();
+      // Unsubscribe before completing the event lease: debounce flushes on completion.
+      effects.defer(() => events.dispose());
+      const sub = events.$.pipe(Rx.debounceTime(100)).subscribe(redraw);
+      effects.defer(() => sub.unsubscribe());
+      const owned = effects.move();
+      return () => owned.dispose();
+    },
+  });
 
   function listen() {
     Signal.listen(props);
@@ -68,15 +78,7 @@ export async function createDebugSignals() {
     p.rev.value += 1;
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-    });
-  });
-
-  repo.events(life).$.pipe(Rx.debounceTime(100)).subscribe(redraw);
-  return api;
+  return { props, repo, reset, listen, attach };
 }
 
 const Styles = {
