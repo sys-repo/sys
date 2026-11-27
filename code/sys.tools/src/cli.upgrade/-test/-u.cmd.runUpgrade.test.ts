@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { c, Cli, describe, expect, Is, it, type t } from '../../-test.ts';
 import { versionsSuccess } from './u.fixture.ts';
 import { runUpgrade } from '../u.cmd.runUpgrade.ts';
@@ -23,14 +24,15 @@ describe('cli.upgrade.runUpgrade', () => {
     const lines = terminal.split('\n');
     let withoutReleaseLinks = terminal;
     for (const [label, pin, color] of rows) {
-      const row = lines.find((line) => Cli.stripAnsi(line).trimStart().startsWith(label));
+      const row = lines.find((line) => Cli.stripAnsi(line).trimStart().startsWith(label)) ?? '';
       const url = new URL(`https://jsr.io/@sys/tools@${pin}`);
       const link = Cli.Fmt.hyperlink(pin, url, { underline: true });
+      expect(TerminalLink.label(row, url)).to.eql(c.underline(pin));
       expect(row).to.contain(color(link));
       withoutReleaseLinks = withoutReleaseLinks.replace(link, pin);
     }
     expect(withoutReleaseLinks).to.eql(redirected);
-    expect(redirected).not.to.contain('\x1b]8;;');
+    expect(redirected).not.to.contain(TerminalLink.prefix);
   });
 
   describe('already latest', () => {

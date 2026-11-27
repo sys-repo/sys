@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import {
   Cli,
   describe,
@@ -16,7 +17,7 @@ import { loadStartCell, startCell, type StartCellReady } from '../u.lifecycle/u.
 import { withRuntimeDir } from './u.fixture.kill.ts';
 import { HttpFixture } from './u.fixture.service-http.ts';
 
-const target = `\x1b]8;;${HttpFixture.href}\x1b\\`;
+const target = new URL(HttpFixture.href);
 
 describe('@sys/cell/cli start owner presentation', () => {
   it('selected HTTP variant → links and browser targets share the captured owner status', async () => {
@@ -43,7 +44,7 @@ describe('@sys/cell/cli start owner presentation', () => {
       const onReady = (input: StartCellReady) => {
         ready = true;
         expect(HttpFixture.silent).to.eql(true);
-        expect(input.text).to.contain(target);
+        expect(TerminalLink.label(input.text, target)).to.eql('owner shell link');
         expect(stripAnsi(input.text)).to.contain('selected --mode=dev');
         expect(stripAnsi(input.text)).to.contain('./owner.ts');
         expect(stripAnsi(input.text)).not.to.contain('owner-http');
@@ -62,7 +63,7 @@ describe('@sys/cell/cli start owner presentation', () => {
 
         for (const [width, label] of [[24, 'shell'], [100, 'owner shell link']] as const) {
           const text = input.render({ width, hyperlinks: false });
-          expect(text).to.contain(Cli.Fmt.hyperlink(label, new URL(HttpFixture.href)));
+          expect(TerminalLink.label(text, target)).to.eql(label);
           for (const line of text.split('\n')) {
             expect(Cli.Fmt.Text.Width.measure(line)).to.be.at.most(width);
           }
@@ -75,7 +76,7 @@ describe('@sys/cell/cli start owner presentation', () => {
         expect(markedUrls).to.eql([displayedHref]);
         screen.resize(24);
         const frame = screen.frames.at(-1)!;
-        expect(frame).to.contain(target);
+        expect(TerminalLink.label(frame, target)).to.eql('shell');
         for (const line of frame.split('\n')) {
           expect(Cli.Fmt.Text.Width.measure(line)).to.be.at.most(24);
         }

@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { Cli, describe, expect, Fs, it, stripAnsi, type t, Testing } from './common.ts';
 import { Fmt } from '../u.fmt/u.mod.ts';
 import { serviceInput } from './u.fixture.services.ts';
@@ -146,7 +147,7 @@ describe('@sys/cell/cli service presentation capture', () => {
     const text = render(services);
     expect(calls[0]).to.equal(facts[0]);
     expect(calls[1]).to.equal(facts[1]);
-    for (const href of targets) expect(text).to.contain(`\x1b]8;;${href}\x1b\\`);
+    for (const href of targets) expect(TerminalLink.label(text, new URL(href))).to.eql('same');
   });
 
   it('custom formatting → keeps empty values and falls back to Cell text when too wide', () => {

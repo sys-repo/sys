@@ -1,9 +1,7 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { c, Cli, describe, expect, Fs, it, Str, stripAnsi, type t } from './common.ts';
 import { Fmt } from '../u.fmt/u.mod.ts';
 import { serviceInput } from './u.fixture.services.ts';
-
-const OSC_8 = '\x1b]8;;';
-const STRING_TERMINATOR = '\x1b\\';
 
 describe(`@sys/cell/cli service status formatter`, () => {
   describe('service hierarchy', () => {
@@ -133,19 +131,24 @@ describe(`@sys/cell/cli service status formatter`, () => {
       const plain = Fmt.Services.started({ width: 42, services });
       const linked = Fmt.Services.started({ width: 42, hyperlinks: true, services });
       const wide = Fmt.Services.started({ width: 100, hyperlinks: true, services });
-      const target = `${OSC_8}${new URL(href).href}${STRING_TERMINATOR}`;
+      const target = new URL(href);
       const linkedLine = urlLine(linked);
 
-      expect(plain).not.to.contain(OSC_8);
+      expect(plain).not.to.contain(TerminalLink.prefix);
       expect(stripAnsi(linked)).to.eql(stripAnsi(plain));
       expect(stripAnsi(linked)).to.contain('http://loc');
       expect(stripAnsi(linked)).to.contain('…');
       expect(stripAnsi(linked)).to.not.contain(
         'http://localhost:8080/services/manifest?mode=dev#top',
       );
-      expect(linked).to.contain(target);
+      const plainLine = stripAnsi(urlLine(plain));
+      expect(stripAnsi(TerminalLink.label(linkedLine, target) ?? '')).to.eql(
+        plainLine.slice(plainLine.indexOf('http://')),
+      );
       expect(linked).not.to.contain('\x1b[4m');
-      expect(wide).to.contain(target);
+      expect(stripAnsi(TerminalLink.label(urlLine(wide), target) ?? '')).to.eql(
+        'http://localhost:8080/services/manifest?mode=dev#top',
+      );
       expect(wide).not.to.contain('\x1b[4m');
       expect(stripAnsi(wide)).to.contain('http://localhost:8080/services/manifest?mode=dev#top');
       expect(Cli.Fmt.Text.Width.measure(linkedLine)).to.eql(
@@ -183,7 +186,7 @@ describe(`@sys/cell/cli service status formatter`, () => {
       const rows = text.split('\n');
       expect(rows).to.have.length(3); // Service, module, and URL all remain visible.
       expect(rows[2]).to.eql('   …'); // The URL value retains its three-cell column inset.
-      expect(rendered).not.to.contain(OSC_8);
+      expect(rendered).not.to.contain(TerminalLink.prefix);
       for (const line of rows) expect(Cli.Fmt.Text.Width.measure(line)).to.be.at.most(width);
     });
   });
@@ -198,7 +201,7 @@ describe(`@sys/cell/cli service status formatter`, () => {
         { href: 'http://user:secret@127.0.0.1:8080/private' },
         { href: plain },
       ]);
-      const target = `${OSC_8}${href}${STRING_TERMINATOR}`;
+      const target = new URL(href);
 
       for (const hyperlinks of [false, true]) {
         const rendered = Fmt.Services.started({ services: [input], terminal: false, hyperlinks });
@@ -208,9 +211,11 @@ describe(`@sys/cell/cli service status formatter`, () => {
         expect(text).to.contain('invalid URL');
         expect(text).to.contain(plain);
         expect(rendered).not.to.contain('user:secret');
-        expect(rendered).not.to.contain(`${OSC_8}${plain}`);
-        expect(rendered.includes(target)).to.eql(hyperlinks);
-        if (!hyperlinks) expect(rendered).not.to.contain(OSC_8);
+        if (hyperlinks) {
+          const label = TerminalLink.label(rendered, target);
+          expect(stripAnsi(label ?? '')).to.eql('http://localhost:8080/public');
+          expect(rendered.split(TerminalLink.prefix)).to.have.length(3);
+        } else expect(rendered).not.to.contain(TerminalLink.prefix);
       }
     });
   });
@@ -246,8 +251,12 @@ describe(`@sys/cell/cli service status formatter`, () => {
       });
       const text = stripAnsi(rendered);
 
-      expect(rendered).to.contain(`${OSC_8}${websocketHref}${STRING_TERMINATOR}`);
-      expect(rendered).to.contain(`${OSC_8}${manifestHref}${STRING_TERMINATOR}`);
+      expect(stripAnsi(TerminalLink.label(rendered, new URL(websocketHref)) ?? '')).to.eql(
+        'ws://localhost:5175/files',
+      );
+      expect(stripAnsi(TerminalLink.label(rendered, new URL(manifestHref)) ?? '')).to.eql(
+        'http://localhost:5175/files/manifest',
+      );
       const websocket = text.indexOf('ws://localhost:5175/files');
       const manifest = text.indexOf('http://localhost:5175/files/manifest');
       const lines = text.split('\n');

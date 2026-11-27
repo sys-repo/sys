@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { c, Cli, describe, expect, it, Str, stripAnsi, type t } from './common.ts';
 import { resolveBrowserTargets } from '../u.lifecycle/u.browser.targets.ts';
 import { StartReporter } from '../u.lifecycle/u.start.reporter.ts';
@@ -62,7 +63,6 @@ describe('@sys/cell/cli start reporter', () => {
     const pkg = { name: '@sys/ui', version };
     const { header, result } = startHeaderFixture({ pkg, versionLink: 'jsr' });
     const url = new URL('https://jsr.io/@sys/ui@0.0.51');
-    const linked = Cli.Fmt.hyperlink(version, url, { underline: true });
     pkg.name = '@other/app';
     pkg.version = '9.9.9';
 
@@ -73,8 +73,8 @@ describe('@sys/cell/cli start reporter', () => {
       const [title, rule] = raw.effects[0].split('\n');
       expect(stripAnsi(title).trimEnd().split(/\s+/)).to.eql(['print:sys.ui', version]);
       expect(stripAnsi(rule)).to.eql('━'.repeat(80));
-      expect(title.includes(linked)).to.eql(terminal);
-      expect(raw.effects[0].replace(linked, '')).not.to.contain('\x1b]8;;');
+      expect(TerminalLink.label(title, url)).to.eql(terminal ? c.underline(version) : undefined);
+      expect(raw.effects[0].split(TerminalLink.prefix)).to.have.length(terminal ? 3 : 1);
     }
 
     await using screen = createHarness('screen', { header });
@@ -84,18 +84,20 @@ describe('@sys/cell/cli start reporter', () => {
       const [title, rule, ...rest] = screen.frames.at(-1)!.split('\n');
       const words = width === 80 ? ['sys.ui', version] : ['sys.ui'];
       expect(stripAnsi(title).trim().split(/\s+/)).to.eql(words);
-      expect(title.includes(linked)).to.eql(width === 80);
-      expect(title.replace(linked, '')).not.to.contain('\x1b]8;;');
+      expect(TerminalLink.label(title, url)).to.eql(
+        width === 80 ? c.underline(version) : undefined,
+      );
+      expect(title.split(TerminalLink.prefix)).to.have.length(width === 80 ? 3 : 1);
       expect(stripAnsi(rule)).to.eql('━'.repeat(width));
-      expect(rule).not.to.contain('\x1b]8;;');
+      expect(rule).not.to.contain(TerminalLink.prefix);
       expect(Cli.Fmt.Text.Width.measure(title)).to.be.at.most(width);
       expect(rest).to.eql([]);
     }
 
-    expect(startHeaderFixture({ pkg }).header(80, true)).not.to.contain('\x1b]8;;');
+    expect(startHeaderFixture({ pkg }).header(80, true)).not.to.contain(TerminalLink.prefix);
     const { identity, text } = result();
     expect(identity).to.eql({ name: 'sys.ui', version });
-    expect(text).not.to.contain('\x1b]8;;');
+    expect(text).not.to.contain(TerminalLink.prefix);
     expect(stripAnsi(text).split('\n')[0].endsWith(version)).to.eql(true);
   });
 
@@ -106,11 +108,11 @@ describe('@sys/cell/cli start reporter', () => {
       await using raw = createHarness('raw', { header, terminal });
       raw.reporter.open();
       expect(stripAnsi(raw.effects[0])).to.contain('invalid version');
-      expect(raw.effects[0]).not.to.contain('\x1b]8;;');
+      expect(raw.effects[0]).not.to.contain(TerminalLink.prefix);
     }
     const { text } = result();
     expect(stripAnsi(text)).to.contain('invalid version');
-    expect(text).not.to.contain('\x1b]8;;');
+    expect(text).not.to.contain(TerminalLink.prefix);
   });
 
   describe('raw output', () => {
@@ -306,7 +308,7 @@ describe('@sys/cell/cli start reporter', () => {
       await using screen = createHarness('screen', { header: '', controls: true });
       const urlRows = () =>
         screen.frames.at(-1)!.split('\n').flatMap((line) => {
-          const [prefix, link] = line.split('\x1b]8;;');
+          const [prefix, link] = line.split(TerminalLink.prefix);
           return link ? [[link.split('\x1b\\')[0], stripAnsi(prefix).trimEnd().endsWith('⦿')]] : [];
         });
       // The shared URL belongs to A, B and C in that order, but only A and C select it.

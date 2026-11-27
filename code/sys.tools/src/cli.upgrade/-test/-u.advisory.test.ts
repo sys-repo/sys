@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { c, Cli, describe, expect, Fs, it, pkg, type t, Time } from '../../-test.ts';
 import {
   readUpgradeAdvisoryState,
@@ -181,6 +182,7 @@ describe('cli.upgrade advisory', () => {
     expect(
       linked.startsWith(`${c.gray('Run ')}${c.white('sys upgrade ')}${c.green('--latest')}`),
     ).to.eql(true);
+    expect(TerminalLink.label(linked, url)).to.eql(c.underline(actionable));
     expect(linked.endsWith(`${c.gray('next available ')}${link}`)).to.eql(true);
     expect(linked.replace(link, label)).to.eql(plain);
   });
@@ -385,9 +387,9 @@ describe('cli.upgrade advisory', () => {
     const url = new URL('https://jsr.io/@sys/tools@9.9.999');
     const link = c.white(Cli.Fmt.hyperlink(pendingVersion, url, { underline: true }));
 
-    expect(linked).to.contain(link);
+    expect(TerminalLink.label(linked, url)).to.eql(c.underline(pendingVersion));
     expect(linked.replace(link, label)).to.eql(plain);
-    expect(plain).not.to.contain('\x1b]8;;');
+    expect(plain).not.to.contain(TerminalLink.prefix);
     expect(Cli.stripAnsi(plain)).to.eql(
       'auto-upgrade pending — standing down  next:@sys/tools 9.9.999',
     );
@@ -398,7 +400,7 @@ describe('cli.upgrade advisory', () => {
     const [, title = ''] = rootPendingAdvisoryPrelude('0.0.508', options).split('\n');
 
     expect(Cli.stripAnsi(title)).to.eql('auto-upgrade pending — standing down');
-    expect(title).not.to.contain('\x1b]8;;');
+    expect(title).not.to.contain(TerminalLink.prefix);
   });
 
   it('ages cached minimum-age timing before rendering the pending root advisory', () => {

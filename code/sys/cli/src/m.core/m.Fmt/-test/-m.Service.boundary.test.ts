@@ -1,4 +1,5 @@
 import { describe, expect, it, type t } from '../../../-test.ts';
+import { TerminalLink } from '../../../m.testing/mod.ts';
 import { Fmt } from '../mod.ts';
 import { c, stripAnsi } from '../common.ts';
 import { displayPath } from '../m/m.Path.ts';
@@ -272,13 +273,14 @@ describe('Cli.Fmt.Service capture and authority boundaries', () => {
       status: { state: 'ready', urls: [{ href }] },
     };
     const plain = Fmt.Service.format(service, { terminal: false });
-    expect(plain).not.to.contain('\x1b]8;;');
+    expect(plain).not.to.contain(TerminalLink.prefix);
     expect(plain.length).to.be.lessThan(65_535);
     expect(plain).to.contain('x'.repeat(40_000));
 
     const linked = Fmt.Service.format(service, { width: 36, urlHyperlinks: true });
-    expect(linked).to.contain(`\x1b]8;;${href}\x1b\\`);
-    expect(linked).to.contain(Fmt.omission());
+    const label = TerminalLink.label(linked, new URL(href));
+    expect(stripAnsi(label ?? '')).to.match(/^http:\/\/local[^…]*…x+$/);
+    expect(label).to.contain(Fmt.omission());
     expect(linked.length).to.be.lessThan(65_535);
     for (const line of linked.split('\n')) expect(Fmt.Text.Width.measure(line)).to.be.at.most(36);
   });
@@ -353,13 +355,19 @@ describe('Cli.Fmt.Service capture and authority boundaries', () => {
       const result = render(name);
 
       expect(result.length).to.eql(65_535);
-      expect(result).to.contain(`\x1b]8;;${new URL(href).href}\x1b\\`);
+      const target = new URL(href);
+      const labels = result.split('\n')
+        .filter((line) => line.includes(TerminalLink.prefix))
+        .map((line) => stripAnsi(TerminalLink.label(line, target) ?? ''));
+      expect(labels).to.eql(
+        Array.from({ length: count }, () => target.href),
+      );
       expect(calls).to.eql(count);
       calls = 0;
       for (const maxRows of [undefined, 1, 0]) {
         if (maxRows !== undefined) {
           const selected = render(name, maxRows);
-          expect(selected).not.to.contain('\x1b]8;;');
+          expect(selected).not.to.contain(TerminalLink.prefix);
           expect(calls).to.eql(count);
           calls = 0;
         }

@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { describe, Err, expect, Fs, it, Json, type Pkg, pkg, stripAnsi } from '../../-test.ts';
 import { Vite } from '../mod.ts';
 import { buildWith } from '../u/u.build.ts';
@@ -116,7 +117,7 @@ describe('Vite.build (producer failure controls)', () => {
     expect('pin' in res).to.eql(false);
     expect('manifestChecksum' in res).to.eql(false);
     expectBounded(output, 80);
-    expect(output).to.not.include('\x1b]8;;');
+    expect(output).to.not.include(TerminalLink.prefix);
     expect(stripAnsi(output)).to.include('Bundle failed');
   });
 });
