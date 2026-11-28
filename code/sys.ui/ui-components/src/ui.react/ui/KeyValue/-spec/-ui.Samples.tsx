@@ -1,4 +1,4 @@
-import { css, Dev, type t } from './common.ts';
+import { css, Dev, Str, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-samples.tsx';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
@@ -9,12 +9,24 @@ const samples = [
   { id: 'none', label: 'None' },
   { id: 'simple', label: 'Simple' },
   { id: 'comprehensive', label: 'Comprehensive' },
+  { id: 'shared-cursor', label: 'Shared cursor' },
   { id: 'action-buttons', label: 'Action buttons' },
   { id: 'opacity', label: 'Opacity' },
   { id: 'links', label: 'Links' },
   { id: 'recursive', label: 'Recursive groups' },
   { id: 'reorder', label: 'Reorder' },
 ] as const satisfies readonly Pick<t.Dev.List.Item<SampleId>, 'id' | 'label'>[];
+
+const sharedCursorHelp = Str.dedent(`
+  Two tables share one cursor. **Reset** selects B’s **status** row directly from the host and zeros the counters.
+
+  1. Reset, then \`Tab\` to A. A gets the ring; B keeps **status**. Neither table requested a change.
+  2. \`Tab\` to Save and press \`Enter\`. This sample action only counts presses.
+  3. \`Tab\` to B and press \`Esc\`. The selection clears; B gets the ring without moving focus.
+  4. \`Shift+Tab\` twice to A. \`Enter\` or \`↓\` selects its first row; \`Esc\` then \`↑\` selects its last. Reset again: selection returns to B, even from A.
+
+  In forced colors, check that the selected row is distinguishable and Esc restores the ring.
+`);
 
 export function Samples({ debug, theme }: Props) {
   const { sample, items } = debug.props;
@@ -32,6 +44,13 @@ export function Samples({ debug, theme }: Props) {
     <section className={css({ display: 'grid', gap: 4 }).class}>
       <strong>Samples</strong>
       <Dev.List theme={theme} columns={2} selected={sample.value ?? 'none'} items={choices} />
+      {sample.value === 'shared-cursor' && (
+        <Dev.Help.Markdown.UI
+          theme={theme}
+          value={sharedCursorHelp}
+          style={{ paddingTop: 10, paddingInline: 15 }}
+        />
+      )}
     </section>
   );
 }

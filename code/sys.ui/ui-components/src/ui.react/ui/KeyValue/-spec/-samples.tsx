@@ -4,6 +4,7 @@ import { KeyValue } from '../mod.ts';
 
 export type SampleKind =
   | 'comprehensive'
+  | 'shared-cursor'
   | 'simple'
   | 'action-buttons'
   | 'opacity'

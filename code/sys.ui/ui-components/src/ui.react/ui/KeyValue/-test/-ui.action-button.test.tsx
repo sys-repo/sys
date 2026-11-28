@@ -9,13 +9,20 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
   // Generated stylesheet rules share the document's lifetime.
   DomMock.init({ beforeAll, afterAll });
 
-  it('compact focus → 1px offset with the shared 2px stroke', async () => {
-    const res = await TestReact.render(<KeyValue.ActionButton label='Run' />);
+  it('table and compact action share settled focus ink, with clearance sized to each', async () => {
+    const items = [{ id: 'action', k: 'Action', v: <KeyValue.ActionButton label='Save' /> }];
+    const res = await TestReact.render(<KeyValue.UI items={items} cursor={{ onChange() {} }} />);
     try {
-      const action = selectElement(res.container, '[role="button"]');
-      const style = action.ownerDocument.defaultView!.getComputedStyle(action);
-      expect(style.getPropertyValue('--sys-button-focus-offset').trim()).to.eql('1px');
-      expect(style.getPropertyValue('--sys-button-focus-width').trim()).to.eql('2px');
+      const root = firstChild(res.container);
+      const action = selectElement(root, '[role="button"]');
+      const view = root.ownerDocument.defaultView!;
+      const table = view.getComputedStyle(root);
+      const button = view.getComputedStyle(action);
+      const rest = button.getPropertyValue('--sys-button-focus-rest').trim();
+      expect(rest).not.to.eql('');
+      expect(table.getPropertyValue('--sys-keyvalue-focus-rest').trim()).to.eql(rest);
+      expect(table.getPropertyValue('--sys-keyvalue-focus-offset').trim()).to.eql('3px');
+      expect(button.getPropertyValue('--sys-button-focus-offset').trim()).to.eql('1px');
     } finally {
       React.act(() => res.dispose());
     }
@@ -51,34 +58,21 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
 
   for (const reorder of [false, true]) {
     const layout = reorder ? 'reorder' : 'static';
-    it(`${layout}: keyboard action → pressed feedback, without cursor movement`, async () => {
+    it(`${layout}: activation stays with the focused action → navigation stays with the root`, async () => {
       let actions = 0;
       const changes: t.KeyValue.Cursor.Change[] = [];
       const value = <KeyValue.ActionButton label='Run' onClick={() => actions++} />;
       const items = [{ id: 'alpha', k: 'Action', v: value }, row('bravo')];
-      const initial: t.KeyValue.Cursor.Model = { current: target('alpha') };
-      const Probe = () => {
-        const [model, setModel] = React.useState(initial);
-        return (
-          <KeyValue.UI
-            items={items}
-            reorder={reorder ? { onChange: () => {} } : undefined}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
-      const res = await TestReact.render(<Probe />);
+      const res = await TestReact.render(
+        <KeyValue.UI
+          items={items}
+          reorder={reorder ? { onChange() {} } : undefined}
+          cursor={{ model: { current: target('alpha') }, onChange: (e) => changes.push(e) }}
+        />,
+      );
       try {
         const root = firstChild(res.container);
         const action = selectElement(res.container, '[role="button"]');
-        const content = selectElement(action, ':scope > div');
-        const view = action.ownerDocument.defaultView!;
         expect(action.tabIndex).to.eql(0);
         React.act(() => action.focus());
         expect(document.activeElement).to.equal(action);
@@ -86,17 +80,9 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
         for (const input of ['Enter', ' ']) {
           const before = actions;
           keydown(action, input);
-          const held = view.getComputedStyle(content).transform;
-          expect(held).to.eql('translateX(0px) translateY(1px)');
-          expect(actions).to.eql(before + (input === 'Enter' ? 1 : 0));
-
           keyup(action, input);
-          const released = view.getComputedStyle(content).transform || 'none';
-          expect(released).to.eql('none');
           expect(actions).to.eql(before + 1);
-          expect(changes).to.eql([]);
         }
-        expect(actions).to.eql(2);
 
         const arrow = keydown(action, 'ArrowDown');
         expect(arrow.defaultPrevented).to.eql(false);

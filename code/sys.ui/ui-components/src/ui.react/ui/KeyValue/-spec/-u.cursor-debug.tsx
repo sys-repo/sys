@@ -27,10 +27,6 @@ export const CursorDebug = {
     return input === false ? false : 'flash';
   },
 
-  hasArrival(input: unknown): input is t.KeyValue.Cursor.ArrivalMode {
-    return input === 'flash';
-  },
-
   cycleArrival(args: ArrivalButtonProps) {
     const index = arrivalOptions.indexOf(CursorDebug.toArrival(args.arrival.value));
     const nextIndex = (index + 1) % arrivalOptions.length;

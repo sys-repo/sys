@@ -1,6 +1,7 @@
 import { Is, Signal, type t } from './common.ts';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
+import { SharedCursor } from './-ui.SharedCursor.tsx';
 
 type Props = {
   debug: DebugSignals;
@@ -9,8 +10,25 @@ type Props = {
 /**
  * Spec host: adapts debug signals into KeyValue's controlled props.
  */
-export function Root(props: Props) {
-  const { debug } = props;
+export function Root({ debug }: Props) {
+  const p = debug.props;
+  if (p.sample.value !== 'shared-cursor') return <SingleTable debug={debug} />;
+  const v = Signal.toObject(p);
+  return (
+    <SharedCursor
+      debug={v.debug}
+      theme={v.theme}
+      size={v.size}
+      mono={v.mono}
+      truncate={v.truncate}
+      enabled={v.enabled}
+      layout={debug.layout}
+      reorder={v.reorder}
+    />
+  );
+}
+
+function SingleTable({ debug }: Props) {
   const p = debug.props;
   const v = Signal.toObject(p);
   const keyboardEntry = KeyValue.Cursor.Keyboard.useEntry({

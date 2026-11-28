@@ -147,9 +147,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       {p.cursor.enabled.value && (
         <>
           <CursorDebug.ArrivalButton arrival={p.cursor.arrival} />
-          {CursorDebug.hasArrival(p.cursor.arrival.value) && (
-            <CursorDebug.Help theme={theme.name} />
-          )}
+          <CursorDebug.Help theme={theme.name} />
         </>
       )}
 

@@ -42,16 +42,29 @@ export function toNavigationHandler(args: HandlerArgs): Handler | undefined {
       return;
     }
 
-    const intent = toNavigationIntent(event, cursor.navigation);
-    if (!intent || !model.current) return;
+    let intent = toNavigationIntent(event, cursor.navigation);
+    if (!intent) return;
 
-    event.preventDefault();
+    if (!model.current) {
+      const { currentTarget, target } = event;
+      if (
+        cursor.entry === false || target !== currentTarget ||
+        currentTarget.ownerDocument.activeElement !== currentTarget
+      ) return;
+
+      const { name } = intent.command;
+      if (name === 'cursor:enter') {
+        intent = { ...intent, command: { name: 'cursor:first', payload: {} } };
+      } else if (name !== 'cursor:next' && name !== 'cursor:previous') return;
+    }
+
     const change = toNavigationChange({ model, items, intent });
+    if (model.current || change) event.preventDefault();
     if (change) cursor.onChange?.(change);
   };
 }
 
-/** Props needed for the hidden DOM-focus root that captures keyboard navigation. */
+/** Keep the cursor root in the native tab order when keyboard navigation is available. */
 export function toNavigationRootProps(handler?: Handler): RootProps {
   return {
     [DataAttr.root]: handler ? 'true' : undefined,

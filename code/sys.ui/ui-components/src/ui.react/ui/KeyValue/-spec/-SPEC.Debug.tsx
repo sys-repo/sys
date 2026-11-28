@@ -158,6 +158,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const { debug } = props;
   const p = debug.props;
   Signal.useRedrawEffect(debug.listen);
+  const sharedCursor = p.sample.value === 'shared-cursor';
 
   // Render.
   const theme = Color.theme();
@@ -198,19 +199,24 @@ export const Debug: React.FC<DebugProps> = (props) => {
         label={() => `reorder: ${p.reorder.value}`}
         onClick={() => Signal.toggle(p.reorder)}
       />
-      <CursorDebug.ToggleButton
-        enabled={p.cursor}
-        model={p.cursorModel}
-        clearModelOnDisable={true}
-      />
-      {p.cursor.value && (
+      {!sharedCursor && (
         <>
-          <CursorDebug.ArrivalButton arrival={p.cursorArrival} />
-          {CursorDebug.hasArrival(p.cursorArrival.value) && (
-            <CursorDebug.Help
-              theme={theme.name}
-              extraSteps={[{ gesture: 'Option + Enter', text: 'inserts an hr after current.' }]}
-            />
+          <CursorDebug.ToggleButton
+            enabled={p.cursor}
+            model={p.cursorModel}
+            clearModelOnDisable={true}
+          />
+          {p.cursor.value && (
+            <>
+              <CursorDebug.ArrivalButton arrival={p.cursorArrival} />
+              <CursorDebug.Help
+                theme={theme.name}
+                extraSteps={[{
+                  gesture: 'Option + Enter',
+                  text: 'inserts a divider after this item.',
+                }]}
+              />
+            </>
           )}
         </>
       )}
@@ -218,7 +224,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <LayoutButtons debug={debug} theme={theme.name} />
       <hr style={{ marginTop: 15 }} />
       <Samples debug={debug} theme={theme.name} />
-      <ProjectionMotion debug={debug} theme={theme.name} />
+      {!sharedCursor && <ProjectionMotion debug={debug} theme={theme.name} />}
       <hr style={{ marginTop: 25 }} />
       <Dev.Button
         block
