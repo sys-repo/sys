@@ -24,7 +24,11 @@ event-view.plan.md
 - [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
 - [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
 - [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
-- [ ] refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [x] 6b4495efe  refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [x] a5f30a6d3 fix(ui-components): strengthen the shared settled focus outline
+- [x] 79db0d8e9 feat(ui-components): show KeyValue root focus and allow arrow entry without a current row
+- [ ] fix(ui-components): inherit the shared stroke style in compact focus outlines
+- [ ] fix(ui-components): preserve link focus outlines in truncated KeyValue cells
 - [ ] refactor(ui-components): show expanded EventsView history at full width
 - [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
