@@ -9,7 +9,7 @@ export const outline: t.FocusStyle.Lib['outline'] = (prefix) => {
     paint: {
       defaults: {
         [`${prefix}-accent`]: Color.BLUE,
-        [`${prefix}-rest`]: Color.alpha(Color.BLUE, 0.2),
+        [`${prefix}-rest`]: Color.alpha(Color.BLUE, 0.55),
         [`${prefix}-width`]: '2px',
         [`${prefix}-offset`]: '2px',
       },

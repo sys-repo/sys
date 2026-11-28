@@ -15,7 +15,7 @@ describe('FocusStyle', () => {
       paint: {
         defaults: {
           '--example-focus-accent': Color.BLUE,
-          '--example-focus-rest': Color.alpha(Color.BLUE, 0.2),
+          '--example-focus-rest': Color.alpha(Color.BLUE, 0.55),
           '--example-focus-width': '2px',
           '--example-focus-offset': '2px',
         },
