@@ -8,8 +8,8 @@ import {
   Rx,
   Schedule,
   type t,
-  Time,
 } from '../../../-test.ts';
+import { disposeTestRepo } from '../../../-test/u.repo.ts';
 import { Crdt } from '../common.ts';
 import { EditorCrdt } from '../mod.ts';
 import { __test as RegisterTest } from '../u.Link.register.ts';
@@ -178,10 +178,7 @@ describe('Monaco/Crdt', () => {
       beforeAll(() => {
         repo = Crdt.repo();
       });
-      afterAll(async () => {
-        await repo.dispose();
-        await Time.wait(110);
-      });
+      afterAll(() => disposeTestRepo(repo));
 
       it('creates a doc, inserts `crdt:<id>` token, moves caret, and returns { doc }', async () => {
         // Arrange.
@@ -272,10 +269,7 @@ describe('Monaco/Crdt', () => {
       beforeAll(() => {
         repo = Crdt.repo();
       });
-      afterAll(async () => {
-        await repo.dispose();
-        await Time.wait(110);
-      });
+      afterAll(() => disposeTestRepo(repo));
 
       it('registers a listener and, on create-event, inserts token and calls onCreate', async () => {
         // Arrange.
