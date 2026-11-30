@@ -48,6 +48,9 @@ export async function main() {
 
   if (params.has('monaco-smoke')) {
     const { MonacoSmoke } = await import('./ui.MonacoSmoke.tsx');
+    // Start the observation window before either editor can request its runtime assets.
+    performance.clearResourceTimings();
+    performance.setResourceTimingBufferSize(512);
     root.render(
       <React.StrictMode>
         <MonacoSmoke />
