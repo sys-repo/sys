@@ -49,7 +49,7 @@ function registerBox(focus: string, prefix: `--${string}`, underlined: boolean) 
     insetBlockEnd: `calc(anchor(end, 0px) + ${trim} - ${underlined ? 2 : 0}px)`,
     pointerEvents: 'none',
     borderRadius: 'inherit',
-    outlineStyle: 'solid',
+    outlineStyle: 'inherit',
     outlineWidth: `var(${prefix}-width)`,
     outlineColor: 'inherit',
     outlineOffset: 'inherit',

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from '@sys/te
 import { DomMock } from '@sys/testing/server/dom';
 import { FocusStyle } from '@sys/ui-components/style/focus';
 import { Color, css, Obj, Style, type t } from '../common.ts';
+import { controlFocus, focusInk } from '../u.controlFocus.ts';
 import { base, focus, halo, outline, rules } from './u.fixture.ts';
 
 describe('FocusStyle', () => {
@@ -29,6 +30,16 @@ describe('FocusStyle', () => {
           outlineOffset: 'var(--example-focus-offset)',
         },
       },
+    });
+  });
+
+  it('compact ink inherits the focused control’s stroke style but not its suppressed width', () => {
+    const target = controlFocus('--example-control')({});
+    const selector = `.${target.class}:focus-visible > [${focusInk.attribute}]`;
+    const rule = Style.Dom.stylesheet().rules.items.find((item) => item.selector === selector);
+    expect(rule?.style).to.include({
+      outlineStyle: 'inherit',
+      outlineWidth: 'var(--example-control-width)',
     });
   });
 
