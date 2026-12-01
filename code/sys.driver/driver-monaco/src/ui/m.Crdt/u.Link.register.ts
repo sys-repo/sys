@@ -1,4 +1,4 @@
-import { type t, Rx } from './common.ts';
+import { Is, Rx, type t } from './common.ts';
 
 const TOKEN = /\bcrdt:(create\b|[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~\-/]+)*)\b/g;
 
@@ -43,7 +43,7 @@ export const register: t.EditorCrdt.Link.Register = async (ctx, opt) => {
           ec: String(end.column),
           so: String(startOffset),
           eo: String(endOffset),
-          m: model.uri.toString(true),
+          m: model.uri.toString(), // Monaco's model key, not its display spelling.
           rt: raw,
         }).toString();
 
@@ -71,18 +71,29 @@ export const register: t.EditorCrdt.Link.Register = async (ctx, opt) => {
       if (uri.scheme !== 'crdt') return false;
 
       const params = new URLSearchParams(uri.query || '');
+      const raw = params.get('rt') || uri.toString(true);
+      const payload = (uri.path || '').replace(/^\//, '');
+      const isCreate = payload === 'create' || raw === 'crdt:create';
+      const origin = params.get('m');
+
+      let modelUri: t.Monaco.Uri;
+      if (isCreate) {
+        // Monaco calls global openers until one accepts the link.
+        const current = editor.getModel()?.uri;
+        if (Is.nil(current) || current.toString() !== origin) return false;
+        modelUri = current;
+      } else {
+        modelUri = origin
+          ? monaco.Uri.parse(origin)
+          : (editor.getModel()?.uri ?? monaco.Uri.parse('inmemory://model/unknown'));
+      }
+
       const sl = Number(params.get('sl') || 0);
       const sc = Number(params.get('sc') || 0);
       const el = Number(params.get('el') || 0);
       const ec = Number(params.get('ec') || 0);
       const startOffset = Number(params.get('so') || 0);
       const endOffset = Number(params.get('eo') || 0);
-      const modelUriStr = params.get('m') || '';
-      const rawToken = params.get('rt') || '';
-
-      const modelUri: t.Monaco.Uri = modelUriStr
-        ? monaco.Uri.parse(modelUriStr)
-        : (editor?.getModel?.()?.uri ?? monaco.Uri.parse('inmemory://model/unknown'));
 
       const range: t.Monaco.I.IRange = {
         startLineNumber: sl,
@@ -93,21 +104,16 @@ export const register: t.EditorCrdt.Link.Register = async (ctx, opt) => {
       const start = { lineNumber: sl, column: sc };
       const end = { lineNumber: el, column: ec };
 
-      const raw = rawToken || uri.toString(true);
-      const payload = (uri.path || '').replace(/^\//, '');
-
-      const isCreate = payload === 'create' || raw === 'crdt:create';
       const segments: t.ObjectPath = isCreate ? [] : payload ? payload.split('/') : [];
       const path = isCreate ? ([] as t.ObjectPath) : segments.slice(1);
 
       const model = { uri: modelUri };
-      const bounds: t.MonacoDriver.Link.Bounds = { model, start, end, range, startOffset, endOffset };
       const ev: t.EditorCrdt.Link.Click = {
         model,
         raw,
         is: { create: isCreate },
         path,
-        bounds,
+        bounds: { model, start, end, range, startOffset, endOffset },
       };
 
       onLinkClick?.(ev);
