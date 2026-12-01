@@ -60,18 +60,21 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>KeyValue · truncated cell</div>
+        <div className={styles.label.class}>KeyValue · truncation on · short and long links</div>
         <KeyValue.UI
           theme={theme.name}
           enabled={props.enabled}
           truncate
           layout={{ kind: 'table' }}
           style={{ width: 220 }}
-          items={[{
-            k: 'Link',
-            v: 'A longer label truncated inside the actual KeyValue cell',
-            href: { href: link.href, open: 'inline' },
-          }]}
+          items={[
+            { k: 'Short', v: 'Example link', href: { href: link.href, open: 'inline' } },
+            {
+              k: 'Long',
+              v: 'A longer label truncated inside the actual KeyValue cell',
+              href: { href: link.href, open: 'inline' },
+            },
+          ]}
         />
       </section>
 

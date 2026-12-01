@@ -1,14 +1,7 @@
 import React from 'react';
 import { A, Color, css, D, Is, type t } from '../common.ts';
 import { DataAttr } from '../m.Cursor/u/u.render.ts';
-import {
-  isAnchorElement,
-  resolveHref,
-  toAnchorStyle,
-  toDisplayLabel,
-  toEllipsis,
-  toFont,
-} from '../u/mod.ts';
+import { isAnchorElement, resolveHref, toDisplayLabel, toEllipsis, toFont } from '../u/mod.ts';
 
 type Base = Pick<
   t.KeyValue.Props,
@@ -43,16 +36,12 @@ export const Cell: React.FC<CellProps> = (props) => {
   const side = isKey ? 'k' : 'v';
   const isSpaced = layout.kind === 'spaced';
 
-  /**
-   * Determine if children are plain text.
-   * - Ellipsis is only meaningful for simple text/number nodes.
-   */
   const isTextChild = Is.string(props.children) || Is.number(props.children);
+  const truncateText = truncate === true && isTextChild;
   const isAnchorChild = isAnchorElement(props.children);
-  const resolvedHref = !isAnchorChild
+  const link = !isAnchorChild
     ? resolveHref({ href: props.href, side, children: props.children })
     : undefined;
-  const link = resolvedHref;
   const child = !enabled && isAnchorChild ? toDisabledAnchor(props.children) : props.children;
 
   /**
@@ -74,7 +63,8 @@ export const Cell: React.FC<CellProps> = (props) => {
       opacity: effectiveOpacity,
       userSelect: props.userSelect,
       transition: 'opacity 120ms ease',
-      ...(truncate && isTextChild ? toEllipsis(true) : {}), // Ellipsis: only for text children when truncate is enabled.
+      // Generated links truncate themselves so the cell does not clip their focus outline.
+      ...(truncateText && !link ? toEllipsis(true) : {}),
 
       // In spaced layout, use an inner grid so
       // JSX <element>'s right-align consistently.
@@ -88,11 +78,10 @@ export const Cell: React.FC<CellProps> = (props) => {
         : {}),
     }),
     asKey: css({ fontFamily: 'sans-serif' }),
-    anchor: css(toAnchorStyle({ truncate, isTextChild })),
   };
 
   const className = css(styles.base, isKey && styles.asKey, props.style).class;
-  const label = toDisplayLabel(resolvedHref, child);
+  const label = toDisplayLabel(link, child);
   const content = link
     ? (
       <A
@@ -102,7 +91,8 @@ export const Cell: React.FC<CellProps> = (props) => {
         disabledOpacity={false}
         target={link.target}
         rel={link.rel}
-        style={styles.anchor}
+        truncate={truncateText}
+        style={truncateText ? { maxWidth: '100%', verticalAlign: 'top' } : undefined}
       >
         {label}
       </A>

@@ -27,8 +27,45 @@ const items: t.KeyValue.Item[] = [
   { k: 'Help', v: <a href='/help'>/help</a>, mono: true },
 ];
 
-describe('KeyValue.UI: monospace value sizing', () => {
+describe('KeyValue.UI: value typography', () => {
   DomMock.init({ beforeAll, afterAll });
+
+  for (const truncate of [true, false]) {
+    it(`truncate=${truncate}: clips only plain cells and generated text links when enabled`, async () => {
+      using res = await TestReact.render(
+        <KeyValue.UI
+          truncate={truncate}
+          items={[
+            { k: 'Link', v: 'https://example.com', href: true },
+            { k: 'Text', v: 'Plain text', href: true },
+            { k: 'Rich', v: <strong>Rich label</strong>, href: '#rich' },
+            { k: 'Native', v: <a href='#native'>Native link</a>, href: '#ignored' },
+          ]}
+        />,
+      );
+      const root = firstChild(res.container);
+      const link = selectElement(root, 'a[href="https://example.com"]');
+      const rich = selectElement(root, 'a[href="#rich"]');
+      const native = selectElement(root, 'a[href="#native"]');
+      const plain = [...root.querySelectorAll('div')].find((el) =>
+        el.textContent === 'Plain text'
+      )!;
+      const style = (el: Element) => window.getComputedStyle(el);
+      const ellipsizes = (el: Element) => style(el).textOverflow === 'ellipsis';
+
+      expect([...root.querySelectorAll('a')]).to.eql([link, rich, native]);
+      expect(plain.querySelector('a')).to.eql(null);
+      expect(ellipsizes(plain)).to.eql(truncate);
+      expect(style(link.parentElement!).overflow || 'visible').to.eql('visible');
+      expect(style(link).maxWidth || 'none').to.eql(truncate ? '100%' : 'none');
+      expect(style(link).overflow || 'visible').to.eql(truncate ? 'hidden' : 'visible');
+      expect(ellipsizes(link)).to.eql(truncate);
+      expect(rich.querySelector('strong')?.textContent).to.eql('Rich label');
+      expect(style(rich).maxWidth || 'none').to.eql('none');
+      expect(ellipsizes(rich)).to.eql(false);
+      expect(ellipsizes(native)).to.eql(false);
+    });
+  }
 
   for (const kind of ['spaced', 'table'] as const) {
     for (const { size, base, mono } of sizes) {
