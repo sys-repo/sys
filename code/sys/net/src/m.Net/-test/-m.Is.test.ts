@@ -1,4 +1,4 @@
-import { describe, expect, it } from '../../-test.ts';
+import { describe, expect, it, Json } from '../../-test.ts';
 import { Net } from '../../mod.ts';
 
 describe('Net.Is.privateIPv4', () => {
@@ -56,7 +56,7 @@ describe('Net.Is.privateIPv4', () => {
       ['10.0.0.1'],
     ];
     for (const input of invalid) {
-      expect(Net.Is.privateIPv4(input), JSON.stringify(input)).to.eql(false);
+      expect(Net.Is.privateIPv4(input), Json.stringify(input, 0)).to.eql(false);
     }
   });
 });
