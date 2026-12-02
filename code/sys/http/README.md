@@ -141,6 +141,45 @@ header.
 The setting applies only to the root fallback, not to exact routes or mounts. If omitted or `false`,
 normal header forwarding applies. `root set` preserves the setting when you change the target.
 
+### Share a proxy root on the LAN
+
+`HttpProxy.Lan.start` keeps the full proxy on loopback and shares its root fallback on a second
+listener. LAN clients can use `GET` and `HEAD` on any path handled by that fallback, not just `/`.
+Exact routes, mounts, and mount redirects stay on loopback. The LAN listener rejects upgrades.
+
+```ts
+import { HttpProxy } from 'jsr:@sys/http/server/proxy';
+
+const proxy = await HttpProxy.Lan.start({
+  interface: 'en0', // Use the name on the serving machine.
+  hostname: '127.0.0.1',
+  port: 1234,
+  strictPort: true,
+  root: { target: 'http://127.0.0.1:4040/' },
+});
+```
+
+Both listeners use the same fixed, nonzero port. The local address must be `127.0.0.1` or `::1`; the
+named interface must have exactly one distinct
+[RFC 1918](https://www.rfc-editor.org/rfc/rfc1918.html#section-3) IPv4 address. If either bind
+fails, startup closes any listener it opened. To reuse the `proxy.yaml` above, pass
+`{ interface: 'en0', paths: { config: './proxy.yaml' }, strictPort: true }` to
+`HttpProxy.Lan.start`. LAN sharing needs no separate config file. Omitted or `undefined` `mounts`
+and `exactRoutes` preserve the YAML lists. An explicit list replaces the corresponding YAML list, so
+`[]` removes those reservations.
+
+On the other machine, open the numeric URL labeled `LAN` in the startup output. The first `LAN`
+entry in `proxy.status().details` contains the full URL, even when output is silent or truncated.
+The local browser target stays on loopback. `await proxy.close()` stops both listeners.
+
+The LAN listener removes `Authorization` and `Cookie` before forwarding and `Set-Cookie` before
+returning the response. Plain HTTP neither encrypts traffic nor authenticates peers. The interface
+selects a bind address, not a client allowlist. Share only content intended for anyone who can reach
+the listener.
+
+Deno needs `--allow-sys=networkInterfaces` for interface discovery and network access to the
+listeners and upstreams. Loading routes from YAML also requires read access to that file.
+
 ## References
 
 - [API reference](https://jsr.io/@sys/http/doc/)

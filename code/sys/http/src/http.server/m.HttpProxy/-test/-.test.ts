@@ -1,153 +1,149 @@
-import { Cli, describe, expect, expectTypeOf, Fs, it, type t, Testing } from '../../../-test.ts';
+import { HttpProxy as serverProxy } from '@sys/http/server';
+import { HttpProxy } from '@sys/http/server/proxy';
+import {
+  Cli,
+  describe,
+  expect,
+  expectTypeOf,
+  Fs,
+  it,
+  Str,
+  type t,
+  Testing,
+} from '../../../-test.ts';
 import { Http } from '../../../mod.ts';
-import { HttpProxy } from '../mod.ts';
+import { Config } from '../m/m.Config.ts';
+import { HttpProxy as proxyOwner } from '../m/m.HttpProxy.ts';
+import { Lan } from '../m/m.HttpProxyLan.ts';
+import { Mount } from '../m/m.Mount.ts';
+import { Root } from '../m/m.Root.ts';
+import { captureInfo } from './u.fixture.console.ts';
 
 describe('HttpProxy', () => {
-  it('API', async () => {
-    const m = await import('@sys/http/server');
-    const direct = await import('@sys/http/server/proxy');
+  it('both public entrypoints expose the same proxy and its namespace objects', () => {
+    expect(HttpProxy).to.equal(proxyOwner);
+    expect(serverProxy).to.equal(HttpProxy);
+    expect(HttpProxy.Lan).to.equal(Lan);
+    expect(HttpProxy.Config).to.equal(Config);
+    expect(HttpProxy.Root).to.equal(Root);
+    expect(HttpProxy.Mount).to.equal(Mount);
+  });
 
-    expect(m.HttpProxy).to.equal(HttpProxy);
-    expect(direct.HttpProxy).to.equal(HttpProxy);
-    expect(HttpProxy).to.be.ok;
-    expect(HttpProxy.Config).to.be.ok;
-    expect(HttpProxy.Root).to.be.ok;
-    expect(HttpProxy.Mount).to.be.ok;
-    expectTypeOf(HttpProxy).toMatchTypeOf<t.HttpProxy.Lib>();
+  it('public startup signatures', () => {
+    expectTypeOf(HttpProxy.start).toEqualTypeOf<
+      (args?: t.HttpProxy.StartArgs) => Promise<t.HttpServer.Started>
+    >();
+    expectTypeOf(HttpProxy.Lan.start).toEqualTypeOf<
+      (args: t.HttpProxy.Lan.StartArgs) => Promise<t.HttpProxy.Lan.Started>
+    >();
   });
 
   it('rejects mixed advanced config and lifecycle mounts', () => {
-    let error: unknown;
-
-    try {
+    const create = () =>
       HttpProxy.create({
-        config: { root: { upstream: 'http://127.0.0.1:4040/root/' as t.StringUrl } },
-        mounts: [{ path: '/api/', target: 'http://127.0.0.1:4040/api/' as t.StringUrl }],
+        config: { root: { upstream: 'http://127.0.0.1:4040/root/' } },
+        mounts: [{ path: '/api/', target: 'http://127.0.0.1:4040/api/' }],
       });
-    } catch (thrown) {
-      error = thrown;
-    }
-
-    expect(error).to.be.instanceOf(Error);
-    expect((error as Error).message).to.contain('use either config or lifecycle root/mounts');
+    expect(create).to.throw(Error, 'use either config or lifecycle root/mounts');
   });
 
-  it('prints startup URLs from structured lifecycle proxy routes', async () => {
-    const lines: string[] = [];
-    const original = console.info;
-    console.info = (...args: unknown[]) => lines.push(args.map(String).join(' '));
-
-    let server: t.HttpServer.Started | undefined;
-    try {
-      server = await HttpProxy.start({
+  it('startup output → prints local route URLs, not internal route labels', async () => {
+    const { value, output } = await captureInfo(() =>
+      HttpProxy.start({
         port: 0,
-        root: { target: 'http://127.0.0.1:4040/root/' as t.StringUrl },
+        root: { target: 'http://127.0.0.1:4040/root/' },
         mounts: [
-          { path: '/payments/', target: 'http://127.0.0.1:4040/payments/' as t.StringUrl },
-          { path: '/-/fixture/', target: 'http://127.0.0.1:4040/-/fixture/' as t.StringUrl },
+          { path: '/payments/', target: 'http://127.0.0.1:4040/payments/' },
+          { path: '/-/fixture/', target: 'http://127.0.0.1:4040/-/fixture/' },
         ],
-      });
-    } finally {
-      console.info = original;
-    }
-
-    try {
-      const output = Cli.stripAnsi(lines.join('\n'));
-      expect(output).to.contain(`http://localhost:${server.port}/`);
-      expect(output).to.contain(`http://localhost:${server.port}/payments/`);
-      expect(output).to.contain(`http://localhost:${server.port}/-/fixture/`);
-      expect(output).not.to.contain('route.payments');
-      expect(output).not.to.contain('route.-.fixture');
-    } finally {
-      await server?.close('test.proxy.print');
-    }
+      })
+    );
+    await using proxy = value;
+    const text = Cli.stripAnsi(output.join('\n'));
+    expect(text).to.contain(`http://localhost:${proxy.port}/`);
+    expect(text).to.contain(`http://localhost:${proxy.port}/payments/`);
+    expect(text).to.contain(`http://localhost:${proxy.port}/-/fixture/`);
+    expect(text).not.to.contain('route.payments');
+    expect(text).not.to.contain('route.-.fixture');
   });
 
-  it('starts from a config-ref args shape', async () => {
+  it('relative config path → loads routes from cwd and reports the resolved file', async () => {
     const fs = await Testing.dir('HttpProxy.config-ref');
-    const upstreamApp = Http.Server.create({ static: false, cors: false });
-    upstreamApp.get('/hello', (c) => c.text('config-ref'));
-    const upstream = Http.Server.start(upstreamApp, { port: 0, silent: true });
+    const app = Http.Server.create({ static: false, cors: false });
+    app.get('/hello', (c) => c.text('config-ref'));
+    await using upstream = Http.Server.start(app, { port: 0, silent: true });
+    const config = '-config/proxy.yaml';
     await Fs.write(
-      Fs.join(fs.dir, '-config/proxy.yaml'),
-      `name: proxy\nhostname: 127.0.0.1\nport: 0\nroot:\n  target: ${upstream.origin}/\nmounts: []\n`,
+      fs.join(config),
+      Str.dedent(`
+      name: proxy
+      hostname: 127.0.0.1
+      port: 0
+      root:
+        target: ${upstream.origin}/
+      mounts: []
+    `),
     );
 
-    const proxy = await HttpProxy.start({
-      cwd: fs.dir,
-      paths: { config: Fs.join(fs.dir, '-config/proxy.yaml') },
-      silent: true,
+    await using proxy = await HttpProxy.start({ cwd: fs.dir, paths: { config }, silent: true });
+    expect(proxy.status()).to.eql({
+      state: 'ready',
+      kind: 'proxy',
+      name: 'proxy',
+      config: fs.join(config),
+      urls: [{ href: `${proxy.origin}/`, label: 'root' }],
     });
-
-    try {
-      expect(proxy.status()).to.eql({
-        state: 'ready',
-        kind: 'proxy',
-        name: 'proxy',
-        config: Fs.join(fs.dir, '-config/proxy.yaml'),
-        urls: [{ href: `${proxy.origin}/`, label: 'root' }],
-      });
-
-      const res = await fetch(`${proxy.origin}/hello`);
-      expect(res.status).to.eql(200);
-      expect(await res.text()).to.eql('config-ref');
-    } finally {
-      await proxy.close('test.proxy.config-ref');
-      await upstream.close('test.upstream.config-ref');
-    }
+    const res = await fetch(`${proxy.origin}/hello`);
+    expect(res.status).to.eql(200);
+    expect(await res.text()).to.eql('config-ref');
   });
 
-  it('starts as a managed lifecycle endpoint and proxies POST bodies', async () => {
-    const upstreamApp = Http.Server.create({ static: false, cors: false });
-    upstreamApp.post('/-/fixture/echo', async (c) => {
-      const url = new URL(c.req.raw.url);
+  it('mounted POST → advertises the local route and forwards the request to the upstream', async () => {
+    const app = Http.Server.create({ static: false, cors: false });
+    app.post('/upstream/echo', async (c) => {
+      const request = c.req.raw;
+      const { pathname, search } = new URL(request.url);
       return c.json({
-        method: c.req.raw.method,
-        pathname: url.pathname,
-        search: url.search,
-        header: c.req.raw.headers.get('x-proxy-test'),
-        body: await c.req.raw.text(),
+        method: request.method,
+        pathname,
+        search,
+        header: request.headers.get('x-proxy-test'),
+        body: await request.text(),
       });
     });
-
-    const upstream = Http.Server.start(upstreamApp, { port: 0, silent: true });
-    const proxy = await HttpProxy.start({
+    await using upstream = Http.Server.start(app, { port: 0, silent: true });
+    await using proxy = await HttpProxy.start({
       name: 'test:proxy',
-      hostname: '127.0.0.1',
       port: 0,
       silent: true,
-      mounts: [{ path: '/-/fixture/', target: `${upstream.origin}/-/fixture/` as t.StringUrl }],
+      mounts: [{ path: '/-/fixture/', target: `${upstream.origin}/upstream/` }],
     });
 
-    try {
-      expect(proxy.status()).to.eql({
-        state: 'ready',
-        kind: 'proxy',
-        name: 'test:proxy',
-        urls: [{ href: `${proxy.origin}/-/fixture/`, label: 'route.-.fixture' }],
-      });
+    expect(proxy.status()).to.eql({
+      state: 'ready',
+      kind: 'proxy',
+      name: 'test:proxy',
+      urls: [{ href: `${proxy.origin}/-/fixture/`, label: 'route.-.fixture' }],
+    });
+    const res = await fetch(`${proxy.origin}/-/fixture/echo?x=1`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', 'x-proxy-test': 'post' },
+      body: 'hello',
+    });
+    expect(res.status).to.eql(200);
+    expect(await res.json()).to.eql({
+      method: 'POST',
+      pathname: '/upstream/echo',
+      search: '?x=1',
+      header: 'post',
+      body: 'hello',
+    });
+  });
 
-      const res = await fetch(`${proxy.origin}/-/fixture/echo?x=1`, {
-        method: 'POST',
-        headers: { 'content-type': 'text/plain', 'x-proxy-test': 'post' },
-        body: 'hello',
-      });
-      const body = await res.json();
-
-      expect(res.status).to.eql(200);
-      expect(body).to.eql({
-        method: 'POST',
-        pathname: '/-/fixture/echo',
-        search: '?x=1',
-        header: 'post',
-        body: 'hello',
-      });
-    } finally {
-      await proxy.close('test.proxy');
-      await upstream.close('test.upstream');
-    }
-
+  it('close → disposes the running proxy', async () => {
+    await using proxy = await HttpProxy.start({ port: 0, silent: true });
+    await proxy.close();
     expect(proxy.disposed).to.eql(true);
-    expect(upstream.disposed).to.eql(true);
+    expect(proxy.status().state).to.eql('stopped');
   });
 });

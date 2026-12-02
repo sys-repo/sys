@@ -8,5 +8,6 @@ export { HttpProxy } from './m/m.HttpProxy.ts';
 
 if (import.meta.main) {
   const { cli } = await import('./m.cli/mod.ts');
-  Deno.exit(await cli(Deno.cwd(), Deno.args));
+  const { Fs } = await import('./common.ts');
+  Deno.exit(await cli(Fs.cwd('process'), Deno.args));
 }

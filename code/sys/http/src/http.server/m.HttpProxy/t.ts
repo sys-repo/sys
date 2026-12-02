@@ -22,6 +22,9 @@ export declare namespace HttpProxy {
     /** Start a reverse proxy and return the standard HTTP server lifecycle handle. */
     start(args?: StartArgs): Promise<t.HttpServer.Started>;
 
+    /** Share the root on an explicitly selected LAN interface. */
+    readonly Lan: Lan.Lib;
+
     /** Durable reverse-proxy config owner affordances. */
     readonly Config: Config.Lib;
 
@@ -73,7 +76,7 @@ export declare namespace HttpProxy {
     /** Local listen port. Defaults to the proxy endpoint convention. */
     readonly port?: number;
 
-    /** Bind the selected port without fallback. `0` still requests an ephemeral port. */
+    /** Bind without port fallback. Ordinary startup accepts port `0`; LAN sharing does not. */
     readonly strictPort?: boolean;
 
     /** Suppress startup output. */
@@ -97,6 +100,39 @@ export declare namespace HttpProxy {
 
   /** Server application instance. */
   export type App = t.HttpServer.App;
+
+  /**
+   * Share the proxy root with clients that can reach the selected LAN address.
+   */
+  export namespace Lan {
+    /** LAN root-sharing startup API. */
+    export type Lib = {
+      /** Bind both listeners or reject after rolling back any acquired listener. */
+      start(args: StartArgs): Promise<Started>;
+    };
+
+    /**
+     * Ordinary proxy settings plus the LAN interface name. After applying any YAML settings,
+     * startup requires a root fallback, a loopback bind (`127.0.0.1` or `::1`), a nonzero port,
+     * and `strictPort: true`. Omitted or `undefined` `mounts` and `exactRoutes` keep the YAML
+     * reservations. An explicit list replaces the corresponding YAML list.
+     */
+    export type StartArgs = HttpProxy.StartArgs & {
+      /** Exact system interface name; it must have one distinct RFC 1918 IPv4 address. */
+      readonly interface: string;
+    };
+
+    /** One managed service; the LAN address is a status detail, not a browser target. */
+    export type Started = t.LifecycleAsync & {
+      /**
+       * Joins both listeners and keyboard shutdown, with one retry after an input release failure.
+       * Rejects on unexpected listener termination or cleanup failure, even if the retry releases input.
+       */
+      readonly finished: Promise<void>;
+      status(): t.Service.Status;
+      close(reason?: unknown): Promise<void>;
+    };
+  }
 
   /**
    * Durable reverse-proxy config owner affordances.
@@ -172,7 +208,9 @@ export declare namespace HttpProxy {
     };
   }
 
-  /** Durable reverse-proxy root/default route owner affordances. */
+  /**
+   * Durable reverse-proxy root/default route configuration.
+   */
   export namespace Root {
     /** Owner root/default route mutation API. */
     export type Lib = {
@@ -232,7 +270,9 @@ export declare namespace HttpProxy {
     };
   }
 
-  /** Durable reverse-proxy mount owner affordances. */
+  /**
+   * Durable reverse-proxy mount configuration.
+   */
   export namespace Mount {
     /** Owner mount mutation API. */
     export type Lib = {
@@ -295,7 +335,9 @@ export declare namespace HttpProxy {
     };
   }
 
-  /** Proxied-response adaptation contracts. */
+  /**
+   * Proxied-response adaptation contracts.
+   */
   export namespace Response {
     /** Context available to response transforms. */
     export type TransformContext = {

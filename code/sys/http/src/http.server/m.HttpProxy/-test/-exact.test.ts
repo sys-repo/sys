@@ -1,7 +1,21 @@
-import { describe, expect, Fs, it, type t, Testing, Yaml } from '../../../-test.ts';
+import {
+  Bytes,
+  describe,
+  expect,
+  expectError,
+  Fs,
+  it,
+  Obj,
+  type t,
+  Testing,
+  Yaml,
+} from '../../../-test.ts';
 import { Http } from '../../../mod.ts';
+import { withTimeout } from '../../m.HttpServer/-test/u.fixture.usingServer.ts';
+import { startLanWith } from '../m/m.HttpProxyLan.ts';
 import { HttpProxyResolver } from '../m/m.Resolver.ts';
 import { HttpProxy } from '../mod.ts';
+import { interfaceAddress, LAN, lanConfig, TEST_LAN, testBind } from './u.fixture.lan.ts';
 
 type Arrival = { pathname: string; authorization: string | null; origin: string | null };
 
@@ -204,6 +218,245 @@ describe('HttpProxy → YAML root authorization', () => {
     });
   }
 });
+
+describe('HttpProxy.Lan → socket-selected ingress', () => {
+  it('a peer that never replies → the wire deadline names the request and closes the socket', async () => {
+    using listener = Deno.listen({ hostname: LISTEN.hostname, port: 0 });
+    const port = listener.addr.port;
+    const pending = expectError(
+      () => sendHttp(LISTEN.hostname, port, 'GET', '/stalled', { host: 'localhost' }, '', 50),
+      '[test-timeout] GET /stalled',
+    );
+    using peer = await listener.accept();
+    await withTimeout(pending, 'wire deadline fires');
+    const request = await withTimeout(new Response(peer.readable).text(), 'peer observes EOF');
+    expect(request).to.contain('GET /stalled HTTP/1.0');
+  });
+
+  it('keeps YAML reservations with undefined overrides and admits only anonymous LAN root reads', async () => {
+    const rootCalls: ReturnType<typeof received>[] = [];
+    const exactCalls: (ReturnType<typeof received> & { body: string })[] = [];
+    const mountCalls: ReturnType<typeof received>[] = [];
+    const listen = { hostname: LISTEN.hostname, port: 0, onListen() {} };
+    await using view = Deno.serve(listen, (req) => {
+      rootCalls.push(received(req));
+      const headers = { 'set-cookie': 'fixture=secret; Path=/' };
+      return new Response(req.method === 'HEAD' ? null : 'view', { headers });
+    });
+    await using accounts = Deno.serve(listen, async (req) => {
+      exactCalls.push({ ...received(req), body: await req.text() });
+      return new Response('accounts');
+    });
+    await using files = Deno.serve(listen, (req) => {
+      mountCalls.push(received(req));
+      return new Response('files');
+    });
+    const path = '/api/passkey/cmd';
+    const viewHost = `${LISTEN.hostname}:${view.addr.port}`;
+    const accountsHost = `${LISTEN.hostname}:${accounts.addr.port}`;
+    const { input, port } = await lanConfig({
+      root: { target: `http://${viewHost}/` },
+      exactRoutes: [
+        { method: 'POST', path, target: `http://${accountsHost}/submit` },
+        { method: 'GET', path: READ, target: `http://${accountsHost}/read` },
+      ],
+      mounts: [{ path: '/files/', target: `http://${LISTEN.hostname}:${files.addr.port}/` }],
+    });
+    await using _service = await startLanWith({
+      interfaces: () => [interfaceAddress()],
+      bind: testBind,
+    }, { ...input, exactRoutes: undefined, mounts: undefined });
+    const localHost = `${LISTEN.hostname}:${port}`;
+    const host = `${LAN}:${port}`;
+    const lanRequest = (path: string, method: string, headers?: Record<string, string>) =>
+      sendHttp(TEST_LAN, port, method, path, { host, ...headers });
+
+    const asset = '/pkg/chunk.js';
+    const refused: {
+      reason: string;
+      path: string;
+      status: number;
+      method?: string;
+      headers?: Record<string, string>;
+    }[] = [
+      { reason: 'write to a root asset', method: 'POST', path: asset, status: 405 },
+      { reason: 'write to an exact route', method: 'POST', path, status: 405 },
+      { reason: 'GET on a POST reservation', method: 'GET', path, status: 404 },
+      { reason: 'HEAD on a POST reservation', method: 'HEAD', path, status: 404 },
+      { reason: 'matching GET reservation', method: 'GET', path: READ, status: 404 },
+      { reason: 'mount', method: 'GET', path: '/files/', status: 404 },
+      { reason: 'mount slash redirect', method: 'GET', path: '/files', status: 404 },
+      { reason: 'wrong authority', path: '/', status: 421, headers: { host: `localhost:${port}` } },
+      { reason: 'Upgrade header alone', path: '/', status: 400, headers: { upgrade: 'websocket' } },
+      {
+        reason: 'Connection nominates Upgrade',
+        path: '/',
+        status: 400,
+        headers: { connection: 'x-test, UpGrAdE' },
+      },
+    ];
+    for (const { reason, path, method = 'GET', headers, status } of refused) {
+      const res = await lanRequest(path, method, headers);
+      expect(res.status, reason).to.eql(status);
+      expect(res.headers.get('location'), reason).to.eql(null);
+    }
+    expect([rootCalls.length, exactCalls.length, mountCalls.length]).to.eql([0, 0, 0]);
+
+    const credentials = { Authorization: AUTH, Cookie: 'fixture=client' };
+    const command = await sendHttp(LISTEN.hostname, port, 'POST', `${path}?x=1`, {
+      host: localHost,
+      ...credentials,
+      Origin: ORIGIN,
+      connection: 'x-hop',
+      'x-hop': 'test',
+    }, 'payload');
+    expect(command.body).to.eql('accounts');
+    expect(exactCalls).to.eql([{
+      method: 'POST',
+      pathname: '/submit',
+      search: '?x=1',
+      host: accountsHost,
+      authorization: AUTH,
+      origin: ORIGIN,
+      cookie: 'fixture=client',
+      hop: null,
+      body: 'payload',
+    }]);
+    expect([rootCalls.length, mountCalls.length]).to.eql([0, 0]);
+
+    const read = await lanRequest(`${asset}?v=1`, 'GET', {
+      ...credentials,
+      connection: 'x-hop',
+      'x-hop': 'test',
+    });
+    expect(read.status).to.eql(200);
+    expect(read.headers.get('set-cookie')).to.eql(null);
+    expect(read.body).to.eql('view');
+
+    const head = await lanRequest('/?dev', 'HEAD', credentials);
+    expect(head.status).to.eql(200);
+    expect(head.headers.get('set-cookie')).to.eql(null);
+    expect(head.body).to.eql('');
+
+    const anonymous = {
+      host: viewHost,
+      authorization: null,
+      origin: null,
+      cookie: null,
+      hop: null,
+    };
+    expect(rootCalls).to.eql([
+      { ...anonymous, method: 'GET', pathname: asset, search: '?v=1' },
+      { ...anonymous, method: 'HEAD', pathname: '/', search: '?dev' },
+    ]);
+    expect([exactCalls.length, mountCalls.length]).to.eql([1, 0]);
+
+    const localView = await sendHttp(LISTEN.hostname, port, 'GET', '/?local', {
+      ...credentials,
+      host,
+    });
+    expect(localView.body).to.eql('view');
+    expect(localView.headers.get('set-cookie')).to.eql('fixture=secret; Path=/');
+    expect(rootCalls.at(-1)?.authorization).to.eql(AUTH);
+    expect(rootCalls.at(-1)?.cookie).to.eql('fixture=client');
+
+    const reserved = await sendHttp(LISTEN.hostname, port, 'GET', path, { host: localHost });
+    expect(reserved.status).to.eql(405);
+    expect(reserved.headers.get('allow')).to.eql('POST');
+    const slash = await sendHttp(LISTEN.hostname, port, 'GET', '/files?x=1', { host: localHost });
+    expect(slash.status).to.eql(308);
+    expect(slash.headers.get('location')).to.eql('/files/?x=1');
+    expect([rootCalls.length, exactCalls.length, mountCalls.length]).to.eql([3, 1, 0]);
+
+    const mounted = await sendHttp(LISTEN.hostname, port, 'GET', '/files/report', {
+      host: localHost,
+    });
+    expect(mounted.body).to.eql('files');
+    expect(mountCalls.map(({ pathname }) => pathname)).to.eql(['/report']);
+    expect([rootCalls.length, exactCalls.length]).to.eql([3, 1]);
+  });
+
+  it('explicit empty lists replace YAML reservations', async () => {
+    const calls: string[] = [];
+    const app = Http.Server.create({ static: false, cors: false });
+    app.get('*', (c) => {
+      calls.push(new URL(c.req.url).pathname);
+      return c.text('root');
+    });
+    await using view = Http.Server.start(app, LISTEN);
+    const { input, port } = await lanConfig({
+      root: { target: `${view.origin}/` },
+      exactRoutes: [{ ...ROUTE, target: `${view.origin}/submit` }],
+      mounts: [{ path: '/files/', target: `${view.origin}/mount/` }],
+    });
+    await using _service = await startLanWith({
+      interfaces: () => [interfaceAddress()],
+      bind: testBind,
+    }, { ...input, exactRoutes: [], mounts: [] });
+
+    for (const path of [RUN, '/files', '/files/report']) {
+      const response = await sendHttp(TEST_LAN, port, 'GET', path, { host: `${LAN}:${port}` });
+      expect(response.status, path).to.eql(200);
+      expect(response.body, path).to.eql('root');
+    }
+    expect(calls).to.eql([RUN, '/files', '/files/report']);
+  });
+});
+
+// Send the actual Host and hop-by-hop fields; Fetch owns those headers on this runtime.
+async function sendHttp(
+  hostname: string,
+  port: number,
+  method: string,
+  path: string,
+  headers: Record<string, string>,
+  body = '',
+  timeout = 2000,
+) {
+  using conn = await Deno.connect({ hostname, port });
+  const label = `${method} ${path} (${hostname}:${port})`;
+  return await withTimeout(exchange(conn, method, path, headers, body), label, timeout);
+}
+
+async function exchange(
+  conn: Deno.TcpConn,
+  method: string,
+  path: string,
+  headers: Record<string, string>,
+  body: string,
+) {
+  const writer = conn.writable.getWriter();
+  try {
+    const encoder = new TextEncoder();
+    const length = Bytes.utf8ByteLength(body);
+    const head = Obj.entries({ 'content-length': String(length), ...headers });
+    const lines = head.map(([key, value]) => `${key}: ${value}`).join('\r\n');
+    await writer.write(encoder.encode(`${method} ${path} HTTP/1.0\r\n${lines}\r\n\r\n${body}`));
+  } finally {
+    writer.releaseLock();
+  }
+  const raw = await new Response(conn.readable).text();
+  const boundary = raw.indexOf('\r\n\r\n');
+  const [first, ...lines] = raw.slice(0, boundary).split('\r\n');
+  const fields = new Headers();
+  for (const line of lines) {
+    const i = line.indexOf(':');
+    fields.append(line.slice(0, i), line.slice(i + 1).trim());
+  }
+  return { status: Number(first.split(' ')[1]), headers: fields, body: raw.slice(boundary + 4) };
+}
+
+function received(request: Request) {
+  const { method, headers, url } = request;
+  return {
+    ...arrival(request),
+    method,
+    search: new URL(url).search,
+    host: headers.get('host'),
+    cookie: headers.get('cookie'),
+    hop: headers.get('x-hop'),
+  };
+}
 
 function arrival(request: Request): Arrival {
   const { headers, url } = request;
