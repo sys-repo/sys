@@ -1,3 +1,5 @@
+
+
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -5,6 +7,22 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
+@sys
+existing-facade-tidy.plan.md
+- [ ] docs(sys): classify native calls with existing facade alternatives
+- [ ] test(crypto): pin and document legacy hash input bytes
+- [ ] test(http): specify what HttpFetch JSON checksums verify
+- [ ] feat(std): make Json.stringify encoding policy explicit
+- [ ] refactor(ui-dom): preserve native JSON writes through the Json facade
+- [ ] refactor(cell): use Fs.realPath in Dist fixtures and tests
+- [ ] refactor(http): reuse the server facade in exact-address listener fixtures
+
+
+@sys.http
+proxy-root-lan-sharing.plan.md
+- [x] 8ab072b71 feat(net): classify canonical RFC 1918 IPv4 literals
+- [x] 60698850b feat(http): share a proxy root on a selected LAN interface
+- [ ] feat(sys.ui): support LAN sharing for the built view
 
 
 @sys.ui-components
