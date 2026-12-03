@@ -2,9 +2,10 @@
 profile-yaml-path-semantics.plan.md
 - [x] 9e98e9ee1 refactor(driver-pi): resolve profile-authored paths once before use
 - [x] 6738f78fb fix(driver-pi): preserve exact filesystem grants in child permission arguments
-- [ ] refactor(driver-pi): move aggregate test suites into a task script
-- [ ] feat(driver-pi): audit existing profile paths before launcher upgrades
-- [ ] feat(driver-pi)!: expand home paths by default in profile YAML
+- [x] 6c64d1d0a refactor(driver-pi): move aggregate test suites into a task script
+- [x] 986039837 feat(process): run inherited commands in sequence
+- [x] 7dbee3244 docs(driver-pi): audit existing profile paths before launcher upgrades
+- [x] c0de429bd feat(driver-pi)!: expand home paths by default in profile YAML
 
 ## Intent
 
@@ -38,9 +39,9 @@ confirmation. The breaking change belongs to the launcher release, not the profi
 ## Implementation boundaries
 
 1. **Separate authored paths from caller paths without changing semantics.** In
-   `code/sys.driver/driver-pi/src/m.cli/m.profiles/u/`, `u.path.ts` owns the base rule;
-   `u.resolve.run.ts` resolves profile reads twice and mixes them with programmatic caller inputs on
-   the extension route; `u.context.ts` resolves appended paths separately. Produce the three
+   `code/sys.driver/driver-pi/src/m.cli/m.profiles/u/`, `u.path.ts` owns the base rule.
+   Before the refactor, `u.resolve.run.ts` resolved profile reads twice and mixed them with caller
+   inputs on the extension route; `u.context.ts` resolved appended paths separately. Produce the three
    absolute lists once per profile resolution after schema validation, before OCR preflight, context
    loading, extension materialization or child launch. Keep invocation paths on their existing
    raw/extension routes. Preview and launch each resolve their own inputs. Preserve context order,
@@ -55,9 +56,9 @@ confirmation. The breaking change belongs to the launcher release, not the profi
    or launch. Check the resolved path, not just the YAML text: the base can contain a comma. This is
    a separate transport fix. Include the derived `--allow-ffi` path when the runtime root contains a
    comma. Do not restrict context-only filenames that never enter these flags.
-3. **Provide the read-only upgrade audit under the old semantics**, usable before selecting the
-   breaking launcher. It inspects policy values, not target contents. Do not call `resolveRun` or
-   normal startup to audit: those can migrate YAML and materialize context. See the cutover below.
+3. **Document a manual pre-upgrade audit** in `code/sys.driver/driver-pi/docs/runtime.md`.
+   The operator identifies concrete uses and compares the three authored path lists without
+   opening targets or starting Pi. No executable checker, parser change or new permission.
 4. **Make home syntax the default in Pi.** Reuse filesystem primitives through the local barrel; do
    not change permissive `Fs.Tilde.expand` or Deploy's base rules. Pi owns strict failure,
    diagnostics and when to consult home. Update the profile DSL, template guidance, type comments,
@@ -71,32 +72,31 @@ programmatic invocation semantics, live tool arguments, prompt strings, or envir
 
 ## Breaking upgrade: check before switching
 
-An existing `write: ["~/notes"]` targets a literal directory today. Applying the new grammar can
+Under the old reader, `write: ["~/notes"]` targets `~/notes` literally beneath the runtime root. Applying the new grammar can
 redirect a grant or disclose different prompt contents at preview. The unit of rollout is an
 installation and the profiles it uses, not a repository checkout assumed to contain them all.
 
-1. **Declare the uses being checked.** The deployment owner supplies the CLI, wrapper, job and API
-   callers. For each use, record the driver artifact, selector or concrete config, invocation cwd,
-   resolved profile path and contents identity, runtime root and launcher home when relevant. One
-   file used under two roots is two uses. A bare `night.yml` is a path, not a named profile;
-   `Profiles.run({ cwd, config })` need not select from any named-profile directory.
-2. **Report coverage, not an installation-wide verdict.** List the checked uses, affected entries
-   and unresolved inputs separately. Enumerate named profiles in `-config/@sys.driver-pi/` and the
-   legacy `-config/@sys.driver-pi.pi/` and `-config/@sys.driver-agent.pi/` directories read-only.
-   Follow old-reader migration precedence: a name collision is unresolved; `context.include` feeds
-   `append` only when `append` is absent. Do not merge those lists, run migrations, read context
-   targets or scan unrelated directories. The audit cannot discover a caller the owner omitted.
-3. **No leading `~` component in those lists: nothing to migrate.** No YAML edit, home lookup or
-   per-profile acknowledgment. Otherwise report each affected profile, field/index, authored text,
-   old absolute target and proposed absolute target before any preview, bundle or child launch.
-   Never infer intent from whether either target exists.
+1. **Operator: establish coverage.** Enumerate CLI, wrapper, job and API uses. Under each runtime
+   root, list named candidates read-only in `-config/@sys.driver-pi/`, `-config/@sys.driver-pi.pi/`
+   and `-config/@sys.driver-agent.pi/`; a directory listing is not a caller list. Record the pinned
+   driver, invocation cwd, selector or config, resolved file and its contents identity, runtime root
+   and relevant launcher home. Account for menu choices and external files. A bare `night.yml` is
+   invocation-relative; one file used under two roots needs two checks. If a legacy name collides
+   or the old selection cannot be established, record the use as unresolved; do not pick a winner.
+2. **Compare entries per use.** Record each affected field/index, authored spelling, old absolute
+   target and proposed absolute target. Legacy `context.include` supplies `append` only when
+   `append` is absent; record the actual source field. Do not merge the lists or inspect targets.
+   Invalid or uncertain input is unresolved, not unaffected.
+3. **No leading `~` component in a valid use: nothing to migrate for that use.** No YAML edit,
+   home lookup for those lists or per-profile acknowledgment. Keep checked and unresolved uses distinct; an
+   omitted use has no result.
 4. The operator chooses per affected field/index: use `./~/notes` (or `./~`) to preserve the literal
    target; leave `~/notes` (or quoted `"~"`) only if home is intended. Record the decision even when
    the bytes stay unchanged. No automatic rewrites. At cutover recheck the caller list, fresh driver
    and selector resolution, final profile bytes, roots and relevant home. A new use or changed input
    invalidates the affected decision.
-5. **Switch only controlled installations.** The release owner makes the audit available in an
-   independently selectable old-semantics build. The deployment owner pins the **driver**, not
+5. **Switch only controlled installations.** Make the manual guide available before cutover;
+   reading it must not require selecting the new driver. The deployment owner pins the **driver**, not
    upstream Pi, on every entry route and verifies fresh artifact resolution before the first preview
    or launch. Check direct JSR, the tools wrapper's published fallback and workspace-local route,
    jobs and embedded callers. A warm cache, release note or passing audit on another host is not
@@ -120,11 +120,11 @@ before first use. For rollback, review retained home spellings against the old r
   Exercise quoted `"~"`, unquoted null, literal tildes, whitespace, and missing/denied/relative
   `HOME`. Prove ordinary paths never ask for home. With temporary home A for preview and B for
   launch, assert each stage's own targets and bundle bytes despite a conflicting child override.
-- Audit disposable inventories with a legacy-only name, a name collision, `include` with and without
-  `append`, an external selector from a nested cwd and one API config used under two roots. Compare
-  against the old reader on separate copies. Check the reported population and unresolved uses. The
-  audit must not edit profiles, read context files, write bundles or launch a child. Exercise both
-  operator choices and invalidate stale results after an input change or added caller.
+- **Manual audit:** walk the guide's worked example against the disposable nested-cwd fixture in
+  `-m.run.test.ts` at the old-reader baseline `7dbee3244`. Compare all three old targets, the literal
+  context bytes and the duplicate spelling. Verify new-reader behavior separately with the child fixture. Check
+  legacy context precedence and name-collision stops against the existing migration fixtures.
+  Do not run preview on an operator's live profile as part of the procedure.
 - **Child proof: control first.** Isolate the parent's `TMPDIR`, `TMP` and `TEMP` through resolution
   and argv construction. Keep the synthetic home and existing control files outside both that temp
   root and the runtime root. With no extra grants, observe that the child lacks read and write on
