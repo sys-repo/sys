@@ -66,7 +66,7 @@ export async function resolveRun(
   }
   const prompt = profile.prompt;
   const capability = profile.sandbox?.capability;
-  const context = profile.sandbox?.context;
+  const authored = ProfilePath.resolveAuthored(root, profile.sandbox);
   const env = { ...(capability?.env ?? {}), ...(input.env ?? {}) };
   const ocrPreflight = runOcrPreflight
     ? await preflightOcrStartup({
@@ -79,24 +79,21 @@ export async function resolveRun(
     })
     : { enabled: false as const };
   const contextResolution = await ProfileContext.resolve({
-    cwd,
-    append: context?.append,
+    root,
+    append: authored.append,
     defaultSystem: prompt?.system == null,
   });
 
   // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
-  const read = [...ProfilePath.resolveAll(root, capability?.read), ...(input.read ?? [])];
-  const profileWrite = ProfilePath.resolveAll(root, capability?.write);
+  const callerRead = input.read ?? [];
   const callerWrite = input.write ?? [];
-  const write = [...profileWrite, ...callerWrite];
+  const read = [...authored.read, ...callerRead];
+  const write = [...authored.write, ...callerWrite];
   const tempArtifactRoots = await resolveTempArtifactRoots();
   const sandboxFsPolicy = Sandbox.Fs.resolvePolicy({
     cwd,
-    read: [
-      ...ProfilePath.resolveAll(root, [...(capability?.read ?? []), ...(input.read ?? [])]),
-      ...tempArtifactRoots,
-    ],
-    write: [...profileWrite, ...ProfilePath.resolveAll(root, callerWrite)],
+    read: [...authored.read, ...ProfilePath.resolveAll(root, callerRead), ...tempArtifactRoots],
+    write: [...authored.write, ...ProfilePath.resolveAll(root, callerWrite)],
     remove: profile.tools?.remove,
     move: profile.tools?.move,
     copy: profile.tools?.copy,

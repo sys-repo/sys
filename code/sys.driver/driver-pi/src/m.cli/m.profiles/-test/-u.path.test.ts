@@ -18,4 +18,25 @@ describe(`@sys/driver-pi/cli/Profiles/u.path`, () => {
     const paths = ProfilePath.resolveAll(root, ['./canon', '/tmp/extra']);
     expect(paths).to.eql([Fs.join(root, 'canon'), '/tmp/extra']);
   });
+
+  it('resolveAuthored → keeps leading tildes literal', () => {
+    const root = '/tmp/org.sys/sys';
+    const sandbox = {
+      capability: { read: ['~/read'], write: ['~/write'] },
+      context: { append: ['~/notes'] },
+    };
+
+    const paths = ProfilePath.resolveAuthored(root, sandbox);
+
+    expect(paths).to.eql({
+      read: [Fs.join(root, '~', 'read')],
+      write: [Fs.join(root, '~', 'write')],
+      append: [Fs.join(root, '~', 'notes')],
+    });
+  });
+
+  it('resolveAuthored → returns empty lists when the sandbox is absent', () => {
+    const paths = ProfilePath.resolveAuthored('/tmp/org.sys/sys');
+    expect(paths).to.eql({ read: [], write: [], append: [] });
+  });
 });

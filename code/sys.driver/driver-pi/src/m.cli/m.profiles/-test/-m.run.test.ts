@@ -29,6 +29,9 @@ type RegisteredTool = {
 
 type GeneratedSandboxFsModule = {
   readonly default: (pi: { registerTool(tool: RegisteredTool): void }) => void;
+  readonly __sandboxFsTest: {
+    readonly roots: () => Pick<t.PiSandboxFsExtension.Policy, 'readRoots' | 'writeRoots'>;
+  };
 };
 
 describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
@@ -114,6 +117,71 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
       await Fs.remove(root);
       await Fs.remove(profileRoot);
       await Fs.remove(callerRoot);
+    }
+  });
+
+  it('resolveRun → keeps literal tilde paths in preview and launch inputs from a nested cwd', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.literal-tilde.' })).absolute;
+    const root = Fs.join(dir, 'runtime');
+    const invoked = Fs.join(root, 'nested', 'child');
+    const config = '../../../profile.yaml';
+    const profileRead = Fs.join(root, '~', 'read');
+    const profileWrite = Fs.join(root, '~', 'write');
+    const notes = Fs.join(root, '~', 'notes');
+    const callerRead = './caller-read';
+    const callerWrite = './caller-write';
+    const content = 'Only the literal runtime-root target contains these bytes.';
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.ensureDir(Fs.dirname(notes));
+      await Fs.write(notes, content, { throw: true });
+      await Fs.write(
+        Fs.join(dir, 'profile.yaml'),
+        Str.dedent(`
+        sandbox:
+          capability:
+            read: ["~/read"]
+            write: ["~/write"]
+          context:
+            append: ["~/notes", "./~/notes"]
+      `).trimStart(),
+        { throw: true },
+      );
+
+      const input = {
+        cwd: { invoked, git: root },
+        config,
+        read: [callerRead],
+        write: [callerWrite],
+      };
+      const preview = await resolveRun(input, {
+        stage: 'preview',
+        extensions: false,
+        ocrPreflight: false,
+      });
+      const launch = await resolveRun(input, { ocrPreflight: false });
+      for (const resolved of [preview, launch]) {
+        expect(resolved.read).to.eql([profileRead, callerRead]);
+        expect(resolved.write).to.eql([profileWrite, callerWrite]);
+        expect(resolved.sandbox.read?.detail).to.include(profileRead);
+        expect(resolved.sandbox.write?.detail).to.include(profileWrite);
+        expect(resolved.sandbox.context?.include).to.eql([notes]);
+        const bundle = await readContextBundle(resolved.args);
+        expect(bundle).to.contain(`## ${notes}\n\n${content}`);
+        expect(countOccurrences(bundle, content)).to.eql(1);
+      }
+
+      const extension = Fs.join(root, '.pi/@sys/extensions/sandbox.fs/mod.ts');
+      const generated = await importGenerated(extension);
+      const { readRoots, writeRoots } = generated.__sandboxFsTest.roots();
+      expect(readRoots).to.include.members([profileRead, Fs.join(root, callerRead)]);
+      expect(writeRoots).to.include.members([profileWrite, Fs.join(root, callerWrite)]);
+      expect(readRoots).not.to.include(profileWrite);
+      expect(readRoots).not.to.include(notes);
+      expect(writeRoots).not.to.include(profileRead);
+      expect(writeRoots).not.to.include(notes);
+    } finally {
+      await Fs.remove(dir);
     }
   });
 

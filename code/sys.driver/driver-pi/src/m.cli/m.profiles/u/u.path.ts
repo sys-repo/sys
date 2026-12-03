@@ -22,4 +22,13 @@ export const ProfilePath = {
   resolveAll(root: t.StringDir, paths?: readonly t.StringPath[]): readonly t.StringPath[] {
     return (paths ?? []).map((path) => ProfilePath.resolve(root, path));
   },
+
+  /** Resolve only the path lists authored in the profile, not caller-supplied paths. */
+  resolveAuthored(root: t.StringDir, sandbox?: t.PiCliProfiles.Sandbox) {
+    return {
+      read: ProfilePath.resolveAll(root, sandbox?.capability?.read),
+      write: ProfilePath.resolveAll(root, sandbox?.capability?.write),
+      append: ProfilePath.resolveAll(root, sandbox?.context?.append),
+    };
+  },
 } as const;

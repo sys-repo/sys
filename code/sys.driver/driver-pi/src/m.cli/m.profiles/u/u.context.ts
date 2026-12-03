@@ -11,8 +11,9 @@ type ContextEntry = {
 };
 
 type ResolveInput = {
-  readonly cwd: t.PiCli.Cwd;
-  readonly append?: readonly t.StringPath[];
+  readonly root: t.StringDir;
+  /** Absolute paths from the resolved profile. */
+  readonly append: readonly t.StringPath[];
   readonly defaultSystem?: boolean;
 };
 
@@ -31,12 +32,11 @@ export const ProfileContext = {
   defaults: [DEFAULT_AGENT_CONTEXT, DEFAULT_SYSTEM_CONTEXT] as const,
 
   async resolve(input: ResolveInput): Promise<ResolvedContext> {
-    const root = ProfilePath.root(input.cwd);
-    const entries = await loadEntries(input, root);
+    const entries = await loadEntries(input);
     const contextEntries = entries.filter((entry) => entry.role === 'context');
     const systemEntries = entries.filter((entry) => entry.role === 'system');
     const args = contextEntries.length > 0
-      ? ['--append-system-prompt', await writeBundle(root, contextEntries)]
+      ? ['--append-system-prompt', await writeBundle(input.root, contextEntries)]
       : [];
 
     return {
@@ -58,7 +58,8 @@ export const ProfileContext = {
 /**
  * Helpers:
  */
-async function loadEntries(input: ResolveInput, root: t.StringDir) {
+async function loadEntries(input: ResolveInput) {
+  const root = input.root;
   const entries: ContextEntry[] = [];
   const seen = new Set<string>();
 
@@ -76,12 +77,8 @@ async function loadEntries(input: ResolveInput, root: t.StringDir) {
     });
   }
 
-  for (const path of input.append ?? []) {
-    await pushRequired(entries, seen, {
-      path: ProfilePath.resolve(root, path),
-      cwd: root,
-      role: 'context',
-    });
+  for (const path of input.append) {
+    await pushRequired(entries, seen, { path, cwd: root, role: 'context' });
   }
 
   return entries;
