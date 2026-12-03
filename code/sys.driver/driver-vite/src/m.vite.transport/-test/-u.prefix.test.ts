@@ -55,6 +55,7 @@ describe('ViteTransport.prefix', () => {
           return {
             id: '/virtual/tinycolor2/esm/tinycolor.js',
             external: false,
+            attributes: {},
             meta: {},
             moduleSideEffects: true,
           };
@@ -67,6 +68,7 @@ describe('ViteTransport.prefix', () => {
       expect(res).to.eql({
         id: '/virtual/tinycolor2/esm/tinycolor.js',
         external: false,
+        attributes: {},
         meta: {},
         moduleSideEffects: true,
       });
