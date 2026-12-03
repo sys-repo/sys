@@ -83,11 +83,11 @@ package.json:
     dev: true
   - import: npm:@vitejs/plugin-react@6.3.0
     dev: true
-  - import: npm:rollup@4.68.8
+  - import: npm:rollup@4.69.1
     dev: true
   - import: npm:rollup-plugin-visualizer@7.3.0
     dev: true
-  - import: npm:vite@8.3.8
+  - import: npm:vite@8.4.0
     dev: true
   - import: npm:vite-plugin-wasm@3.6.0
     dev: true
