@@ -4,6 +4,9 @@ A profile-driven Deno launcher for [Pi](https://pi.dev/).
 
 ## Usage
 
+**Upgrading an existing profile?** [Audit its paths first](./docs/runtime.md#breaking-change-home-paths-in-profile-yaml).
+Even a menu preview can read a different file and write its contents into a prompt bundle.
+
 From a Git repository, launch Pi and select a profile:
 
 ```sh
@@ -17,7 +20,10 @@ Deno path limits do **not** sandbox Bash or its subprocesses.
 
 ## Configuration
 
-Profiles configure prompts, context, skills, and wrapper-owned tools. Explore the packaged guide:
+Profile read, write and append paths accept `~/` for launcher home and `./~/` for a literal tilde
+folder.
+
+Explore the packaged profile guide:
 
 ```sh
 deno run -ER jsr:@sys/driver-pi dsl

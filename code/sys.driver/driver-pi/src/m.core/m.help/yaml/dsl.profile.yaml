@@ -27,10 +27,17 @@ sections:
       The default `/cli` entrypoint is profile-driven; raw upstream Pi access is explicit at `/cli/raw`.
       Named profiles resolve to `-config/@sys.driver-pi/<name>.yaml`.
       `--profile <name|path>` loads a named profile or an explicit profile YAML file.
-      Path-like profile selectors start with `/`, `./`, `../`, or `~/`.
+      `night` selects a named profile. `night.yml` and `team/night` are paths relative to the invocation directory, not the runtime root.
       Ordinary arguments after `--` pass through to Pi unchanged.
       Profile mode still owns prompt, context, skill, and extension startup surfaces; passthrough for those surfaces is rejected.
       Legacy `-config/@sys.driver-pi.pi/` profiles migrate without overwriting canonical files.
+
+  - label: Sandbox paths
+    items: |
+      `sandbox.capability.read`, `sandbox.capability.write`, and `sandbox.context.append` use the same path rules.
+      Relative paths start at the runtime root. `~/notes` starts at the launcher's HOME; `"~"` names that whole directory.
+      Use `./~/notes` for a literal tilde directory. There is no shell or variable expansion.
+      Read and write grant access. Append loads prompt contents during preview and launch; it does not grant access to the source.
 
   - label: Edit sequence
     items: |

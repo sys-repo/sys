@@ -211,7 +211,7 @@ export declare namespace PiCliProfiles {
       readonly preview?: MenuPreview;
     };
 
-  /** Sandbox policy for a Pi profile. */
+  /** Profile read, write and append paths use the runtime root, or launcher HOME for `~` and `~/`. */
   export type Sandbox = {
     /** Capabilities granted to Pi. */
     readonly capability?: Sandbox.Capability;

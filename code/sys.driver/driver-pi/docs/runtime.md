@@ -14,7 +14,8 @@ are rejected. Explicit `--profile` selection chooses TUI mode. The menu's `start
 the browser artifact; it does not apply the selected profile's prompt/tool configuration to that
 host. See the [local GUI workflow](./gui.md).
 
-`deno run -A jsr:@sys/tools pi` delegates to the same launcher. Use `/cli/raw` only for explicit
+`deno run -A jsr:@sys/tools pi` selects a workspace driver or its pinned published fallback.
+For an upgrade, record the driver it actually invokes. Use `/cli/raw` only for explicit
 upstream debugging without profile YAML, profile context, or the wrapper-owned default prompt. The
 [library API](https://jsr.io/@sys/driver-pi/doc) exposes `Cli`/`Profiles` and `Raw`; the root `Pi`
 namespace is currently empty.
@@ -37,12 +38,14 @@ callability. Generated extensions are launcher-owned artifacts, not policy files
 PDF OCR is disabled by default and advertised only after profile enablement and successful startup
 preflight. Its chapter owns enablement YAML, bounds, dependencies, and install-consent guidance.
 
-## Before upgrading a driver that changes `~/` in profile YAML
+## Breaking change: home paths in profile YAML
 
-The current reader treats `~` as a literal path component. A home-expanding reader would give
-some **unchanged** profiles different grants or prompt inputs. Do this manual check **before the
-first preview or launch** with that reader. Inspect the profile YAML, not the files it names;
-preview is not a read-only audit.
+In profile `read`, `write` and `append` lists, `~/notes` now resolves from the launcher's `HOME`;
+ordinary relative paths still resolve from the runtime root and absolute paths stay absolute.
+Earlier drivers treated the leading `~` literally, so **unchanged** profiles can grant access to
+or append a different file. Do this manual check **before the first preview or launch** with the
+home-expanding reader. Inspect the profile YAML, not the files it names: menu preview reads
+append sources and writes their contents into a prompt bundle.
 
 1. **List uses, not just files.** For each CLI/menu choice, wrapper, job and embedded API caller,
    record the pinned **driver**, invocation directory, selector or config, resolved profile file
@@ -61,8 +64,8 @@ preview is not a read-only audit.
    root (not the YAML directory) and the proposed path from the **launcher's** absolute `HOME`
    for that use (not the child's). If home cannot be established, stop. To preserve the literal
    target, prefix the spelling with `./`; to select home, retain the spelling and record explicit
-   acceptance. Do not infer intent from which target exists. With no affected entries in a valid
-   profile, there is no home lookup or YAML edit for that use.
+   acceptance. Do not infer intent from which target exists. If none of the three lists uses a
+   home spelling, resolving those lists needs neither `HOME` nor a YAML edit.
 
 **Worked example:** root `/work/runtime`, launcher home `/home/lee`, invocation directory
 `/work/runtime/nested/child`, profile `../../../profile.yaml`. The decisions below are examples,
@@ -75,8 +78,8 @@ not defaults. Field names are relative to `sandbox`.
 | `context.append[0]: "~/notes"` | `/work/runtime/~/notes` | `/home/lee/notes` | Use `./~/notes` to preserve the prompt input. |
 
 Appending a file puts its contents in the prompt; it does not grant the child read access to it.
-An existing second entry `context.append[1]: "./~/notes"` stays literal. Do not skip the first
-entry just because both point to the same file today.
+If `context.append[1]` is `"./~/notes"`, the old reader bundles the literal file only once.
+Keep both spellings unchanged and the new reader selects two distinct files in this example.
 
 **Switch only after rechecking** the caller list, driver pins, final YAML, roots, and relevant
 homes. A floating driver, unknown caller, unresolved value or undecided entry means stay on the
@@ -134,13 +137,10 @@ See `deno run -ER jsr:@sys/driver-pi dsl tools zip` for fixed limits and policy 
   ordered instruction contributions without recording prompt/context bodies or environment values.
   Only the known upstream package stem with a numeric release is shown; other specifiers are
   redacted, not echoed. Unknown tool/runtime facts remain unknown.
-- A `preview` snapshot skips extension materialization and OCR preflight. A fresh `launch-input`
-  report is written after final resolution and before process launch, even when grants are
+- Menu preview skips extension materialization and OCR preflight. The profile CLI writes a fresh
+  `launch-input` report after final resolution and before process launch, even when grants are
   unchanged. Its resolution timestamp is distinct from report-write time. Neither snapshot proves
   execution, live tool callability, content identity from paths, or the provider's effective prompt.
   Resolution itself may migrate profiles and write context/extensions; it is not read-only.
 - Legacy `.log/@sys.driver-pi/` and `.log/@sys.driver-pi.pi/` reports migrate without overwriting
   canonical files.
-
-Local raw bash is not a sandbox boundary. These rules provide defense in depth around Pi launch
-behavior, not complete containment.

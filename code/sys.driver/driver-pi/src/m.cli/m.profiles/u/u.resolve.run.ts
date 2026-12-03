@@ -52,7 +52,7 @@ export async function resolveRun(
   const root = ProfilePath.root(cwd);
   const runOcrPreflight = options.ocrPreflight !== false && input.ocr?.preflight !== false;
 
-  // CLI profile selection is invocation-relative; paths authored inside YAML are root-relative.
+  // Profile selection is invocation-relative, independent of paths inside the YAML.
   const activeProfile = Fs.resolve(cwd.invoked, input.config);
   await ProfileMigrate.file(activeProfile);
   const checked = await ProfilesFs.validateYaml(activeProfile);
@@ -67,7 +67,7 @@ export async function resolveRun(
   }
   const prompt = profile.prompt;
   const capability = profile.sandbox?.capability;
-  const authored = ProfilePath.resolveAuthored(root, profile.sandbox);
+  const authored = await ProfilePath.resolveAuthored(root, profile.sandbox);
 
   // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
   const callerRead = input.read ?? [];

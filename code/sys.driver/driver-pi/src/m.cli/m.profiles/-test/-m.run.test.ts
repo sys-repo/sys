@@ -120,7 +120,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
     }
   });
 
-  it('resolveRun → keeps literal tilde paths in preview and launch inputs from a nested cwd', async () => {
+  it('resolveRun → preserves explicitly literal tilde paths from a nested cwd', async () => {
     const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.literal-tilde.' })).absolute;
     const root = Fs.join(dir, 'runtime');
     const invoked = Fs.join(root, 'nested', 'child');
@@ -128,8 +128,8 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
     const profileRead = Fs.join(root, '~', 'read');
     const profileWrite = Fs.join(root, '~', 'write');
     const notes = Fs.join(root, '~', 'notes');
-    const callerRead = './caller-read';
-    const callerWrite = './caller-write';
+    const callerRead = '~/caller-read';
+    const callerWrite = '~/caller-write';
     const content = 'Only the literal runtime-root target contains these bytes.';
     try {
       await Fs.ensureDir(invoked);
@@ -140,10 +140,10 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
         Str.dedent(`
         sandbox:
           capability:
-            read: ["~/read"]
-            write: ["~/write"]
+            read: ["./~/read", "~alice/notes"]
+            write: ["./~/write"]
           context:
-            append: ["~/notes", "./~/notes"]
+            append: ["./~/notes", "./~/./notes"]
       `).trimStart(),
         { throw: true },
       );
@@ -161,7 +161,11 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
       });
       const launch = await resolveRun(input, { ocrPreflight: false });
       for (const resolved of [preview, launch]) {
-        expect(resolved.read).to.eql([profileRead, callerRead]);
+        expectRuntimeMetadata(resolved.args, {
+          cwd: invoked,
+          profile: Fs.join(dir, 'profile.yaml'),
+        });
+        expect(resolved.read).to.eql([profileRead, Fs.join(root, '~alice/notes'), callerRead]);
         expect(resolved.write).to.eql([profileWrite, callerWrite]);
         expect(resolved.sandbox.read?.detail).to.include(profileRead);
         expect(resolved.sandbox.write?.detail).to.include(profileWrite);
@@ -997,7 +1001,9 @@ function expectRuntimeMetadata(
   expect(value).to.contain(`  cwd: ${expected.cwd}`);
   expect(value).to.contain('  pi:');
   expect(value).to.contain(`    active-profile: ${expected.profile}`);
-  expect(value).to.contain('    sandbox-paths-resolve-from: runtime-root');
+  expect(value).to.contain(
+    '    sandbox-paths-resolve-from: runtime-root (only ~ or paths starting with ~/ use launcher HOME)',
+  );
 }
 
 async function readContextBundle(args: readonly string[]) {
