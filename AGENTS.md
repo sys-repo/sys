@@ -2,7 +2,15 @@
 This file adds `sys`-local constraints only.
 Canonical agent policy lives in `../sys.canon/` and is authoritative.
 
-Agents MUST:
+## STOP before introducing a nested `try`
+
+If an edit would place one `try` inside another's `try`, `catch`, or `finally` block, you MUST
+reopen and apply
+[Error Handling: Explicit Boundaries](../sys.canon/-canon/protocol.lang.md#error-handling-explicit-boundaries)
+**before writing the edit**. Reading it at startup does not count.
+
+## Agents MUST
+
 - Apply loaded canon cumulatively with this file.
 - If canon has not been loaded by the launcher, read `../sys.canon/AGENTS.md` and follow its references.
 - Do not use `../AGENTS.md` for `sys` workspace bootstrap.
