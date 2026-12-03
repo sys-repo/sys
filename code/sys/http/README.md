@@ -168,7 +168,7 @@ fails, startup closes any listener it opened. To reuse the `proxy.yaml` above, p
 and `exactRoutes` preserve the YAML lists. An explicit list replaces the corresponding YAML list, so
 `[]` removes those reservations.
 
-On the other machine, open the numeric URL labeled `LAN` in the startup output. The first `LAN`
+On the other machine, open the numeric URL labeled `lan` in the startup output. The first `lan`
 entry in `proxy.status().details` contains the full URL, even when output is silent or truncated.
 The local browser target stays on loopback. `await proxy.close()` stops both listeners.
 

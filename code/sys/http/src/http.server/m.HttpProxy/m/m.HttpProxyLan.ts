@@ -89,7 +89,7 @@ async function startPair(
   const { hostname, port, pkg, name } = options;
   const keys = deps.keyboard ?? KEYBOARD;
   const origin = listenerOrigin({ hostname, port });
-  const details = [{ label: 'LAN', value: lan.href }, ...options.status.details];
+  const details = [{ label: 'lan', value: lan.href }, ...options.status.details];
   const status = { ...options.status, details };
   const urls = statusUrls(origin, status.urlPaths);
   const children: Child[] = [];

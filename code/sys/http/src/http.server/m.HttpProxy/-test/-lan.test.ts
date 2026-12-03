@@ -103,7 +103,7 @@ describe('HttpProxy.Lan lifecycle', () => {
     const addr = `http://${LAN}:${port}/`;
     const local = `http://localhost:${port}/`;
     expect(service.status().urls).to.eql([{ href: local, label: 'root' }]);
-    expect(service.status().details).to.eql([{ label: 'LAN', value: addr }]);
+    expect(service.status().details).to.eql([{ label: 'lan', value: addr }]);
     expect(output).to.have.length(1);
     expect(Cli.stripAnsi(output[0])).to.contain(addr).and.to.contain(local);
     expect(quit.observed).to.eql(true);
@@ -393,7 +393,7 @@ Deno.test({
   async fn() {
     const port = availablePort();
     await using service = await startLanWith(NETWORK, inlineConfig(port));
-    expect(service.status().details).to.eql([{ label: 'LAN', value: `http://${LAN}:${port}/` }]);
+    expect(service.status().details).to.eql([{ label: 'lan', value: `http://${LAN}:${port}/` }]);
   },
 });
 
