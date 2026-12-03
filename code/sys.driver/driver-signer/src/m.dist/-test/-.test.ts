@@ -262,7 +262,7 @@ describe(`DistSigner`, () => {
           const artifact = Fs.join(dir, 'dist.json');
           const signature = Fs.join(dir, 'dist.json.sig');
           // Replacing the key preserves its sort position, giving a pre-fix positive control.
-          const canonical = canonicalOwnKeyFixture(test.key);
+          const canonical = await canonicalOwnKeyFixture(test.key);
           const parsed = Json.parse<Record<string, unknown>>(canonical);
           if (!Is.record(parsed)) throw new Error('Expected canonical JSON fixture.');
           const { type, hash, ...rest } = parsed;
@@ -297,7 +297,8 @@ describe(`DistSigner`, () => {
           const expectedBytes = new TextEncoder().encode(canonical);
           const detached = await Fs.read(signature);
           if (!detached.ok || !detached.data) throw new Error('Expected detached signature.');
-          expect(runData(signed).artifactHash).to.eql(Hash.sha256(expectedBytes));
+          const expectedHash = await sha256OfFixture(expectedBytes);
+          expect(runData(signed).artifactHash).to.eql(expectedHash);
           expect(
             await SignEd25519.verify({
               bytes: expectedBytes,
@@ -313,7 +314,9 @@ describe(`DistSigner`, () => {
               signature: { path: signature },
               publicKey: keys.publicKey,
             });
-          expect((await verify()).ok).to.eql(true);
+          const verified = await verify();
+          expect(verified.ok).to.eql(true);
+          expect(runData(verified).artifactHash).to.eql(expectedHash);
 
           // This nested descriptive member must be signed even though it is not inventory.
           const changed = written.data.replace('"before"', '"after"');
@@ -662,15 +665,16 @@ async function temporaryDirectory(prefix = 'driver-signer.dist.') {
 }
 
 /** Independently ordered canonical document, including nested own-property JSON data. */
-function canonicalOwnKeyFixture(key: string): string {
+async function canonicalOwnKeyFixture(key: string): Promise<string> {
   const hash = 'sha256-0000000000000000000000000000000000000000000000000000000000000000';
   // Independent native tuple encoding; the signer must preserve every member of this document.
-  const digest = Hash.sha256(JSON.stringify(['sys.dist/v2', [
+  const inventory = JSON.stringify(['sys.dist/v2', [
     [key, hash, 1],
     ['a.txt', hash, 1],
     ['constructor', hash, 1],
     ['toString', hash, 1],
-  ]]));
+  ]]);
+  const digest = await sha256OfFixture(new TextEncoder().encode(inventory));
   const json = Str.dedent(`
     {
       "__proto__": {
@@ -720,4 +724,9 @@ function canonicalOwnKeyFixture(key: string): string {
   `);
   // Existing Dist signing uses indented JSON followed by two LF bytes; keep that exact contract.
   return `${json.replaceAll('"__proto__"', `"${key}"`)}\n\n`;
+}
+
+async function sha256OfFixture(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return `sha256-${new Uint8Array(digest).toHex()}`;
 }

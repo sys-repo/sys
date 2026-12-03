@@ -55,8 +55,11 @@ describe('Dist content admission', () => {
       scheme: 'sys.dist/v2',
       digest: 'sha256-175151ad24d95c36ea3f1a6633c59dda8e7fd79e1fa291dbe1e4d44fba3d367f',
     };
-    expect(new TextEncoder().encode(Pkg.Dist.Content.encode(inventory)).length).to.eql(608);
-    expect(Hash.sha256(Pkg.Dist.Content.encode(inventory))).to.eql(expected.digest);
+    const preimage = Pkg.Dist.Content.encode(inventory);
+    const reordered = Object.fromEntries(Object.entries(inventory).reverse());
+    expect(Pkg.Dist.Content.encode(reordered)).to.eql(preimage);
+    expect(encoder.encode(preimage).length).to.eql(608);
+    expect(Hash.sha256(preimage)).to.eql(expected.digest);
     const result = await Pinned.admitManifest({
       bytes: encoder.encode(Json.stringify({ hash: { ...expected, parts: inventory } }, 0)),
       pin: expected,

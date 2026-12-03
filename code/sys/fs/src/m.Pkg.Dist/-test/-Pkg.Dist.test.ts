@@ -208,13 +208,18 @@ describe('Pkg.Dist', () => {
     expect(await Fs.exists(filepath)).to.eql(false);
     const observed = await compute({ dir, pkg });
     expect(await Fs.exists(filepath)).to.eql(false);
-    expect(observed.manifestChecksum).to.eql(Hash.sha256(Json.stringify(observed.dist, 2)));
+    // Native JSON plus one LF defines the document independently of the project serializer.
+    const bytesOf = (dist: t.DistPkg) =>
+      new TextEncoder().encode(`${JSON.stringify(dist, null, 2)}\n`);
+    const checksumOf = async (dist: t.DistPkg) => {
+      const digest = await crypto.subtle.digest('SHA-256', bytesOf(dist));
+      return `sha256-${new Uint8Array(digest).toHex()}`;
+    };
+    expect(observed.manifestChecksum).to.eql(await checksumOf(observed.dist));
     const saved = await compute({ dir, pkg, save: true });
     expect((await Fs.readJson(filepath)).data).to.eql(saved.dist);
-    const text = (await Fs.readText(filepath)).data ?? '';
-    expect(text.endsWith('\n')).to.eql(true);
-    expect(text.endsWith('\n\n')).to.eql(false);
-    expect(saved.manifestChecksum).to.eql(Hash.sha256((await Fs.read(filepath)).data));
+    expect((await Fs.read(filepath)).data).to.eql(bytesOf(saved.dist));
+    expect(saved.manifestChecksum).to.eql(await checksumOf(saved.dist));
     expect(saved.pin).to.eql(observed.pin);
   });
 

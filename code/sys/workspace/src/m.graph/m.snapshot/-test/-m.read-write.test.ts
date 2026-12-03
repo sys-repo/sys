@@ -2,21 +2,25 @@ import { describe, expect, Fs, it, Testing } from '../../../-test.ts';
 import { WorkspaceGraph } from '../../mod.ts';
 
 describe('Workspace.Graph.Snapshot.read/write', () => {
-  it('writes and reads a persisted snapshot roundtrip', async () => {
+  it('ordered graph → create, write and read preserve the projection digest', async () => {
     const fs = await Testing.dir('WorkspaceGraph.Snapshot.read-write');
     const path = Fs.join(fs.dir, 'workspace.graph.json');
-    const snapshot = await WorkspaceGraph.Snapshot.create({
-      graph: {
-        orderedPaths: ['code/sys/types', 'code/sys/std'],
-        edges: [{ from: 'code/sys/types', to: 'code/sys/std' }],
-      },
-    });
+    // Array order matters; caller object-key order does not.
+    const graph = {
+      edges: [{ to: 'd', from: 'b' }, { to: 'c', from: 'a' }],
+      orderedPaths: ['b', 'a', 'c', 'd'],
+    };
+    // SHA-256 of this literal UTF-8 projection, with no final LF:
+    // {"orderedPaths":["b","a","c","d"],"edges":[{"from":"b","to":"d"},{"from":"a","to":"c"}]}
+    const digest = 'sha256-948f65f7fdb00d582658501373def58037806b194fad0b68f9512b85700593e6';
+    const snapshot = WorkspaceGraph.Snapshot.create({ graph });
+    expect(snapshot['.meta'].hash['/graph']).to.eql(digest);
 
     const written = await WorkspaceGraph.Snapshot.write(snapshot, path);
     const read = await WorkspaceGraph.Snapshot.read(path);
-
     expect(read).to.eql(written);
-    expect(written.graph).to.eql(snapshot.graph);
+    expect(read?.graph).to.eql(graph);
+    expect(read?.['.meta'].hash['/graph']).to.eql(digest);
     expect(written['.meta'].createdAt).to.eql(snapshot['.meta'].createdAt);
     expect(written['.meta'].modifiedAt).to.be.a('number');
   });
