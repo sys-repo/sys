@@ -7,7 +7,7 @@ import { isRunning } from './u/u.pid.ts';
 import { signalOn } from './u/u.signal.ts';
 import { stdout } from './u/u.stdout.ts';
 import { capture } from './u.proc/u.capture.ts';
-import { inherit } from './u.proc/u.inherit.ts';
+import { inherit, inheritSequence } from './u.proc/u.inherit.ts';
 import { invoke, invokeDetached } from './u.proc/u.invoke.ts';
 import { run } from './u.proc/u.run.ts';
 import { sh } from './u.proc/u.sh.ts';
@@ -30,6 +30,7 @@ export const Process: t.Process.Lib = Object.freeze({
   invoke,
   capture,
   inherit,
+  inheritSequence,
   invokeDetached,
   spawn,
   sh,

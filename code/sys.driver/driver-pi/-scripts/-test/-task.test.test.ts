@@ -26,29 +26,17 @@ const cases = [
 describe('driver-pi test suites', () => {
   for (const [task, suite, leaves] of cases) {
     it(`${task} → ordered leaves; only the last receives extra arguments`, async () => {
-      const calls: string[][] = [];
-      const code = await runSuite([suite, '--filter=proof'], (request) => {
-        calls.push([...(request.args ?? [])]);
-        return Promise.resolve({ code: 0, success: true, signal: null });
+      const code = await runSuite([suite, '--filter=proof'], (commands) => {
+        expect(commands.map(({ args }) => args)).to.eql(leaves.map((name, index) => [
+          'task',
+          name,
+          ...(index === leaves.length - 1 ? ['--filter=proof'] : []),
+        ]));
+        return Promise.resolve(23);
       });
 
       expect(config.tasks[task]).to.eql(`deno run -P=test-suite ./-scripts/task.test.ts ${suite}`);
-      expect(code).to.eql(0);
-      expect(calls).to.eql(leaves.map((name, index) => [
-        'task',
-        name,
-        ...(index === leaves.length - 1 ? ['--filter=proof'] : []),
-      ]));
+      expect(code).to.eql(23);
     });
   }
-
-  it('first failed leaf → exact exit code, no later launches', async () => {
-    const calls: string[][] = [];
-    const code = await runSuite(['all'], (request) => {
-      calls.push([...(request.args ?? [])]);
-      return Promise.resolve({ code: 23, success: false, signal: null });
-    });
-    expect(calls).to.eql([['task', 'test:unit']]);
-    expect(code).to.eql(23);
-  });
 });

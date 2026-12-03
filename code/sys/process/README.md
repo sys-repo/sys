@@ -7,6 +7,9 @@ The root and [`/process`](https://jsr.io/@sys/process/doc/process) export `Proce
 
 - `capture` runs a command and its arguments without a shell, retaining bounded stdout and stderr.
 - `inherit` shares the parent's standard streams, suitable for interactive commands.
+- `inheritSequence` waits for each inherited command to exit before starting the next. It returns
+  the first nonzero exit code, or `0` if all succeed or the list is empty. If `inherit` rejects, the
+  sequence rejects. No command starts after a nonzero exit or rejection.
 - `spawn` returns a child handle with streaming output. Await its disposal when finished.
 - `sh` and `run` execute shell scripts. Do not interpolate untrusted input into shell source.
 

@@ -70,9 +70,9 @@ describe('Vite task dispatcher', () => {
   it('host environment → inherit everything and preserve explicit color, including empty', async () => {
     for (const color of [undefined, '', '0', '2']) {
       const calls: Parameters<typeof Process.inherit>[0][] = [];
-      const code = await run(['dev'], async (args) => {
+      const code = await run(['dev'], (args) => {
         calls.push(args);
-        return { code: 0, success: true, signal: null };
+        return Promise.resolve({ code: 0, success: true, signal: null });
       }, {
         has: (key) => key === 'FORCE_COLOR' && color !== undefined,
         get: (key) => {
@@ -88,6 +88,27 @@ describe('Vite task dispatcher', () => {
         env: { FORCE_COLOR: color ?? '1' },
       }]);
     }
+  });
+
+  it('FORCE_COLOR → read the live value before each launch', async () => {
+    const colors: (string | undefined)[] = [];
+    let color: string | undefined;
+    const code = await run(['proofs'], ({ env }) => {
+      colors.push(env?.FORCE_COLOR);
+      if (colors.length === 1) {
+        color = '';
+        return Promise.resolve({ code: 0, success: true, signal: null });
+      }
+      return Promise.resolve({ code: 23, success: false, signal: null });
+    }, {
+      has: (key) => key === 'FORCE_COLOR' && color !== undefined,
+      get: (key) => {
+        expect(key).to.eql('FORCE_COLOR');
+        return color ?? '';
+      },
+    });
+    expect(code).to.eql(23);
+    expect(colors).to.eql(['1', '']);
   });
 
   it('proofs → await each child and stop at the first exact failure or interruption status', async () => {
@@ -110,9 +131,9 @@ describe('Vite task dispatcher', () => {
 
   it('successful aggregate → execute every lane once in order', async () => {
     const calls: string[][] = [];
-    const code = await run(['proofs'], async ({ args }) => {
+    const code = await run(['proofs'], ({ args }) => {
       calls.push(args);
-      return { code: 0, success: true, signal: null };
+      return Promise.resolve({ code: 0, success: true, signal: null });
     }, { has: () => false, get: () => '' });
     expect(code).to.eql(0);
     expect(calls).to.eql(commands(['proofs']));

@@ -55,6 +55,13 @@ export declare namespace Process {
     inherit(config: t.Process.InvokeArgs): Promise<t.Process.InheritOutput>;
 
     /**
+     * Run inherited commands in order, awaiting each exit before starting the next.
+     * Return the first nonzero exit code, or 0 if all succeed or the list is empty.
+     * An `inherit` rejection propagates. No command starts after a nonzero exit or rejection.
+     */
+    inheritSequence(commands: readonly t.Process.InvokeArgs[]): Promise<number>;
+
+    /**
      * Execute a command in a fire-and-forget manner,
      * detaching stdio and unref'ing the child so the host
      * process is free to exit immediately.
