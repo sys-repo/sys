@@ -1,5 +1,4 @@
 
-
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -7,15 +6,32 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
+@sys.driver-pi
+profile-yaml-path-semantics.plan.md
+- [x] 9e98e9ee1 refactor(driver-pi): resolve profile-authored paths once before use
+- [x] 6738f78fb fix(driver-pi): preserve exact filesystem grants in child permission arguments
+- [x] 6c64d1d0a refactor(driver-pi): move aggregate test suites into a task script
+- [x] 986039837 feat(process): run inherited commands in sequence
+- [ ] feat(driver-pi): audit existing profile paths before launcher upgrades
+- [ ] feat(driver-pi)!: expand home paths by default in profile YAML
+
+
 @sys
 existing-facade-tidy.plan.md
-- [ ] docs(sys): classify native calls with existing facade alternatives
-- [ ] test(crypto): pin and document legacy hash input bytes
-- [ ] test(http): specify what HttpFetch JSON checksums verify
-- [ ] feat(std): make Json.stringify encoding policy explicit
-- [ ] refactor(ui-dom): preserve native JSON writes through the Json facade
-- [ ] refactor(cell): use Fs.realPath in Dist fixtures and tests
-- [ ] refactor(http): reuse the server facade in exact-address listener fixtures
+- [x] GATE Select the JSON, Hash and Fetch contracts after independent design review
+- [x] b453ea2b1 test(sys): pin existing digest and document formats with independent vectors
+- [x] 6bdb56931 fix(registry): write the verified bytes of each manifest member
+- [ ] fix(http): verify bounded response bytes before decoding
+- [ ] fix(fs): reject incomplete directory inventories in Dist and bump checks
+- [ ] refactor(workspace): encode and verify the persisted graph projection
+- [ ] fix(testing): fingerprint the current sequence of suite and test descriptions
+- [ ] refactor(crypto): hash only UTF-8 text or a selected byte range
+- [ ] refactor(fs): share the exact Dist document representation with staging
+- [ ] fix(deploy): check staged asset bytes before publication
+- [ ] refactor(driver-signer): own the detached Dist signature representation
+- [ ] fix(ui-components): keep clipboard error diagnostics useful on formatting failure
+- [ ] fix(testing): bound the complete serialized browser result
+- [ ] refactor(std): serialize JSON data without diagnostic substitutions
 
 
 @sys.http
