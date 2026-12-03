@@ -1,6 +1,6 @@
 import React from 'react';
 import { SampleFactory } from '../../-sample.factory/mod.ts';
-import { createUiRepo } from '../../ui/-test.ui.ts';
+import { createUiRepo, Spec } from '../../ui/-test.ui.ts';
 
 import { Crdt, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
 import { createSignals } from '../mod.ts';
@@ -37,26 +37,24 @@ export async function createDebugSignals() {
   };
   const signals = createSignals();
   const p = props;
-  const api = {
-    Crdt,
-    props,
-    repo,
-    signals,
-    listen() {
-      signals.listen();
-      Signal.listen(props);
+  const { attach } = Spec.attachments({
+    shared() {
+      return Signal.effect(() => store.change(writePreferences));
     },
-  };
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.debugMargin = p.debugMargin.value;
-    });
   });
 
-  return api;
+  return { Crdt, props, repo, signals, listen, attach };
+
+  function listen() {
+    signals.listen();
+    Signal.listen(props);
+  }
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.debugMargin = p.debugMargin.value;
+  }
 }
 
 const Styles = {
