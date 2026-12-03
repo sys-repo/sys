@@ -1,5 +1,5 @@
 import { Fs, type t } from './common.ts';
-import { PiArgs } from './u/u.args.ts';
+import { type PermissionScope, PiArgs, preparedLaunchArgs } from './u/u.args.ts';
 import { toAncestorDiscoveryReadScope } from './u/u.ancestor.discovery.read.ts';
 import { runtimeRoot } from './u/u.runtime.ts';
 import { Settings } from '../m.core/m.settings/mod.ts';
@@ -7,10 +7,17 @@ import { inherit } from './u/u.inherit.ts';
 import { removePreload, writePreload } from './u/u.preload.ts';
 import { resolvePkg } from './u/u.resolve.pkg.ts';
 
-export const run: t.PiCli.Lib['run'] = async (input) => {
+export const run: t.PiCli.Lib['run'] = (input) => launch(input);
+
+/** Internal profile handoff; raw callers cannot supply a prepared scope. */
+export function runPrepared(input: t.PiCli.RunArgs & { readonly scope: PermissionScope }) {
+  return launch(input, input.scope);
+}
+
+async function launch(input: t.PiCli.RunArgs, scope?: PermissionScope) {
   const cwd = input.cwd;
   const root = runtimeRoot(cwd);
-  const denoDir = PiArgs.toDenoDir(root);
+  const denoDir = scope?.ffi ?? PiArgs.toDenoDir(root);
   const homeDir = PiArgs.toHomeDir(root);
   const env = {
     ...input.env,
@@ -22,14 +29,17 @@ export const run: t.PiCli.Lib['run'] = async (input) => {
 
   await Fs.ensureDir(homeDir);
   await Settings.Fs.write({ cwd: root });
-  const read = [...(input.read ?? []), ...toAncestorDiscoveryReadScope(cwd)];
   const pkg = await resolvePkg({ cwd: root, pkg: input.pkg });
   const preload = await writePreload(PiArgs.toTmpDir(root), pkg);
   let args: string[];
   try {
-    const options = { allowAll: input.allowAll, pkg, preload: preload?.path };
-    const argv = await PiArgs.toArgs(root, input.args ?? [], read, input.write ?? [], options);
-    args = [...argv];
+    if (scope) {
+      args = [...preparedLaunchArgs(input.args ?? [], scope, pkg, preload?.path)];
+    } else {
+      const read = [...(input.read ?? []), ...toAncestorDiscoveryReadScope(cwd)];
+      const options = { allowAll: input.allowAll, pkg, preload: preload?.path };
+      args = [...await PiArgs.toArgs(root, input.args ?? [], read, input.write ?? [], options)];
+    }
   } catch (error) {
     if (preload) await removePreload(preload.dir);
     throw error;
@@ -46,4 +56,4 @@ export const run: t.PiCli.Lib['run'] = async (input) => {
   // Process.inherit fulfills only after child.status settles, including nonzero/signal exits.
   if (preload) await removePreload(preload.dir);
   return result;
-};
+}

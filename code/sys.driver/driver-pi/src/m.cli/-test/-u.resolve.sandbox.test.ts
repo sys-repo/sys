@@ -1,6 +1,6 @@
 import { describe, expect, it } from '../../-test.ts';
 import { Fs, type t } from '../common.ts';
-import { resolveSandboxSummary } from '../u/u.resolve.sandbox.ts';
+import { resolveSandbox } from '../u/u.resolve.sandbox.ts';
 
 describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
   it('builds the effective sandbox summary from launcher scope resolution', async () => {
@@ -9,7 +9,7 @@ describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
     try {
       Deno.env.set('TMPDIR', '/tmp/pi-cli-runtime');
 
-      const res = await resolveSandboxSummary({
+      const { summary: res } = await resolveSandbox({
         cwd: { invoked: `${cwd}/nested` as t.StringDir, git: cwd },
         read: ['./canon' as t.StringPath],
         write: ['./out' as t.StringPath],
@@ -40,7 +40,7 @@ describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
     try {
       Deno.env.set('TMPDIR', '/var/tmp/pi-cli-runtime/');
 
-      const res = await resolveSandboxSummary({
+      const { summary: res } = await resolveSandbox({
         cwd: { invoked: cwd, git: cwd },
         write: ['./out' as t.StringPath],
       });
@@ -58,7 +58,7 @@ describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
   it('reports narrow project-trust probes as runtime scope for git-rooted launches', async () => {
     const cwd = '/tmp/pi-cli-test/sample' as t.StringDir;
     const parent = Fs.dirname(cwd) as t.StringDir;
-    const res = await resolveSandboxSummary({
+    const { summary: res } = await resolveSandbox({
       cwd: { invoked: cwd, git: cwd },
     });
 
@@ -72,7 +72,7 @@ describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
   it('reports narrow ancestor discovery probes as runtime scope for gitless launches', async () => {
     const cwd = '/tmp/pi-cli-test/sample' as t.StringDir;
     const parent = Fs.dirname(cwd) as t.StringDir;
-    const res = await resolveSandboxSummary({
+    const { summary: res } = await resolveSandbox({
       cwd: { invoked: cwd, root: cwd },
     });
 
@@ -85,7 +85,7 @@ describe(`@sys/driver-pi/cli/u.resolve.sandbox`, () => {
 
   it('records allow-all as the effective permission posture', async () => {
     const cwd = '/tmp/pi-cli-test' as t.StringDir;
-    const res = await resolveSandboxSummary({
+    const { summary: res } = await resolveSandbox({
       cwd: { invoked: cwd, git: cwd },
       allowAll: true,
     });

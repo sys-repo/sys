@@ -1,4 +1,4 @@
-import { describe, expect, it } from '../../../-test.ts';
+import { describe, expect, expectError, it } from '../../../-test.ts';
 import { Process as ProcessOwner } from '../../common.ts';
 import { Ocr } from '../../../m.core/m.extension/m.ocr/mod.ts';
 import { Fs, Json, Path, Str, type t } from '../common.ts';
@@ -182,6 +182,72 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
       expect(writeRoots).not.to.include(notes);
     } finally {
       await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → refuses comma grants before bundling preview or launch context', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.comma.' })).absolute;
+    const root = Fs.join(dir, 'runtime');
+    const invoked = Fs.join(root, 'nested');
+    const config = Fs.join(dir, 'profile.yaml');
+    const notes = Fs.join(dir, 'context,only.md');
+    const content = 'Comma in a context path does not make it a permission grant.';
+    const input = { cwd: { root, invoked }, config };
+    const options = { extensions: false, ocrPreflight: false };
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.write(notes, content, { throw: true });
+      const context = { append: [notes] };
+      const capability = { read: ['./read,grant'] };
+      await Fs.write(config, Json.stringify({ sandbox: { capability, context } }), { throw: true });
+
+      for (const stage of ['preview', 'launch-input'] as const) {
+        const error = await expectError(() => resolveRun(input, { ...options, stage }));
+
+        expect(error.message).to.include('--allow-read');
+        expect(error.message).to.include(Fs.join(root, 'read,grant'));
+        expect(await Fs.exists(Fs.join(root, '.pi'))).to.eql(false);
+      }
+
+      await Fs.write(config, Json.stringify({ sandbox: { context } }), { throw: true });
+      const resolved = await resolveRun(input, { ...options, stage: 'preview' });
+
+      expect(resolved.sandbox.context?.include).to.eql([notes]);
+      expect(resolved.sandbox.read?.detail).not.to.include(notes);
+      expect(await readContextBundle(resolved.args)).to.include(content);
+
+      const commaRoot = Fs.join(dir, 'runtime,root');
+      const commaInput = { cwd: { root: commaRoot, invoked: commaRoot }, config };
+      await Fs.ensureDir(commaRoot);
+      const error = await expectError(() =>
+        resolveRun(commaInput, { ...options, stage: 'preview' })
+      );
+
+      expect(error.message).to.include('--allow-ffi').and.to.include(commaRoot);
+      expect(await Fs.exists(Fs.join(commaRoot, '.pi'))).to.eql(false);
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → refuses a decoded NUL before bundling context', async () => {
+    const root = (await Fs.makeTempDir({ prefix: 'pi.profile.nul.' })).absolute;
+    const config = Fs.join(root, 'profile.yaml');
+    const input = { cwd: { root, invoked: root }, config };
+    const sandbox = { capability: { read: ['a\u0000b'] }, context: { append: ['notes.md'] } };
+    try {
+      await Fs.write(Fs.join(root, 'notes.md'), 'Valid context.', { throw: true });
+      await Fs.writeJson(config, { sandbox }, { throw: true });
+
+      for (const stage of ['preview', 'launch-input'] as const) {
+        const error = await expectError(() =>
+          resolveRun(input, { stage, extensions: false, ocrPreflight: false })
+        );
+        expect(error.message).to.include('--allow-read').and.to.include('a\\u0000b');
+        expect(await Fs.exists(Fs.join(root, '.pi'))).to.eql(false);
+      }
+    } finally {
+      await Fs.remove(root);
     }
   });
 

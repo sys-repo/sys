@@ -1,7 +1,7 @@
 import { Fs, type t } from '../common.ts';
 import { PI_AGENT_IMPORT, reportPkg, resolvePkg } from '../../u/u.resolve.pkg.ts';
-import { resolveSandboxSummary } from '../../u/u.resolve.sandbox.ts';
-import { resolveTempArtifactRoots } from '../../u/u.runtime.ts';
+import type { PermissionScope } from '../../u/u.args.ts';
+import { resolveSandbox } from '../../u/u.resolve.sandbox.ts';
 import { Sandbox } from '../../../m.core/m.extension/m.sandbox/mod.ts';
 import { ProfileMigrate } from '../u.migrate/mod.ts';
 import { ProfileContext } from './u.context.ts';
@@ -25,6 +25,7 @@ export type ResolvedProfileRun = {
   readonly env: Record<string, string>;
   readonly allowAll?: boolean;
   readonly pkg: t.StringModuleSpecifier;
+  readonly scope: PermissionScope;
   readonly sandbox: t.PiCli.SandboxSummary;
   readonly tools?: readonly string[];
 };
@@ -67,6 +68,14 @@ export async function resolveRun(
   const prompt = profile.prompt;
   const capability = profile.sandbox?.capability;
   const authored = ProfilePath.resolveAuthored(root, profile.sandbox);
+
+  // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
+  const callerRead = input.read ?? [];
+  const callerWrite = input.write ?? [];
+  const read = [...authored.read, ...callerRead];
+  const write = [...authored.write, ...callerWrite];
+  // Check transport before a preview or launch can materialize context or extensions.
+  const { scope, summary } = await resolveSandbox({ cwd, read, write, allowAll: input.allowAll });
   const env = { ...(capability?.env ?? {}), ...(input.env ?? {}) };
   const ocrPreflight = runOcrPreflight
     ? await preflightOcrStartup({
@@ -84,15 +93,13 @@ export async function resolveRun(
     defaultSystem: prompt?.system == null,
   });
 
-  // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
-  const callerRead = input.read ?? [];
-  const callerWrite = input.write ?? [];
-  const read = [...authored.read, ...callerRead];
-  const write = [...authored.write, ...callerWrite];
-  const tempArtifactRoots = await resolveTempArtifactRoots();
   const sandboxFsPolicy = Sandbox.Fs.resolvePolicy({
     cwd,
-    read: [...authored.read, ...ProfilePath.resolveAll(root, callerRead), ...tempArtifactRoots],
+    read: [
+      ...authored.read,
+      ...ProfilePath.resolveAll(root, callerRead),
+      ...scope.tempArtifactRoots,
+    ],
     write: [...authored.write, ...ProfilePath.resolveAll(root, callerWrite)],
     remove: profile.tools?.remove,
     move: profile.tools?.move,
@@ -119,13 +126,6 @@ export async function resolveRun(
       source: { builtin: PI_BUILTIN_TOOL_NAMES, extension: extensions.tools },
     })
     : undefined;
-  const sandbox = await resolveSandboxSummary({
-    cwd,
-    read,
-    write,
-    allowAll: input.allowAll,
-    context: { include: contextResolution.include },
-  });
 
   return {
     cwd,
@@ -146,8 +146,10 @@ export async function resolveRun(
     env,
     allowAll: input.allowAll,
     pkg,
+    scope,
     sandbox: {
-      ...sandbox,
+      ...summary,
+      context: { include: contextResolution.include },
       launch: {
         stage: options.stage ?? 'launch-input',
         resolvedAt: new Date().toISOString(),

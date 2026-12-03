@@ -75,7 +75,10 @@ See `deno run -ER jsr:@sys/driver-pi dsl tools zip` for fixed limits and policy 
 - Repository-local runtime state is anchored under `./.pi/` at the resolved Git root.
 - The launcher writes wrapper-owned Pi settings to `./.pi/agent/settings.json`.
 - Default launches derive scoped Deno permissions from the working directory, runtime directories,
-  profile policy, and explicit extras.
+  profile policy, and explicit extras. Scoped preview and launch refuse read, write, and FFI grant
+  paths containing commas or NUL, including paths derived from runtime or temp directories. A
+  context-only filename may still contain a comma; appending it does not grant access to its source.
+  Final launch uses the same resolved grants as its report; preview resolves its own grants.
 - The leading `deno run -A` authorizes the launcher itself. Launcher arguments `-A` and
   `--allow-all` also disable child scoping for unsafe debugging; this is not a launch default.
 - Previews/startup sheets and `./.pi/@sys/log/@sys.driver-pi/*.sandbox.log.md` distinguish scoped
