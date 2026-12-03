@@ -6,24 +6,14 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
-@sys.http
-proxy-root-lan-sharing.plan.md
-- [x] 8ab072b71 feat(net): classify canonical RFC 1918 IPv4 literals
-- [x] 60698850b feat(http): share a proxy root on a selected LAN interface
-- [x] e091eaee0 fix(http): lowercase the proxy LAN status label
-- [x] ba6877f15 test(tools): centralize Serve.start fixture cleanup
-- [x] 6a2cf9d0a feat(sys.ui): support LAN sharing for the built view
-
-
 
 @sys.driver-pi
-profile-yaml-path-semantics.plan.md
-- [x] 9e98e9ee1 refactor(driver-pi): resolve profile-authored paths once before use
-- [x] 6738f78fb fix(driver-pi): preserve exact filesystem grants in child permission arguments
-- [x] 6c64d1d0a refactor(driver-pi): move aggregate test suites into a task script
-- [x] 986039837 feat(process): run inherited commands in sequence
-- [x] 7dbee3244 docs(driver-pi): audit existing profile paths before launcher upgrades
-- [x] c0de429bd feat(driver-pi)!: expand home paths by default in profile YAML
+pdf-page-bundle.plan.md
+- [ ] feat(driver-pi): expose bounded PDF page rendering for visual inspection
+- [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
+- [ ] docs(driver-pi): guide page-local transcription beside rendered images
+
+
 
 
 @sys
