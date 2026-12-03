@@ -3,6 +3,17 @@ import { Http, Num } from '../common.ts';
 import { Serve } from '../mod.ts';
 import { Fixture } from './u.ts';
 
+/** Keep cleanup out of the assertions, including when an assertion rejects. */
+async function withServer<T>(args: t.ServeTool.StartArgs, run: (s: t.ServeTool.StartResult) => T) {
+  const server = await Serve.start(args);
+  try {
+    return await run(server);
+  } finally {
+    await server.close();
+    await server.finished;
+  }
+}
+
 describe('Serve.start', () => {
   it('type-level: accepts owner config refs and lifecycle input', () => {
     const until = new AbortController().signal;
@@ -21,12 +32,8 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>hello</h1>');
     await Fixture.writeFile(cwd, '-config/@sys.tools.serve/site.yaml', 'name: Site\ndir: ./site\n');
 
-    const server = await Serve.start({
-      cwd,
-      config: '-config/@sys.tools.serve/site.yaml',
-      port: 0,
-    });
-    try {
+    const config = '-config/@sys.tools.serve/site.yaml';
+    await withServer({ cwd, config, port: 0 }, async (server) => {
       expect(server.ok).to.eql(true);
       expect(server.cwd).to.eql(cwd);
       expect(server.selector).to.eql({
@@ -44,35 +51,28 @@ describe('Serve.start', () => {
       const res = await fetch(server.url);
       expect(res.status).to.eql(200);
       expect(await res.text()).to.contain('hello');
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('occupied port → fallback unless strict; released port → exact bind', async () => {
     await Testing.withTmpDir(async (cwd) => {
       const config = 'view.yaml';
       const page = 'strict view';
-      const start = (port?: number) => Serve.start({ cwd, paths: { config }, port });
+      const args = (port?: number) => ({ cwd, paths: { config }, port });
       const configure = (port: number, strict = false) => {
         const policy = strict ? 'strictPort: true\n' : '';
         return Fixture.writeFile(cwd, config, `name: View\ndir: ./site\nport: ${port}\n${policy}`);
       };
       const expectBusy = async (override?: number) => {
-        const error = await expectError(async () => (await start(override)).close());
+        const error = await expectError(async () => (await Serve.start(args(override))).close());
         expect(error.cause).to.be.instanceOf(Deno.errors.AddrInUse);
       };
-      async function portServingView() {
-        const server = await start();
-        try {
+      const portServingView = () =>
+        withServer(args(), async (server) => {
           const response = await fetch(server.url, { signal: AbortSignal.timeout(5_000) });
           expect(await response.text()).to.eql(page);
           return server.port;
-        } finally {
-          await server.close();
-        }
-      }
+        });
 
       await Fixture.writeFile(cwd, 'site/index.html', page);
       let port: number;
@@ -110,12 +110,8 @@ describe('Serve.start', () => {
       'name: View\ndir: ./site\ninfo:\n  path: /view/\n  dist: dist/\n',
     );
 
-    const server = await Serve.start({
-      cwd,
-      paths: { config: '-config/@sys.tools.serve/view.yaml' },
-      port: 0,
-    });
-    try {
+    const paths = { config: '-config/@sys.tools.serve/view.yaml' };
+    await withServer({ cwd, paths, port: 0 }, async (server) => {
       expect(server.status()).to.eql({
         state: 'ready',
         kind: 'static-serve',
@@ -130,10 +126,7 @@ describe('Serve.start', () => {
       await server.finished;
 
       expect(server.status().state).to.eql('stopped');
-    } finally {
-      await server.close('test.cleanup');
-      await server.finished;
-    }
+    });
   });
 
   it('adds dist metadata details when the served artifact has a dist.json', async () => {
@@ -147,21 +140,14 @@ describe('Serve.start', () => {
       configText: `name: View\ndir: .\ninfo:\n  path: /${artifact}/\n`,
     });
 
-    const server = await Serve.start({
-      cwd,
-      paths: { config: '-config/@sys.tools.serve/view.yaml' },
-      port: 0,
-    });
-    try {
+    const paths = { config: '-config/@sys.tools.serve/view.yaml' };
+    await withServer({ cwd, paths, port: 0 }, (server) => {
       const builtDate = Time.utc(new Date(builtAt)).format('yyyy MMM dd');
       expect(server.status().details).to.eql([
         { label: 'pkg', value: '@sys/example 1.2.3' },
         { label: 'dist', value: `#${dist.hash.digest.slice(-5)}, 2.1 MB, ${builtDate} · 4d ago` },
       ]);
-    } finally {
-      await server.close('test.dist-status');
-      await server.finished;
-    }
+    });
   });
 
   it('omits elapsed age for dist metadata built less than one minute ago', async () => {
@@ -172,21 +158,14 @@ describe('Serve.start', () => {
       indexHtml: '<!doctype html><h1>fresh</h1>',
     });
 
-    const server = await Serve.start({
-      cwd,
-      paths: { config: '-config/@sys.tools.serve/view.yaml' },
-      port: 0,
-    });
-    try {
+    const paths = { config: '-config/@sys.tools.serve/view.yaml' };
+    await withServer({ cwd, paths, port: 0 }, (server) => {
       const builtDate = Time.utc(new Date(builtAt)).format('yyyy MMM dd');
       expect(server.status().details).to.eql([
         { label: 'pkg', value: '@sys/example 1.2.3' },
         { label: 'dist', value: `#${dist.hash.digest.slice(-5)}, 2.1 MB, ${builtDate}` },
       ]);
-    } finally {
-      await server.close('test.fresh-dist-status');
-      await server.finished;
-    }
+    });
   });
 
   it('legacy Dist metadata → omit status details without converting a static server into a verifier', async () => {
@@ -205,16 +184,12 @@ describe('Serve.start', () => {
         },
       };
       await Fs.writeJson(`${cwd}/${artifact}/dist.json`, legacy, { throw: true });
-      const server = await Serve.start({ cwd, dir: `./${artifact}`, port: 0 });
-      try {
+      await withServer({ cwd, dir: `./${artifact}`, port: 0 }, async (server) => {
         expect(server.status().details).to.eql(undefined);
         const response = await fetch(server.url);
         expect(response.status).to.eql(200);
         expect(await response.text()).to.eql(indexHtml);
-      } finally {
-        await server.close('test.legacy-dist');
-        await server.finished;
-      }
+      });
     } finally {
       await Fs.remove(cwd);
     }
@@ -228,8 +203,7 @@ describe('Serve.start', () => {
     const replacement = '<!doctype html><h1>changed after manifest creation</h1>';
     try {
       await Fs.write(`${cwd}/${artifact}/index.html`, replacement, { throw: true });
-      const server = await Serve.start({ cwd, dir: `./${artifact}`, port: 0 });
-      try {
+      await withServer({ cwd, dir: `./${artifact}`, port: 0 }, async (server) => {
         const status = server.status();
         expect(status.kind).to.eql('static-serve');
         const metadata = status.details?.find((detail) => detail.label === 'dist');
@@ -237,10 +211,7 @@ describe('Serve.start', () => {
         const response = await fetch(server.url);
         expect(response.status).to.eql(200);
         expect(await response.text()).to.eql(replacement);
-      } finally {
-        await server.close('test.unverified-dist');
-        await server.finished;
-      }
+      });
     } finally {
       await Fs.remove(cwd);
     }
@@ -251,12 +222,8 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>paths config</h1>');
     await Fixture.writeFile(cwd, '-config/@sys.tools.serve/site.yaml', 'name: Site\ndir: ./site\n');
 
-    const server = await Serve.start({
-      cwd,
-      paths: { config: '-config/@sys.tools.serve/site.yaml' },
-      port: 0,
-    });
-    try {
+    const paths = { config: '-config/@sys.tools.serve/site.yaml' };
+    await withServer({ cwd, paths, port: 0 }, async (server) => {
       expect(server.selector).to.eql({
         kind: 'config',
         config: `${cwd}/-config/@sys.tools.serve/site.yaml`,
@@ -268,10 +235,7 @@ describe('Serve.start', () => {
       const res = await fetch(server.url);
       expect(res.status).to.eql(200);
       expect(await res.text()).to.contain('paths config');
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('starts from equivalent config and owner config refs', async () => {
@@ -279,29 +243,20 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>same config</h1>');
     await Fixture.writeFile(cwd, 'profiles/site.yaml', 'name: Same\ndir: ./site\n');
 
-    const server = await Serve.start({
-      cwd,
-      config: './profiles/site.yaml',
-      paths: { config: `${cwd}/profiles/site.yaml` },
-      port: 0,
-    });
-    try {
+    const paths = { config: `${cwd}/profiles/site.yaml` };
+    await withServer({ cwd, config: './profiles/site.yaml', paths, port: 0 }, (server) => {
       expect(server.selector).to.eql({ kind: 'config', config: `${cwd}/profiles/site.yaml` });
       expect(server.config).to.eql(`${cwd}/profiles/site.yaml`);
       expect(server.location.name).to.eql('Same');
       expect(server.location.dir).to.eql(`${cwd}/site`);
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('starts from a direct directory selector', async () => {
     const cwd = await Fixture.makeTempDir('serve-start-api-dir');
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>direct</h1>');
 
-    const server = await Serve.start({ cwd, dir: './site', port: 0 });
-    try {
+    await withServer({ cwd, dir: './site', port: 0 }, async (server) => {
       expect(server.selector).to.eql({ kind: 'dir', input: './site', dir: `${cwd}/site` });
       expect(server.config).to.eql(undefined);
       expect(server.location.name).to.eql('site');
@@ -310,10 +265,7 @@ describe('Serve.start', () => {
       const res = await fetch(server.url);
       expect(res.status).to.eql(200);
       expect(await res.text()).to.contain('direct');
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('resolves explicit config paths relative to caller cwd', async () => {
@@ -321,16 +273,12 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>external</h1>');
     await Fixture.writeFile(cwd, 'profiles/site.yaml', 'name: External\ndir: ./site\n');
 
-    const server = await Serve.start({ cwd, config: 'profiles/site.yaml', port: 0 });
-    try {
+    await withServer({ cwd, config: 'profiles/site.yaml', port: 0 }, (server) => {
       expect(server.selector).to.eql({ kind: 'config', config: `${cwd}/profiles/site.yaml` });
       expect(server.config).to.eql(`${cwd}/profiles/site.yaml`);
       expect(server.location.name).to.eql('External');
       expect(server.location.dir).to.eql(`${cwd}/site`);
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('resolves named config profiles through the serve config directory', async () => {
@@ -338,8 +286,7 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>profile</h1>');
     await Fixture.writeFile(cwd, '-config/@sys.tools.serve/view.yaml', 'name: View\ndir: ./site\n');
 
-    const server = await Serve.start({ cwd, profile: 'view', port: 0 });
-    try {
+    await withServer({ cwd, profile: 'view', port: 0 }, async (server) => {
       expect(server.selector).to.eql({
         kind: 'profile',
         profile: 'view',
@@ -352,10 +299,7 @@ describe('Serve.start', () => {
       const res = await fetch(server.url);
       expect(res.status).to.eql(200);
       expect(await res.text()).to.contain('profile');
-    } finally {
-      await server.close();
-      await server.finished;
-    }
+    });
   });
 
   it('closes from external lifecycle input', async () => {
@@ -363,9 +307,7 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>until</h1>');
 
     const abort = new AbortController();
-    const server = await Serve.start({ cwd, dir: './site', port: 0, until: abort.signal });
-
-    try {
+    await withServer({ cwd, dir: './site', port: 0, until: abort.signal }, async (server) => {
       const res = await fetch(server.url);
       expect(res.status).to.eql(200);
       expect(await res.text()).to.contain('until');
@@ -373,11 +315,7 @@ describe('Serve.start', () => {
       abort.abort('test.until');
       await Fixture.expectFinishedSoon(server.finished);
       await server.close('test.after-until');
-    } finally {
-      abort.abort('test.cleanup');
-      await server.close('test.cleanup');
-      await server.finished;
-    }
+    });
   });
 
   it('supports explicit network host and idempotent close', async () => {
@@ -385,21 +323,15 @@ describe('Serve.start', () => {
     await Fixture.writeFile(cwd, 'site/index.html', '<!doctype html><h1>network</h1>');
     await Fixture.writeFile(cwd, '-config/@sys.tools.serve/site.yaml', 'name: Site\ndir: ./site\n');
 
-    const server = await Serve.start({
-      cwd,
-      config: './-config/@sys.tools.serve/site.yaml',
-      host: 'network',
-      port: 0,
-    });
-    try {
+    const config = './-config/@sys.tools.serve/site.yaml';
+    await withServer({ cwd, config, host: 'network', port: 0 }, async (server) => {
       expect(server.host).to.eql('network');
       expect(server.hostname).to.eql('0.0.0.0');
       expect(server.baseUrl).to.match(/^http:\/\/0\.0\.0\.0:\d+$/);
-    } finally {
       await server.close();
       await server.close();
       await server.finished;
-    }
+    });
   });
 
   it('rejects invalid runtime overrides before starting a server', async () => {
