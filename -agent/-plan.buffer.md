@@ -6,6 +6,16 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits.
 
 
+@sys.http
+proxy-root-lan-sharing.plan.md
+- [x] 8ab072b71 feat(net): classify canonical RFC 1918 IPv4 literals
+- [x] 60698850b feat(http): share a proxy root on a selected LAN interface
+- [x] e091eaee0 fix(http): lowercase the proxy LAN status label
+- [x] ba6877f15 test(tools): centralize Serve.start fixture cleanup
+- [x] 6a2cf9d0a feat(sys.ui): support LAN sharing for the built view
+
+
+
 @sys.driver-pi
 profile-yaml-path-semantics.plan.md
 - [x] 9e98e9ee1 refactor(driver-pi): resolve profile-authored paths once before use
