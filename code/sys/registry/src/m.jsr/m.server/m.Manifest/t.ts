@@ -29,8 +29,8 @@ export declare namespace JsrManifest {
     readonly pkg: t.Pkg;
     /** Raw manifest definition as returned by the JSR API. */
     readonly def: t.JsrFetch.Pkg.Manifest;
-    /** Sorted manifest paths. */
-    readonly paths: t.StringPath[];
+    /** Frozen, sorted snapshot of the manifest paths. */
+    readonly paths: readonly t.StringPath[];
     /** Pull manifest files, optionally filtering them and writing them locally. */
     pull(options?: Pull.Options | t.StringDir): Promise<Pull.Response>;
   };
@@ -71,15 +71,15 @@ export declare namespace JsrManifest {
   export namespace Pull {
     /** Response from `manifest.pull` method. */
     export type Response = {
-      /** True when every requested file was fetched successfully. */
+      /** True when every selected file was verified and any requested writes succeeded. */
       ok: boolean;
-      /** Per-file fetch results in sorted path order after filtering. */
-      files: t.JsrFetch.Pkg.FileResponse[];
-      /** Aggregated fetch or write error, when any step failed. */
+      /** Per-file acquisition results, sorted by selected manifest path. Empty if pull admission fails. */
+      files: File[];
+      /** Aggregated admission, fetch, or write error, when any step failed. */
       error?: t.StdError;
-      /** Output directory details when files were written to disk. */
+      /** Output directory details when a write destination was supplied and admitted. */
       written?: {
-        /** Absolute directory the package files were written into. */
+        /** Absolute path of the intended package directory, even when no files were written. */
         absolute: t.StringDir;
         /** Package-specific output directory relative to the configured write root. */
         relative: t.StringDir;
@@ -91,11 +91,26 @@ export declare namespace JsrManifest {
       };
     };
 
+    /** The selected manifest path and either verified bytes or an acquisition failure. */
+    export type File =
+      & { readonly path: t.StringPath }
+      & (t.HttpFetch.Response<Blob> | RejectedFile);
+
+    /** Local admission or size failure, not an HTTP response. */
+    type RejectedFile = {
+      readonly ok: false;
+      readonly error: t.StdError;
+      readonly data?: undefined;
+      readonly status?: undefined;
+      readonly statusText?: undefined;
+      readonly checksum?: undefined;
+    };
+
     /** Options passed to `manifest.pull` method. */
     export type Options = {
-      /** Cancels fetch work when the lifecycle ends. */
+      /** Cancels acquisition, including when the lifecycle ends during path selection. */
       until?: t.UntilInput;
-      /** Base directory to write fetched files into. */
+      /** Nonempty, trusted and stable local directory. Omit to pull into memory only. */
       write?: t.StringDir;
       /** Predicate used to keep or skip manifest paths before pulling them. */
       filter?: t.Fs.Path.Filter;
