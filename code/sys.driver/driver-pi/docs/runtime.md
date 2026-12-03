@@ -37,6 +37,51 @@ callability. Generated extensions are launcher-owned artifacts, not policy files
 PDF OCR is disabled by default and advertised only after profile enablement and successful startup
 preflight. Its chapter owns enablement YAML, bounds, dependencies, and install-consent guidance.
 
+## Before upgrading a driver that changes `~/` in profile YAML
+
+The current reader treats `~` as a literal path component. A home-expanding reader would give
+some **unchanged** profiles different grants or prompt inputs. Do this manual check **before the
+first preview or launch** with that reader. Inspect the profile YAML, not the files it names;
+preview is not a read-only audit.
+
+1. **List uses, not just files.** For each CLI/menu choice, wrapper, job and embedded API caller,
+   record the pinned **driver**, invocation directory, selector or config, resolved profile file
+   (and its revision or digest), and effective runtime root. Include external profiles. A bare
+   `night.yml` is a CLI path relative to the invocation directory, not a named profile. Check named
+   candidates under each root in `-config/@sys.driver-pi/`, `-config/@sys.driver-pi.pi/` and
+   `-config/@sys.driver-agent.pi/`. If names collide or you cannot establish which file the old
+   reader selects, mark the use **unresolved**. The same file under two roots needs two checks.
+2. **Inspect three lists:** `sandbox.capability.read`, `sandbox.capability.write` and
+   `sandbox.context.append`. For legacy `sandbox.context.include`, use it only if `append` is
+   absent; an explicit empty `append` wins. Inspect the YAML **values**, not just matching lines.
+   Only a string equal to `~` or beginning with `~/` is affected. Quoted `"~"` is a string; bare
+   YAML `~` is null, not a valid path. `./~/notes`, `~alice/notes`, `$HOME/notes` and embedded
+   tildes keep their meanings. Invalid YAML or a value you cannot interpret is unresolved.
+3. **Record intent for every affected field and index.** Compute the old path from the runtime
+   root (not the YAML directory) and the proposed path from the **launcher's** absolute `HOME`
+   for that use (not the child's). If home cannot be established, stop. To preserve the literal
+   target, prefix the spelling with `./`; to select home, retain the spelling and record explicit
+   acceptance. Do not infer intent from which target exists. With no affected entries in a valid
+   profile, there is no home lookup or YAML edit for that use.
+
+**Worked example:** root `/work/runtime`, launcher home `/home/lee`, invocation directory
+`/work/runtime/nested/child`, profile `../../../profile.yaml`. The decisions below are examples,
+not defaults. Field names are relative to `sandbox`.
+
+| Entry | Old reader | Home-expanding reader | Example decision |
+| --- | --- | --- | --- |
+| `capability.read[0]: "~/read"` | `/work/runtime/~/read` | `/home/lee/read` | Keep `~/read` only if home read access is intended. |
+| `capability.write[0]: "~/write"` | `/work/runtime/~/write` | `/home/lee/write` | Use `./~/write` to preserve the write grant. |
+| `context.append[0]: "~/notes"` | `/work/runtime/~/notes` | `/home/lee/notes` | Use `./~/notes` to preserve the prompt input. |
+
+Appending a file puts its contents in the prompt; it does not grant the child read access to it.
+An existing second entry `context.append[1]: "./~/notes"` stays literal. Do not skip the first
+entry just because both point to the same file today.
+
+**Switch only after rechecking** the caller list, driver pins, final YAML, roots, and relevant
+homes. A floating driver, unknown caller, unresolved value or undecided entry means stay on the
+old reader. Recheck later imports before use and retained home spellings before rolling back.
+
 ## ZIP
 
 `zip_inspect` and `zip_test` are enabled by default for a bounded, strict ZIP32 subset. Inspection
