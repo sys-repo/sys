@@ -8,9 +8,14 @@ services:
   - name: sys.ui:proxy
     browser: '/'
     startAfter: ['sys.ui:view', 'sys.ui:accounts']
-    use: HttpProxy
-    from: 'jsr:@sys/http/server/proxy'
+    use: BuiltProxy
+    from: './-config/@sys.http/proxy.built.ts'
     config: ./-config/@sys.http/proxy.yaml
+    variants:
+      dev:
+        use: HttpProxy
+        from: 'jsr:@sys/http/server/proxy'
+        config: ./-config/@sys.http/proxy.yaml
 
   - name: sys.ui:view
     use: Serve

@@ -1,5 +1,7 @@
 import { Cell } from '@sys/cell';
 import { Fs } from '@sys/fs';
+import { HttpProxy } from '@sys/http/server/proxy';
+import { BuiltProxy } from '../../-config/@sys.http/proxy.built.ts';
 import { describe, expect, it, pkg } from '../../src/-test.ts';
 import { startInput } from '../task.cell.ts';
 
@@ -17,8 +19,12 @@ describe('@sys/ui Cell start entry', () => {
     expect(view.variants?.dev?.use).to.eql('ViteService');
     expect(files.startAfter).to.eql(undefined);
     expect(proxy.startAfter).to.eql([view.name, accounts.name]);
-    expect(proxy.use).to.eql('HttpProxy');
-    expect(proxy.variants).to.eql(undefined);
+    expect(proxy.browser).to.eql('/');
+    const [built] = (await Cell.Services.verify(cell)).services;
+    const [dev] = (await Cell.Services.verify(cell, { mode: 'dev' })).services;
+    expect(built.endpoint).to.equal(BuiltProxy);
+    expect(dev.endpoint).to.equal(HttpProxy);
+    expect(dev.paths.config).to.eql(built.paths.config);
   });
 
   it('declares the same loopback account listener in both modes', async () => {

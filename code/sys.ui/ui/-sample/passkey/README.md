@@ -89,14 +89,13 @@ receipt for that action. If the session remains unknown, reload the page, then c
 ### Local routing and verification
 
 Both modes need four free ports: `1234` (proxy), `4040` (view), `5050` (files), and `5051`
-(accounts). Stop the running mode before starting the other. The proxy starts after view and
-accounts start successfully. The proxy and accounts bind to loopback; the Vite dev listener does not
-bind exclusively to loopback. Its live-update socket is configured for the view port, not the files
-port.
+(accounts). Stop the running mode before starting the other.
 
-Use the proxy URL, not the view URL: accounts requires the exact origin `http://localhost:1234`.
-Only `POST /api/passkey/cmd` is routed to accounts. The proxy strips `Authorization` from requests
-to the view so a session credential intended for accounts does not reach the view server.
+For passkeys, use <http://localhost:1234/> on the Mac: accounts requires that exact origin. Only the
+loopback proxy forwards `POST /api/passkey/cmd` to accounts. It strips `Authorization` from requests
+to the view so the view server never receives that bearer header. In built mode the proxy’s `lan`
+URL serves the view, not account commands. In dev mode Vite’s own listener is not limited to
+loopback.
 
 To check the browser route, keep **your own** Cell running. From another terminal in
 `code/sys.ui/ui`, set `CHROME_BIN` to the absolute path of your Chrome executable and run
