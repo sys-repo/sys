@@ -12,8 +12,8 @@ profile-yaml-path-semantics.plan.md
 - [x] 6738f78fb fix(driver-pi): preserve exact filesystem grants in child permission arguments
 - [x] 6c64d1d0a refactor(driver-pi): move aggregate test suites into a task script
 - [x] 986039837 feat(process): run inherited commands in sequence
-- [ ] feat(driver-pi): audit existing profile paths before launcher upgrades
-- [ ] feat(driver-pi)!: expand home paths by default in profile YAML
+- [x] 7dbee3244 docs(driver-pi): audit existing profile paths before launcher upgrades
+- [x] c0de429bd feat(driver-pi)!: expand home paths by default in profile YAML
 
 
 @sys
