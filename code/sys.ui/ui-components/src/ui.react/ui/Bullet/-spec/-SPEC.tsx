@@ -1,8 +1,9 @@
-import { Harness, Spec } from '../-test.ui.ts';
+import { Harness, Spec } from '../../-test.ui.ts';
+import { Bullet } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
-import { Bullet } from './mod.ts';
+import { Color, D, Signal } from './common.ts';
 
-export default Spec.describe('Bullet', (e) => {
+export default Spec.describe(D.name, (e) => {
   const debug = createDebugSignals();
   const p = debug.props;
 
@@ -13,19 +14,14 @@ export default Spec.describe('Bullet', (e) => {
       subject: {
         size: undefined,
         display: 'grid',
-        render() {
-          return (
-            <Bullet
-              theme={p.theme.value}
-              size={p.size.value}
-              selected={p.selected.value}
-              filled={p.filled.value}
-            />
-          );
-        },
+        render: () => <Bullet {...Signal.toObject(p)} />,
       },
       effects: [
-        () => void Harness.Theme.background(ctx, p.theme.value),
+        () => {
+          const theme = Color.theme(p.theme.value);
+          Harness.Theme.background(ctx, theme.name);
+          ctx.host.tracelineColor(Color.alpha(theme.fg, 0.06));
+        },
         () => {
           debug.listen();
           ctx.redraw();

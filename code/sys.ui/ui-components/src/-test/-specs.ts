@@ -26,7 +26,7 @@ export const SpecsComponents = {
   [`${ns}: EventsView`]: () => import('../ui.react/ui/EventsView/-spec/-SPEC.tsx'),
   [`${ns}: PathView`]: () => import('../ui.react/ui/PathView/-spec/-SPEC.tsx'),
 
-  [`${ns}: Bullet`]: () => import('../ui.react/ui/Bullet/-SPEC.tsx'),
+  [`${ns}: Bullet`]: () => import('../ui.react/ui/Bullet/-spec/-SPEC.tsx'),
   [`${ns}: BulletList`]: () => import('../ui.react/ui/BulletList/-spec/-SPEC.tsx'),
   [`${ns}: Cropmarks`]: () => import('../ui.react/ui/Cropmarks/-spec/-SPEC.tsx'),
   [`${ns}: ErrorBoundary`]: () => import('../ui.react/ui/ErrorBoundary/-spec/-SPEC.tsx'),
