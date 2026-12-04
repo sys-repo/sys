@@ -293,6 +293,51 @@ describe('TestSuiteModel', () => {
       );
     });
 
+    it('fingerprints tests added to an initialized descendant', async () => {
+      const root = await Test.describe('root', (suite) => suite.describe('child')).init();
+      const child = root.state.children[0];
+      const before = [root.hash('SHA1'), root.hash('SHA256')];
+
+      child.it('added', () => null);
+      const expected = await Test.describe('root', (suite) => {
+        suite.describe('child', (child) => child.it('added', () => null));
+      }).init();
+
+      expect([root.hash('SHA1'), root.hash('SHA256')]).to.not.eql(before);
+      expect(root.hash('SHA1')).to.eql(expected.hash('SHA1'));
+      expect(root.hash('SHA256')).to.eql(expected.hash('SHA256'));
+    });
+
+    it('fingerprints suites merged after hashing', async () => {
+      const root = await Test.describe('root').init();
+      const before = [root.hash('SHA1'), root.hash('SHA256')];
+      const defineChild: t.TestSuiteHandler = (suite) => {
+        suite.it('test', () => null);
+      };
+
+      await root.merge(Test.describe('child', defineChild));
+      const expected = await Test.describe('root', (suite) => {
+        suite.describe('child', defineChild);
+      }).init();
+
+      expect([root.hash('SHA1'), root.hash('SHA256')]).to.not.eql(before);
+      expect(root.hash('SHA1')).to.eql(expected.hash('SHA1'));
+      expect(root.hash('SHA256')).to.eql(expected.hash('SHA256'));
+    });
+
+    it('matches the same traversal labels across different tree shapes', async () => {
+      const nested = await Test.describe('root', (suite) => {
+        suite.describe('first', (child) => child.describe('second'));
+      }).init();
+      const siblings = await Test.describe('root', (suite) => {
+        suite.describe('first');
+        suite.describe('second');
+      }).init();
+
+      expect(nested.hash('SHA1')).to.eql(siblings.hash('SHA1'));
+      expect(nested.hash('SHA256')).to.eql(siblings.hash('SHA256'));
+    });
+
     it('hash: not initialized', async () => {
       const model = Test.describe('foo', (e) => {
         e.it('bar', () => null);
