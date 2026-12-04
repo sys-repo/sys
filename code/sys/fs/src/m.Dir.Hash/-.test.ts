@@ -80,6 +80,51 @@ describe('Dir.Hash', () => {
       expect(seen.every((e) => e.total === seen.length)).to.eql(true);
     });
 
+    it('distinguishes an empty directory from one containing a zero-byte file', async () => {
+      const { absolute: dir } = await Fs.makeTempDir({ prefix: 'Dir.Hash.empty.' });
+      try {
+        const empty = await DirHash.compute(dir);
+        expect(empty.error).to.eql(undefined);
+        expect(empty.hash).to.eql({ digest: '', parts: {} });
+
+        await Fs.write(Fs.join(dir, 'zero'), new Uint8Array(), { throw: true });
+        const zero = await DirHash.compute(dir);
+        expect(zero.error).to.eql(undefined);
+        const hash = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+        expect(zero.hash.parts).to.eql({ zero: `${hash}:size=0` });
+      } finally {
+        await Fs.remove(dir);
+      }
+    });
+
+    for (const replaceWithDirectory of [false, true]) {
+      const kind = replaceWithDirectory ? 'becomes a directory' : 'disappears';
+      it(`selected file ${kind} before its read → no partial hash`, async () => {
+        const { absolute: dir } = await Fs.makeTempDir({ prefix: 'Dir.Hash.selected.' });
+        try {
+          await Fs.write(Fs.join(dir, 'a.txt'), 'a', { throw: true });
+          await Fs.write(Fs.join(dir, 'b.txt'), 'b', { throw: true });
+          let failedPath: string | undefined;
+          const result = await DirHash.compute(dir, {
+            async onProgress({ current, path }) {
+              if (current !== 2) return; // Let the first selected file reach the builder.
+              failedPath = path;
+              const target = Fs.join(dir, path);
+              expect(await Fs.remove(target)).to.eql(true);
+              if (replaceWithDirectory) await Fs.ensureDir(target);
+            },
+          });
+          expect(failedPath).not.to.eql(undefined);
+          expect(result.exists).to.eql(true);
+          expect(result.error?.message).to.include(`Cannot read selected file: ${failedPath}`);
+          expect(result.error?.cause).not.to.eql(undefined);
+          expect(result.hash).to.eql({ digest: '', parts: {} });
+        } finally {
+          await Fs.remove(dir);
+        }
+      });
+    }
+
     describe('errors', () => {
       it('error: directory does not exist', async () => {
         const dir = Fs.resolve('./NO_EXIST');

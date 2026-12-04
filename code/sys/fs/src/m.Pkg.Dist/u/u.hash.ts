@@ -15,26 +15,16 @@ type ChildDist = {
 /** Collect selected parts directly, or combine fresh parent hashes with trusted child inventories. */
 export async function hashes(path: t.StringDir, options: HashOptions = {}) {
   const { filter, trustChildDist = false, onHashProgress, ignore: policy } = options;
-  if (!trustChildDist) return await hashesBase(path, filter, onHashProgress, policy);
-  const children = await childDists(path);
-  if (children.length === 0) return await hashesBase(path, filter, onHashProgress, policy);
-
+  const children = trustChildDist ? await childDists(path) : [];
   const childRoots = children.map((child) => Path.join(path, child.rootRel));
   const parentFilter = partFilter(path, filter, policy, childRoots);
-  const res = await DirHash.compute(path, { filter: parentFilter, onProgress: onHashProgress });
-  const include = partFilter(path, filter, policy);
-  return { parts: mergeChildParts(path, res.hash.parts, children, include) };
-}
+  const result = await DirHash.compute(path, { filter: parentFilter, onProgress: onHashProgress });
+  if (result.error) throw result.error;
 
-export async function hashesBase(
-  path: t.StringDir,
-  filter?: (path: t.StringPath) => boolean,
-  onHashProgress?: (e: t.Dir.Hash.Compute.ProgressEvent) => t.Awaitable<void>,
-  policy?: IgnorePolicy,
-) {
+  const base = result.hash.parts;
+  if (children.length === 0) return { parts: base };
   const include = partFilter(path, filter, policy);
-  const result = await DirHash.compute(path, { filter: include, onProgress: onHashProgress });
-  return result.hash;
+  return { parts: mergeChildParts(path, base, children, include) };
 }
 
 export function filepath(path: t.StringPath) {

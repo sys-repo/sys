@@ -1,11 +1,12 @@
-import { Cli, describe, expect, Fs, it, Json, type t, Testing } from '../../-test.ts';
+import { Cli, describe, expect, expectError, Fs, it, Json, type t, Testing } from '../../-test.ts';
+import { collect } from '../u/u.collect.ts';
 import { run, runWith } from '../u/u.run.ts';
 
 const FS_MOD = new URL('../../../../fs/src/mod.ts', import.meta.url).href;
-const fsWriteEval = (path: string, value: string) => {
+const fsEval = (operation: 'rename' | 'write', ...values: string[]) => {
   const mod = Json.stringify(FS_MOD);
-  const args = [path, value].map((item) => Json.stringify(item)).join(', ');
-  return `import { Fs } from ${mod}; await Fs.write(${args})`;
+  const args = values.map((item) => Json.stringify(item)).join(', ');
+  return ['eval', `import { Fs } from ${mod}; await Fs.${operation}(${args})`];
 };
 
 describe('@sys/workspace/bump run', () => {
@@ -42,7 +43,7 @@ describe('@sys/workspace/bump run', () => {
         followups: ({ cwd }) => [{
           label: 'write marker',
           cmd: 'deno',
-          args: ['eval', fsWriteEval(marker, cwd)],
+          args: fsEval('write', marker, cwd),
         }],
       },
     });
@@ -203,42 +204,108 @@ describe('@sys/workspace/bump run', () => {
           return [{
             label: 'mutate ambient package file',
             cmd: 'deno',
-            args: ['eval', fsWriteEval(ambient, 'ambient')],
+            args: fsEval('write', ambient, 'ambient'),
           }];
         },
       },
     });
 
     expect(res.dryRun).to.eql(false);
+    expect((await Fs.readText(ambient)).data).to.eql('ambient');
   });
 
-  it('fails when followups mutate an unbumped package', async () => {
-    const fs = await Testing.dir('WorkspaceBump.run.unbumpedMutation');
-    await writeWorkspace(fs.dir, true);
-    const other = Fs.join(fs.dir, 'code/pkg-b/src/mod.ts');
+  it('fails when a followup changes bytes without changing the file size', async () => {
+    await Testing.withTmpDir(async (cwd) => {
+      await writeWorkspace(cwd, true);
+      const path = Fs.join(cwd, 'code/pkg-b/src/mod.ts');
+      const changed = `export const b = 'c';\n`;
+      const before = await Fs.read(path);
+      const error = await expectError(() =>
+        run({
+          cwd,
+          from: ['@scope/a'],
+          nonInteractive: true,
+          log: false,
+          policy: {
+            followups: () => [{
+              label: 'mutate other package',
+              cmd: 'deno',
+              args: fsEval('write', path, changed),
+            }],
+          },
+        })
+      );
+      expect(error.message).to.include('Bump followups changed unbumped packages: @scope/b');
+      const after = await Fs.read(path);
+      expect(after.data).to.eql(new TextEncoder().encode(changed));
+      expect(after.data).not.to.eql(before.data);
+      expect(after.data?.byteLength).to.eql(before.data?.byteLength);
+    });
+  });
 
-    let err: Error | undefined;
-    try {
-      await run({
-        cwd: fs.dir,
-        from: ['@scope/a'],
-        nonInteractive: true,
-        log: false,
-        policy: {
-          followups: () => [{
-            label: 'mutate other package',
-            cmd: 'deno',
-            args: ['eval', fsWriteEval(other, 'export const b = "b2";\n')],
-          }],
-        },
+  it('fails when a followup renames a file without changing its bytes or order', async () => {
+    await Testing.withTmpDir(async (cwd) => {
+      await writeWorkspace(cwd, true);
+      const source = Fs.join(cwd, 'code/pkg-b/src/mod.ts');
+      const target = Fs.join(cwd, 'code/pkg-b/src/renamed.ts');
+      const error = await expectError(() =>
+        run({
+          cwd,
+          from: ['@scope/a'],
+          nonInteractive: true,
+          log: false,
+          policy: {
+            followups: () => [{
+              label: 'rename the only source file in the unbumped package',
+              cmd: 'deno',
+              args: fsEval('rename', source, target),
+            }],
+          },
+        })
+      );
+      expect(error.message).to.include('Bump followups changed unbumped packages: @scope/b');
+      expect(await Fs.exists(source)).to.eql(false);
+      expect((await Fs.readText(target)).data).to.eql(`export const b = 'b';\n`);
+    });
+  });
+
+  for (const when of ['before apply', 'after followups'] as const) {
+    it(`missing unbumped directory ${when} → inventory failure, not an empty snapshot`, async () => {
+      await Testing.withTmpDir(async (cwd) => {
+        const [aPath] = await writeWorkspace(cwd, true);
+        const collected = await collect({ cwd });
+        const root = Fs.join(cwd, 'code/pkg-b');
+        const moved = Fs.join(cwd, 'code/moved');
+        // Once collected, the guard can legitimately observe an empty directory.
+        expect(await Fs.remove(root)).to.eql(true);
+        await Fs.ensureDir(root);
+        if (when === 'before apply') await Fs.rename(root, moved);
+
+        const error = await expectError(() =>
+          run({
+            collect: collected,
+            from: ['@scope/a'],
+            nonInteractive: true,
+            log: false,
+            policy: when === 'after followups'
+              ? {
+                followups: () => [{
+                  label: 'move the empty unbumped directory out of its selected path',
+                  cmd: 'deno',
+                  args: fsEval('rename', root, moved),
+                }],
+              }
+              : undefined,
+          })
+        );
+        expect(error.message).to.include('Cannot inventory unbumped package: @scope/b');
+        expect(error.cause?.message).to.include('Directory does not exist');
+        expect(await Fs.exists(root)).to.eql(false);
+        const version = (await Fs.readJson<{ version: string }>(aPath)).data?.version;
+        expect(version).to.eql(when === 'before apply' ? '1.0.0' : '1.0.1');
       });
-    } catch (error) {
-      err = error as Error;
-    }
-
-    expect(err?.message).to.include('Bump followups changed unbumped packages');
-    expect(err?.message).to.include('@scope/b');
-  });
+    });
+  }
 });
 
 async function writeWorkspace(cwd: string, withSecondPkg = false) {

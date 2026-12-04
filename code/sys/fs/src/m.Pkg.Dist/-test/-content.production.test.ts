@@ -217,6 +217,43 @@ describe('Dist content production and actual-byte verification', () => {
     }
   });
 
+  for (const trustChildDist of [false, true]) {
+    const collection = trustChildDist ? 'trusted child reuse' : 'direct collection';
+    it(`${collection}: a freshly selected file disappears → no pin or manifest write`, async () => {
+      const dir = await directory();
+      try {
+        await Fs.write(Fs.join(dir, 'child', 'asset.txt'), 'child', { throw: true });
+        await computed(Fs.join(dir, 'child'));
+        const root = Fs.join(dir, 'root.txt');
+        await Fs.write(root, 'root', { throw: true });
+        await computed(dir, { trustChildDist });
+        const manifest = Fs.join(dir, 'dist.json');
+        const before = await Fs.read(manifest);
+        expect(before.ok).to.eql(true);
+
+        const result = await Pkg.Dist.compute({
+          dir,
+          trustChildDist,
+          save: true,
+          async onHashProgress({ path }) {
+            if (path === 'root.txt') expect(await Fs.remove(root)).to.eql(true);
+          },
+        });
+        expect(await Fs.exists(root)).to.eql(false);
+        if (result.kind !== 'failed') throw new Error('Expected an incomplete inventory to fail.');
+        expect(result.error.cause?.message).to.include('Cannot read selected file: root.txt');
+        expect('dist' in result).to.eql(false);
+        expect('pin' in result).to.eql(false);
+        expect('manifestChecksum' in result).to.eql(false);
+        const after = await Fs.read(manifest);
+        expect(after.ok).to.eql(true);
+        expect(after.data).to.eql(before.data);
+      } finally {
+        await Fs.remove(dir);
+      }
+    });
+  }
+
   it('filter and progress failures → retained causes and no manifest publication', async () => {
     const dir = await directory();
     try {
