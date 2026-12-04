@@ -141,11 +141,11 @@ export async function prepareLoaderProbe(root: string, startup: boolean) {
 export function expectLoaderProbe(
   observed: unknown,
   output: t.Process.CaptureOutput,
-  root: string,
+  invoked: string,
   startup: boolean,
 ) {
   if (!Is.record(observed)) throw Err.std('Missing native loader evidence.');
-  expect(observed.cwd).to.eql(root);
+  expect(observed.cwd).to.eql(invoked);
   expect(observed.argsMatch, 'full Deno args without printing prompt bodies').to.eql(true);
   expect(observed.argvMatch, 'full native argv including the official main').to.eql(true);
   expect(observed.binding).to.eql(true);

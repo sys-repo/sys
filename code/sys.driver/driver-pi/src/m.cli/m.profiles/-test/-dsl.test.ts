@@ -102,6 +102,15 @@ describe('@sys/driver-pi/cli/Profiles dsl', () => {
     expect(res.raw).to.eql(res.text);
     expect(res.text).to.contain('---\nname: "sys-driver-pi-dsl-profile"');
     expectMarkdownChapterRendered(res.text, chapter);
+    const normalized = normalizeWhitespace(res.text);
+    expect(normalized).to.contain('skills: [.pi/skills, shared/outline/SKILL.md]');
+    expect(normalized).to.contain('collection directory without its own `SKILL.md`');
+    expect(normalized).to.contain('eligible `.md` files directly in the collection');
+    expect(normalized).to.contain(
+      'A non-ignored `SKILL.md` file stops the scan below that directory. Without a nonblank ' +
+        '`description`, the skill does not load, and Pi still does not scan its children.',
+    );
+    expect(normalized).to.contain('`/reload` rescans selected paths');
     expect(res.text).not.to.contain('@sys/driver-pi dsl profile');
   });
 

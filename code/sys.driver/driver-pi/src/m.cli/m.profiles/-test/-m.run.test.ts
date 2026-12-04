@@ -35,6 +35,56 @@ type GeneratedSandboxFsModule = {
 };
 
 describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
+  it('resolveRun → selects native skill paths without granting access or changing tools', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.skills.' })).absolute;
+    const root = Fs.join(dir, 'workspace');
+    const invoked = Fs.join(root, 'nested');
+    const config = Fs.join(dir, 'profile.yaml');
+    const outside = Fs.join(dir, 'shared', 'outline', 'SKILL.md');
+    const input = { cwd: { invoked, git: root }, config };
+    const options = { extensions: false, ocrPreflight: false };
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.writeJson(config, {}, { throw: true });
+      const closed = await resolveRun(input, options);
+      expect(skillPaths(closed.args)).to.eql([]);
+      await Fs.writeJson(config, { skills: [] }, { throw: true });
+      const empty = await resolveRun(input, options);
+      expect(skillPaths(empty.args)).to.eql([]);
+      const skills = ['.pi/skills', '../shared/outline/SKILL.md', 'shared/team notes'];
+      await Fs.writeJson(config, { skills }, { throw: true });
+      const selected = await resolveRun(input, options);
+      expect(skillPaths(selected.args)).to.eql([
+        Fs.join(root, '.pi/skills'),
+        outside,
+        Fs.join(root, 'shared/team notes'),
+      ]);
+      expect(selected.scope).to.eql(closed.scope);
+      expect(selected.scope.read).not.to.include(outside);
+      expect(selected.tools).to.eql(closed.tools);
+      const passthrough = { ...input, args: ['--skill', outside] };
+      const error = await expectError(() => resolveRun(passthrough, options));
+      expect(error.message).to.include('passthrough is not allowed: --skill');
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → rejects resolved skill paths that Pi would trim', async () => {
+    const root = (await Fs.makeTempDir({ prefix: 'pi.profile.skills.trim.' })).absolute;
+    const config = Fs.join(root, 'profile.yaml');
+    try {
+      await Fs.writeJson(config, { skills: ['shared/ /.'] }, { throw: true });
+      const input = { cwd: { invoked: root, git: root }, config };
+      const options = { extensions: false, ocrPreflight: false };
+      const error = await expectError(() => resolveRun(input, options));
+      const message = 'skills[0]: the resolved path has leading or trailing whitespace.';
+      expect(error.message).to.eql(message);
+    } finally {
+      await Fs.remove(root);
+    }
+  });
+
   it('resolveRun → default and custom system prompts retain the appended ZIP safety contract', async () => {
     const root = (await Fs.makeTempDir({ prefix: 'pi.zip.prompt.' })).absolute;
     const config = Fs.join(root, 'profile.yaml');
@@ -1012,6 +1062,10 @@ async function readContextBundle(args: readonly string[]) {
   const read = await Fs.readText(path as t.StringPath);
   if (!read.ok) throw read.error;
   return read.data ?? '';
+}
+
+function skillPaths(args: readonly string[]) {
+  return args.flatMap((arg, index) => arg === '--skill' ? [args[index + 1]] : []);
 }
 
 function appendSystemPrompts(args: readonly string[]) {

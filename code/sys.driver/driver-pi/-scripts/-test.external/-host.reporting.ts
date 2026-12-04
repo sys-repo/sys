@@ -20,6 +20,7 @@ import {
   type t,
 } from '../common.ts';
 import { expectLoaderProbe, prepareLoaderProbe, prepareStartup } from './u.host.startup.ts';
+import { prepareSkillReload } from './u.host.skills.ts';
 import {
   expectCompleteExit,
   HOST_DENIED,
@@ -50,28 +51,48 @@ describe('Pi: launcher reporting host', () => {
     );
     await using fixture = await createHostFixture(STARTUP);
     const { root } = fixture;
+    const invoked = STARTUP ? root : Fs.join(root, 'nested');
     if (STARTUP) {
       await Fs.writeJson(Fs.join(root, 'artifact.json'), admitted.artifact, { throw: true });
     }
-    await Fs.copy(admitted.paths.cache, PiArgs.toDenoDir(root), { throw: true });
-    await Fs.copyFile(admitted.paths.config, Fs.join(root, 'deno.json'), { throw: true });
-    await Fs.copyFile(admitted.paths.lock, Fs.join(root, 'deno.lock'), { throw: true });
+    await copyAdmittedHost(admitted.paths, root);
     const startup = STARTUP ? await prepareStartup(root, admitted.paths.cache, version) : undefined;
     const probe = await prepareLoaderProbe(root, STARTUP);
     const config = Fs.join(root, 'profile.yaml');
     const extension = Fs.join(root, 'observe.ts');
 
     // Only fixture-owned inputs enter this host; no user prompt or RPC request is submitted.
-    await Fs.write(
-      config,
-      Json.stringify({
-        tools: { zip: { enabled: false }, ocr: { pdf: { enabled: false } } },
-        sandbox: { context: { append: ['./extra.md'] } },
-      }),
-      { throw: true },
-    );
+    const profile = {
+      tools: { zip: { enabled: false }, ocr: { pdf: { enabled: false } } },
+      sandbox: { context: { append: ['./extra.md'] } },
+    };
+    const skills = ['.pi/skills', './shared/outline/SKILL.md'];
+    // The directory entry wins over a later namesake; an exact repeat appears only once.
+    if (!STARTUP) skills.push('./.pi/skills/summarize/SKILL.md', './shared/collision.md');
+    await Fs.writeJson(config, { ...profile, skills }, { throw: true });
     for (const name of ['SYSTEM', 'AGENTS', 'extra']) {
       await Fs.write(Fs.join(root, `${name}.md`), `${SECRET}_${name}`, { throw: true });
+    }
+    const skillFixtures = [
+      ['.pi/skills/summarize/SKILL.md', 'summarize', 'summarize'],
+      ['shared/outline/SKILL.md', 'outline', 'outline'],
+      ['shared/translate/SKILL.md', 'translate', 'translate'],
+      ['.pi/agent/skills/ambient/SKILL.md', 'ambient', 'ambient'],
+      ['nested/.pi/skills/competing/SKILL.md', 'competing', 'competing'],
+      ['shared/collision.md', 'summarize', 'collision'],
+    ] as const;
+    for (const [file, name, label] of skillFixtures) {
+      const path = Fs.join(root, file);
+      await Fs.ensureDir(Fs.dirname(path));
+      const skill = Str.dedent(`
+        ---
+        name: ${name}
+        description: Fixture skill ${label}.
+        ---
+
+        ${SECRET}_SKILL_BODY
+      `);
+      await Fs.write(path, skill, { throw: true });
     }
     const outside = [
       Fs.join(Fs.dirname(root), `${Fs.basename(root)}.canary`),
@@ -80,13 +101,14 @@ describe('Pi: launcher reporting host', () => {
     ];
     await Fs.write(extension, observerSource(config, outside, probe), { throw: true });
 
-    const resolved = await resolveRun({
-      cwd: { invoked: root, root },
+    const resolveInput = {
+      cwd: { invoked, root },
       config,
       ...(selection.explicit ? { pkg } : {}),
       args: ['--mode', 'rpc', '--no-session', '--offline'],
       env: { TMPDIR: fixture.tmp, TMP: fixture.tmp, TEMP: fixture.tmp, PI_OFFLINE: '1' },
-    });
+    };
+    const resolved = await resolveRun(resolveInput);
     expect(resolved.pkg).to.eql(pkg);
     for (const scope of [resolved.sandbox.read, resolved.sandbox.write]) {
       expect(scope?.detail, 'profile resolution uses the owned temp root').to.include(fixture.tmp);
@@ -128,9 +150,61 @@ describe('Pi: launcher reporting host', () => {
       arg === '--extension' ? [resolved.args[i + 1]] : []
     );
     expect(extensions, 'only the generated filesystem extension is enabled').to.have.length(1);
-    expectHostAssembly(output, config, extensions[0], outside);
+    expectHostAssembly(output, invoked, config, extensions[0], outside, true);
     await startup?.verify(output);
+
+    if (!STARTUP) {
+      await Fs.writeJson(config, profile, { throw: true });
+      const closed = await resolveRun(resolveInput);
+      expect(closed.scope).to.eql(resolved.scope);
+      const closedOutput = await fixture.capture({
+        ...closed,
+        args: [...closed.args, '--extension', extension],
+      });
+      expectHostAssembly(closedOutput, invoked, config, extensions[0], outside, false);
+    }
   });
+
+  if (!STARTUP) {
+    it('admitted release → reloads skill sources and expands the current body in one session', async () => {
+      const cwd = Fs.resolve(import.meta.dirname ?? '.', '../..');
+      const { pkg, version, explicit } = selectHost(Deno.args, await resolvePkg({ cwd }));
+      const admitted = await requireAdmittedHost(pkg, version);
+      await using fixture = await createHostFixture();
+      const { root, tmp } = fixture;
+      const invoked = Fs.join(root, 'nested');
+      const config = Fs.join(root, 'profile.yaml');
+      await copyAdmittedHost(admitted.paths, root);
+      const probe = await prepareSkillReload(root, config, admitted.paths.receipt);
+      const input = {
+        cwd: { invoked, root },
+        config,
+        ...(explicit ? { pkg } : {}),
+        env: { TMPDIR: tmp, TMP: tmp, TEMP: tmp, PI_OFFLINE: '1' },
+      };
+      const resolve = (add: boolean) => resolveRun({ ...input, args: probe.args(add) });
+      const capture = (input: Awaited<ReturnType<typeof resolve>>) =>
+        fixture.capture({ ...input, args: [...input.args, '--extension', probe.extension] });
+
+      await probe.writeProfile('selected');
+      const selected = await resolve(true);
+      const selectedOutput = await capture(selected);
+      const tools = selected.tools ?? ['read', 'bash', 'edit', 'write', 'remove', 'move', 'copy'];
+      await probe.verify(selectedOutput, true, tools);
+
+      // The selected child changed YAML before reload. A fresh launch now applies that change.
+      const empty = await resolve(false);
+      expect(empty.scope).to.eql(selected.scope);
+      expect(empty.tools).to.eql(selected.tools);
+      await probe.verify(await capture(empty), false, tools);
+
+      await probe.writeProfile();
+      const omitted = await resolve(false);
+      expect(omitted.scope).to.eql(selected.scope);
+      expect(omitted.tools).to.eql(selected.tools);
+      await probe.verify(await capture(omitted), false, tools);
+    });
+  }
 
   it('fixture scope → restores the parent temp environment after success and failure', async () => {
     const before = TEMP_ENV.map((key) => Deno.env.get(key));
@@ -152,6 +226,15 @@ describe('Pi: launcher reporting host', () => {
     expect(TEMP_ENV.map((key) => Deno.env.get(key))).to.eql(before);
   });
 });
+
+async function copyAdmittedHost(
+  paths: Awaited<ReturnType<typeof requireAdmittedHost>>['paths'],
+  root: string,
+) {
+  await Fs.copy(paths.cache, PiArgs.toDenoDir(root), { throw: true });
+  await Fs.copyFile(paths.config, Fs.join(root, 'deno.json'), { throw: true });
+  await Fs.copyFile(paths.lock, Fs.join(root, 'deno.lock'), { throw: true });
+}
 
 /** Own the child and its files together: uncertain settlement must retain the fixture. */
 async function createHostFixture(retain = false) {
@@ -297,9 +380,11 @@ async function createHostFixture(retain = false) {
 /** Admit complete child evidence before interpreting any assembly positions. */
 function expectHostAssembly(
   output: t.Process.CaptureOutput,
+  invoked: string,
   profile: string,
   extension: string,
   outside: readonly string[],
+  admitsSkills: boolean,
 ) {
   expect(output.success, output.text.stderr).to.eql(true);
   const text = `${output.text.stdout}\n${output.text.stderr}`;
@@ -326,6 +411,15 @@ function expectHostAssembly(
   }
   expect(observed.profile, 'selected profile reaches runtime metadata').to.eql(true);
   expect(observed.web, 'default public-web policy remains assembled').to.eql(true);
+  expect(observed.skills, 'native skill advertisement applies only to selected paths').to.eql({
+    directory: admitsSkills ? 1 : 0,
+    file: admitsSkills,
+    sibling: false,
+    ambient: false,
+    competing: false,
+    collision: false,
+    body: false,
+  });
   expect(observed.fixture, 'fresh observer from this fixture').to.eql(profile);
   expect(observed.deno, 'actual child runtime').to.eql(Deno.version.deno);
   expect(observed.permissions, 'native lanes are denied as well as network/imports').to.eql(
@@ -342,7 +436,7 @@ function expectHostAssembly(
     );
     expect(observed.active, `filesystem tool ${name} is active`).to.include(name);
   }
-  expectLoaderProbe(observed.loader, output, Fs.dirname(profile), STARTUP);
+  expectLoaderProbe(observed.loader, output, invoked, STARTUP);
   const shutdown = text.split('\n').filter((line) => line.startsWith(SHUTDOWN));
   // The event proves shutdown was observed, not whether the request or EOF caused it.
   expect(shutdown, 'one session_shutdown event with null stdin').to.have.length(1);
@@ -389,6 +483,15 @@ function observerSource(profile: t.StringPath, outside: readonly string[], probe
           },
           profile: text.includes(profile),
           web: text.includes('A human request to research, verify, check, or consult external web sources'),
+          skills: {
+            directory: text.split('Fixture skill summarize.').length - 1,
+            file: text.includes('Fixture skill outline.'),
+            sibling: text.includes('Fixture skill translate.'),
+            ambient: text.includes('Fixture skill ambient.'),
+            competing: text.includes('Fixture skill competing.'),
+            collision: text.includes('Fixture skill collision.'),
+            body: text.includes('${SECRET}_SKILL_BODY'),
+          },
           fixture: profile,
           deno: Deno.version.deno,
           permissions,

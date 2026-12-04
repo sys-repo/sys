@@ -67,7 +67,8 @@ export async function resolveRun(
   }
   const prompt = profile.prompt;
   const capability = profile.sandbox?.capability;
-  const authored = await ProfilePath.resolveAuthored(root, profile.sandbox);
+  const authored = await ProfilePath.resolveAuthored(root, profile);
+  const skillArgs = toSkillArgs(authored.skills);
 
   // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
   const callerRead = input.read ?? [];
@@ -138,6 +139,7 @@ export async function resolveRun(
       ...extensions.promptArgs,
       ...RuntimeMetadata.toPromptArgs({ cwd, profile: activeProfile }),
       ...extensions.args,
+      ...skillArgs,
       ...toFinalProvenanceSafetyArgs(),
       ...(input.args ?? []),
     ],
@@ -170,4 +172,14 @@ export async function resolveRun(
     },
     ...(tools ? { tools } : {}),
   };
+}
+
+function toSkillArgs(paths: readonly t.StringPath[]): string[] {
+  return paths.flatMap((path, index) => {
+    // Pi trims the resolved argument, not the spelling validated in YAML.
+    if (path !== path.trim()) {
+      throw new Error(`skills[${index}]: the resolved path has leading or trailing whitespace.`);
+    }
+    return ['--skill', path];
+  });
 }

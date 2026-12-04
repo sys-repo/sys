@@ -4,8 +4,8 @@ import { runtimeRoot } from '../../u/u.runtime.ts';
 /**
  * Profile YAML path contract.
  *
- * Ordinary relative paths use the runtime root. Only the three authored lists
- * interpret a leading `~` component as launcher HOME. Selectors and caller
+ * Ordinary relative paths use the runtime root. Authored path lists interpret
+ * a leading `~` component as launcher HOME. Selectors and caller
  * arguments do not pass through that grammar.
  */
 export const ProfilePath = {
@@ -24,9 +24,10 @@ export const ProfilePath = {
   /** Resolve one preview or launch against a single lazy observation of launcher HOME. */
   async resolveAuthored(
     root: t.StringDir,
-    sandbox?: t.PiCliProfiles.Sandbox,
+    profile: t.PiCliProfiles.Yaml.Profile = {},
     readHome: () => Promise<string> = readLauncherHome,
   ) {
+    const { sandbox, skills } = profile;
     let home: string | undefined;
     async function list(field: string, paths: readonly string[] = []) {
       const result: t.StringPath[] = [];
@@ -45,6 +46,7 @@ export const ProfilePath = {
       read: await list('sandbox.capability.read', sandbox?.capability?.read),
       write: await list('sandbox.capability.write', sandbox?.capability?.write),
       append: await list('sandbox.context.append', sandbox?.context?.append),
+      skills: await list('skills', skills),
     };
   },
 } as const;

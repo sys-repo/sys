@@ -328,6 +328,8 @@ export declare namespace PiCliProfiles {
       readonly prompt?: PiCliProfiles.Prompt;
       /** Explicit sandbox policy for this profile. */
       readonly sandbox?: PiCliProfiles.Sandbox;
+      /** Ordered local directories and Markdown files admitted to Pi's skill loader. */
+      readonly skills?: readonly t.StringPath[];
       /** Explicit tool policy for this profile. */
       readonly tools?: PiCliProfiles.Tools;
     };
