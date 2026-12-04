@@ -5,13 +5,14 @@ type P = t.BulletProps;
 
 /** Small status bullet with selected and filled states. */
 export const Bullet: React.FC<P> = (props) => {
-  const { colorTransition = 0, borderOpacity = D.borderOpacity } = props;
+  const { colorTransition = 0 } = props;
   const Size = props.size ?? D.size;
 
   /**
    * Render:
    */
   const theme = Color.theme(props.theme);
+  const borderOpacity = props.borderOpacity ?? D.borderOpacity[theme.name];
   const backgroundColor = wrangle.backgroundColor(props, theme);
   const styles = {
     base: css({

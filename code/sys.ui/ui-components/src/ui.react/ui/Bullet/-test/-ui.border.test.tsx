@@ -7,8 +7,8 @@ import { Bullet } from '../mod.ts';
 describe('Bullet border opacity', () => {
   DomMock.init({ beforeAll, afterAll });
 
-  it('16% default and explicit overrides, including zero → border-only paint in both themes', async () => {
-    for (const theme of ['Light', 'Dark'] as const) {
+  it('theme defaults and explicit overrides, including zero → border-only paint', async () => {
+    for (const [theme, alpha] of [['Light', 0.16], ['Dark', 0.22]] as const) {
       const palette = Color.theme(theme);
       const res = await TestReact.render(
         <>
@@ -22,7 +22,7 @@ describe('Bullet border opacity', () => {
       try {
         const paints = [...res.container.children].map((el) => paint(el.firstElementChild!));
         expect(paints.map((style) => style.border)).to.eql(
-          [0.16, 0, 0.6, 0.6, 0.6].map((alpha) => `solid 1px ${Color.alpha(palette.fg, alpha)}`),
+          [alpha, 0, 0.6, 0.6, 0.6].map((a) => `solid 1px ${Color.alpha(palette.fg, a)}`),
         );
         expect(paints.map((style) => style.backgroundColor)).to.eql([
           palette.bg,

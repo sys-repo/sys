@@ -9,7 +9,7 @@ export const DEFAULTS = {
   name,
   displayName: Pkg.toString(pkg, name, false),
   size: 8,
-  borderOpacity: 0.16,
+  borderOpacity: { Light: 0.16, Dark: 0.22 },
   selected: false,
   filled: false,
 } as const;
