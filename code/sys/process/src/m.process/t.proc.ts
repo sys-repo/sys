@@ -260,8 +260,8 @@ export declare namespace Process {
 
   /**
    * Arguments passed to `Process.capture`.
-   * Terminal cleanup shares one aggregate budget across termination, status, and output-stream
-   * settlement.
+   * With stdin or stop-on-overflow, execution timeout and abort cover status and pipe settlement.
+   * Terminal cleanup has its own shared budget; it may outlast the execution timeout.
    */
   export type CaptureArgs = {
     args: string[];
@@ -273,6 +273,10 @@ export declare namespace Process {
     signal?: AbortSignal;
     /** Execution timeout duration in milliseconds within `[0, Time.Delay.MAX]`. */
     executionTimeout?: t.Msecs;
+    /** Snapshot these bytes before spawn, write them to the child, then close stdin. Default: null stdin. */
+    stdin?: { bytes: Uint8Array; maxBytes: number };
+    /** Stop on the first excess byte with a `stdout:overflow` failure. Default: truncate and drain. */
+    stdoutOverflow?: 'truncate' | 'stop';
     maxStdoutBytes: number;
     maxStderrBytes: number;
     /** Termination grace in milliseconds after SIGTERM before SIGKILL, within `[0, Time.Delay.MAX]`. */
@@ -315,6 +319,9 @@ export declare namespace Process {
     | 'status'
     | 'status:settle'
     | 'termination'
+    | 'stdout:overflow'
+    | 'pipes:settle'
+    | `stdin:${'write' | 'close' | 'abort' | 'settle' | 'release'}`
     | `signal:${'SIGTERM' | 'SIGKILL'}`
     | `${StdStream}:${'read' | 'cancel' | 'settle' | 'release'}`;
 
@@ -334,7 +341,7 @@ export declare namespace Process {
     readonly termination: CaptureNoTermination;
   };
 
-  /** Capture result for a child process stopped by timeout. */
+  /** Capture stopped by its execution timeout; the child may already have exited. */
   export type CaptureTimedOutOutput = CaptureBaseOutput & {
     readonly outcome: 'timed-out';
     readonly status: Deno.CommandStatus | null;
@@ -344,7 +351,7 @@ export declare namespace Process {
     readonly termination: CaptureTermination<'timeout'>;
   };
 
-  /** Capture result for a child process stopped by cancellation. */
+  /** Capture stopped by cancellation; the child may already have exited. */
   export type CaptureCancelledOutput = CaptureBaseOutput & {
     readonly outcome: 'cancelled';
     readonly status: Deno.CommandStatus | null;
