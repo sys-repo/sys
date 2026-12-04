@@ -22,20 +22,12 @@ json-boundary-ci-recovery.plan.md
 - [ ] feat(std): centralize checked media clock parsing in Timecode
 
 
-@sys.tmpl
-template-file-update-flow.plan.md
-- [x] [existing-facade-tidy.plan.md](../@sys/existing-facade-tidy.plan.md)
-- [x] e9771bf53 refactor(tmpl-engine): separate file update orchestration from line editing
-- [x] GATE Resolve whether the JSON snapshot fix requires the archived plan’s completion or its landed JSON behavior
-
-
 
 @sys.driver-pi
 pdf-page-bundle.plan.md
-- [ ] feat(driver-pi): expose bounded PDF page rendering for visual inspection
-- [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
-- [ ] docs(driver-pi): guide page-local transcription beside rendered images
-
+- [x] 725e7e060 feat(driver-pi): expose bounded PDF page rendering for visual inspection
+- [ ] feat(driver-pi): publish page Markdown bundles with optional PNG companions
+- [ ] docs(driver-pi): guide page transcription and selective image retention
 
 
 
