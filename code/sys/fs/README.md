@@ -108,6 +108,8 @@ serializing `dist` again. With `save: true`, the computation writes the same byt
 `manifestChecksum` identifies the bytes as returned; it does not follow edits to the buffer or prove
 a write when saving was disabled.
 
+The 16 MiB ceiling (`Pkg.Dist.limits.manifestBytes`) includes trailing whitespace.
+
 **Computation selects an inventory; verification checks the complete tree.** Filters and ignore
 rules affect selection. With `trustChildDist: true`, computation may reuse child inventories without
 rereading their payload bytes; that option is an explicit trust decision, not fresh verification. A

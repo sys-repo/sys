@@ -19,6 +19,12 @@ export declare namespace Pkg {
   export namespace Dist {
     /** Filesystem tools for distribution metadata and integrity. */
     export type Lib = StdPkg.Dist.Lib & {
+      /** Fixed filesystem ceilings, independent of caller-supplied verification budgets. */
+      readonly limits: {
+        /** Maximum byte length of a complete `dist.json` file, including trailing whitespace. */
+        readonly manifestBytes: t.NumberBytes;
+      };
+
       /** Load a `dist.json` file. */
       load: Load.Method;
 

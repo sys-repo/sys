@@ -87,7 +87,7 @@ describe(`DistSigner`, () => {
       const signedData = runData(signed);
       expect(signedData.artifactPath).to.eql(artifact);
       expect(signedData.signaturePath).to.eql(signature);
-      expect(signedData.artifactHash).to.match(/^sha256-[0-9a-f]{64}$/);
+      expect(signedData.artifactHash).to.eql(await sha256OfFixture(bytes));
       expect(signedData.verified).to.eql(false);
 
       const verified = await DistSigner.run({
@@ -281,9 +281,12 @@ describe(`DistSigner`, () => {
           expect(setterCalls).to.eql(0);
           expect(signed.ok).to.eql(true);
 
-          const written = await Fs.readText(artifact);
+          const encoder = new TextEncoder();
+          const expectedBytes = encoder.encode(canonical);
+          const expectedDocument = test.writeBack ? canonical : source;
+          const written = await Fs.read(artifact);
           if (!written.ok || !written.data) throw new Error('Expected signed Dist document.');
-          expect(written.data).to.eql(test.writeBack ? canonical : source);
+          expect(written.data).to.eql(encoder.encode(expectedDocument));
           const loaded = await Pkg.Dist.load(artifact);
           expect(loaded.kind).to.eql('canonical');
           if (!loaded.dist) throw new Error('Expected canonical Dist document.');
@@ -294,7 +297,6 @@ describe(`DistSigner`, () => {
           expect(Object.keys(loaded.dist.hash.parts).length).to.eql(4);
 
           // Verify against independently ordered literal bytes, not the signer's canonicalizer.
-          const expectedBytes = new TextEncoder().encode(canonical);
           const detached = await Fs.read(signature);
           if (!detached.ok || !detached.data) throw new Error('Expected detached signature.');
           const expectedHash = await sha256OfFixture(expectedBytes);
@@ -319,8 +321,8 @@ describe(`DistSigner`, () => {
           expect(runData(verified).artifactHash).to.eql(expectedHash);
 
           // This nested descriptive member must be signed even though it is not inventory.
-          const changed = written.data.replace('"before"', '"after"');
-          expect(changed).not.to.eql(written.data);
+          const changed = expectedDocument.replace('"before"', '"after"');
+          expect(changed).not.to.eql(expectedDocument);
           await Fs.write(artifact, changed, { throw: true });
           const rejected = await verify();
           expect(rejected.ok).to.eql(false);
@@ -335,6 +337,138 @@ describe(`DistSigner`, () => {
         }
       });
     }
+
+    const overflowCases = [
+      {
+        name: 'in the replaced descriptor',
+        before: '"scheme": "Ed25519"',
+        after: '"scheme": "Ed25519", "extra": [1e400]',
+        writeBack: true,
+      },
+      {
+        name: 'in metadata without writeback',
+        before: '"nested": [',
+        after: '"nested": [-1e400,',
+        writeBack: false,
+      },
+    ] as const;
+
+    for (const test of overflowCases) {
+      it(`overflow ${test.name} → refuses signing without writes`, async () => {
+        await using temporary = await temporaryDirectory();
+        const artifact = temporary.join('dist.json');
+        const signature = temporary.join('dist.json.sig');
+        const canonical = await canonicalOwnKeyFixture('__proto__');
+        const source = canonical.replace(test.before, test.after);
+        expect(source).not.to.eql(canonical);
+        await Fs.write(artifact, source, { throw: true });
+        const { privateKey } = await SignEd25519.generateKeyPair();
+
+        const result = await DistSigner.run({
+          mode: 'sign',
+          artifact: { path: artifact, kind: 'dist.json' },
+          signature: { path: signature },
+          privateKey,
+          writeBack: { distSignDescriptor: test.writeBack },
+        });
+
+        if (result.ok) throw new Error('Expected a non-finite number to prevent signing.');
+        expect(result.code).to.eql('E_CANONICALIZE');
+        expect(result.stage).to.eql('canonicalize');
+        expect((await Fs.readText(artifact)).data).to.eql(source);
+        expect(await Fs.exists(signature)).to.eql(false);
+      });
+    }
+
+    it('verify → an overflowing number cannot reuse a signature for null', async () => {
+      await using temporary = await temporaryDirectory();
+      const artifact = temporary.join('dist.json');
+      const signature = temporary.join('dist.json.sig');
+      const canonical = await canonicalOwnKeyFixture('__proto__');
+      const { privateKey, publicKey } = await SignEd25519.generateKeyPair();
+      const detached = await SignEd25519.sign({
+        bytes: new TextEncoder().encode(canonical),
+        privateKey,
+      });
+      await Fs.write(signature, detached, { throw: true });
+      await Fs.write(artifact, canonical, { throw: true });
+      const verify = () =>
+        DistSigner.run({
+          mode: 'verify',
+          artifact: { path: artifact, kind: 'dist.json' },
+          signature: { path: signature },
+          publicKey,
+        });
+      expect((await verify()).ok).to.eql(true);
+
+      const source = canonical.replace('"toString": null', '"toString": 1e400');
+      expect(source).not.to.eql(canonical);
+      await Fs.write(artifact, source, { throw: true });
+      const result = await verify();
+      if (result.ok) throw new Error('Expected a non-finite number to prevent verification.');
+      expect(result.code).to.eql('E_CANONICALIZE');
+      expect(result.stage).to.eql('canonicalize');
+    });
+
+    it('writeback at the manifest byte limit → exact output survives a fresh verify', async () => {
+      await using temporary = await temporaryDirectory();
+      const artifact = { path: temporary.join('dist.json'), kind: 'dist.json' } as const;
+      const signature = { path: temporary.join('dist.json.sig') };
+      const { privateKey, publicKey } = await SignEd25519.generateKeyPair();
+      const expected = await sizedCanonicalFixture(16 * 1024 * 1024);
+      await Fs.write(artifact.path, expected.subarray(0, -2), { throw: true });
+
+      const signed = await DistSigner.run({
+        mode: 'sign-verify',
+        artifact,
+        signature,
+        privateKey,
+        publicKey,
+      });
+      expect(runData(signed).verified).to.eql(true);
+      await expectManifestBytes(artifact.path, expected);
+
+      const verified = await DistSigner.run({ mode: 'verify', artifact, signature, publicKey });
+      expect(runData(verified).artifactHash).to.eql(await sha256OfFixture(expected));
+    });
+
+    it('one byte over the manifest limit → refuses writeback, but can sign without it', async () => {
+      await using temporary = await temporaryDirectory();
+      const artifact = { path: temporary.join('dist.json'), kind: 'dist.json' } as const;
+      const signature = { path: temporary.join('dist.json.sig') };
+      const { privateKey, publicKey } = await SignEd25519.generateKeyPair();
+      const message = await sizedCanonicalFixture(16 * 1024 * 1024 + 1);
+      const source = message.subarray(0, -2);
+      const priorSignature = new Uint8Array([1, 2, 3]);
+      await Fs.write(artifact.path, source, { throw: true });
+      await Fs.write(signature.path, priorSignature, { throw: true });
+
+      const result = await DistSigner.run({
+        mode: 'sign-verify',
+        artifact,
+        signature,
+        privateKey,
+        publicKey,
+      });
+      if (result.ok) throw new Error('Expected oversized writeback to be refused.');
+      expect(result.code).to.eql('E_CANONICALIZE');
+      expect(result.stage).to.eql('canonicalize');
+      await expectManifestBytes(artifact.path, source);
+      expect((await Fs.read(signature.path)).data).to.eql(priorSignature);
+
+      const signed = await DistSigner.run({
+        mode: 'sign',
+        artifact,
+        signature,
+        privateKey,
+        writeBack: { distSignDescriptor: false },
+      });
+      const expectedHash = await sha256OfFixture(message);
+      expect(runData(signed).artifactHash).to.eql(expectedHash);
+      await expectManifestBytes(artifact.path, source);
+      const verified = await DistSigner.run({ mode: 'verify', artifact, signature, publicKey });
+      expect(runData(verified).artifactHash).to.eql(expectedHash);
+    });
 
     it('sign → writes detached signature descriptor into canonical dist.json and preserves Dist.compute hash', async () => {
       await using temporary = await temporaryDirectory();
@@ -658,10 +792,12 @@ describe(`DistSigner`, () => {
 /** Test-owned directory: disposal is armed before any fixture setup can fail. */
 async function temporaryDirectory(prefix = 'driver-signer.dist.') {
   const temporary = await Fs.makeTempDir({ prefix });
-  const life = Rx.lifecycleAsync(async () => {
-    await Fs.remove(temporary.absolute);
-  });
-  return { ...temporary, ...life };
+  return {
+    ...temporary,
+    async [Symbol.asyncDispose]() {
+      await Fs.remove(temporary.absolute);
+    },
+  };
 }
 
 /** Independently ordered canonical document, including nested own-property JSON data. */
@@ -681,6 +817,8 @@ async function canonicalOwnKeyFixture(key: string): Promise<string> {
         "a": true,
         "nested": [
           {
+            "2": "café",
+            "10": "quote: \\"",
             "__proto__": "before",
             "constructor": 7,
             "toString": null
@@ -724,6 +862,24 @@ async function canonicalOwnKeyFixture(key: string): Promise<string> {
   `);
   // Existing Dist signing uses indented JSON followed by two LF bytes; keep that exact contract.
   return `${json.replaceAll('"__proto__"', `"${key}"`)}\n\n`;
+}
+
+/** Pad a descriptive value, not the inventory, so the literal message has the requested byte size. */
+async function sizedCanonicalFixture(size: number): Promise<Uint8Array<ArrayBuffer>> {
+  const encoder = new TextEncoder();
+  const canonical = await canonicalOwnKeyFixture('__proto__');
+  const extra = size - encoder.encode(canonical).byteLength;
+  const padding = 'é'.repeat(Math.floor(extra / 2)) + 'x'.repeat(extra % 2);
+  const bytes = encoder.encode(canonical.replace('"before"', `"before${padding}"`));
+  expect(bytes.byteLength).to.eql(size);
+  return bytes;
+}
+
+async function expectManifestBytes(path: t.StringPath, expected: Uint8Array): Promise<void> {
+  const read = await Fs.read(path);
+  if (!read.ok || !read.data) throw new Error('Expected a manifest file.', { cause: read.error });
+  expect(read.data.byteLength).to.eql(expected.byteLength);
+  expect(read.data.every((byte, index) => byte === expected[index])).to.eql(true);
 }
 
 async function sha256OfFixture(bytes: Uint8Array<ArrayBuffer>): Promise<string> {

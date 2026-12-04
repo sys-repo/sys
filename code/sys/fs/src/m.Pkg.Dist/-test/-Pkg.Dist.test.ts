@@ -30,7 +30,8 @@ describe('Pkg.Dist', () => {
     expect(VerifyInventory).to.equal(Dist.Inventory);
     expect(Object.keys(Pkg.Dist.Local).sort()).to.eql(['readPart', 'verify']);
     expect(Object.keys(Pkg.Dist.Pinned).sort()).to.eql(['admitManifest', 'readPart', 'verify']);
-    expect([Base.Dist, Dist.Local, Dist.Pinned].every(Object.isFrozen)).to.eql(true);
+    expect(Dist.limits).to.eql({ manifestBytes: D.contentLimits.manifestBytes });
+    expect([Base.Dist, Dist.Local, Dist.Pinned, Dist.limits].every(Object.isFrozen)).to.eql(true);
     expect(Object.keys(Pkg.Dist).sort()).to.eql([
       ...Object.keys(Base.Dist),
       'Inventory',
@@ -40,6 +41,7 @@ describe('Pkg.Dist', () => {
       'compute',
       'project',
       'load',
+      'limits',
     ].sort());
     expect(Pkg.Dist.Pins.capture).to.equal(Base.Dist.Pins.capture);
     for (const key of Obj.keys(Base.Dist)) {
