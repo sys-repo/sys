@@ -1,4 +1,3 @@
-
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -7,9 +6,21 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 
-@sys.driver-pi
-profile-skill-paths.plan.md
-- [x] 66219653c feat(driver-pi): admit native skill paths from profiles
+@sys.workspace
+json-boundary-ci-recovery.plan.md
+- [ ] fix(model-slug): omit absent values from derived JSON manifests
+- [ ] fix(ui): return JSON-safe passkey begin options
+- [ ] test(ui): assert passkey runtime redaction directly
+- [ ] test(tools): use staged manifest bytes for R2 equality fixtures
+- [ ] test(driver-pi): omit the root package label in the absent-label fixture
+
+
+@sys.tmpl
+template-file-update-flow.plan.md
+- [x] [existing-facade-tidy.plan.md](../@sys/existing-facade-tidy.plan.md)
+- [x] e9771bf53 refactor(tmpl-engine): separate file update orchestration from line editing
+- [ ] GATE Resolve whether the JSON snapshot fix requires the archived plan’s completion or its landed JSON behavior
+- [ ] fix(tmpl-engine)!: omit JSON update snapshots when parsing never succeeded
 
 
 
@@ -19,10 +30,7 @@ pdf-page-bundle.plan.md
 - [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
 - [ ] docs(driver-pi): guide page-local transcription beside rendered images
 
-@sys.tmpl
-template-file-update-flow.plan.md
-- [ ] [existing-facade-tidy.plan.md](../@sys/existing-facade-tidy.plan.md)
-- [ ] refactor(tmpl-engine): separate file update orchestration from line editing
+
 
 
 
@@ -44,11 +52,6 @@ existing-facade-tidy.plan.md
 - [ ] refactor(std): serialize JSON data without diagnostic substitutions
 
 
-@sys.http
-proxy-root-lan-sharing.plan.md
-- [x] 8ab072b71 feat(net): classify canonical RFC 1918 IPv4 literals
-- [x] 60698850b feat(http): share a proxy root on a selected LAN interface
-- [ ] feat(sys.ui): support LAN sharing for the built view
 
 
 @sys.ui-components
