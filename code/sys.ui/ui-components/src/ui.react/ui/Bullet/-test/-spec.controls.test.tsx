@@ -15,15 +15,16 @@ import { Color, D, Is } from '../common.ts';
 describe('Bullet specimen', () => {
   afterAll(DomMock.unpolyfill);
 
-  it('Reset → clears restored overrides from the preview and storage', async () => {
+  it('Reset → restores the plain Selected sample in the preview and storage', async () => {
     using storage = storageFixture();
     const key = `dev:${D.displayName}`;
     const saved = {
       theme: 'Light',
       size: 22,
-      selected: true,
+      selected: false,
       filled: true,
       filledColor: Color.WHITE,
+      selectedColor: Color.RED,
     };
     storage.seed(key, saved);
     const { default: suite } = await SpecsComponents[`${ns}: Bullet`]();
@@ -42,10 +43,11 @@ describe('Bullet specimen', () => {
     expect((await host.subject()).props).to.eql({
       theme: 'Dark',
       size: undefined,
-      selected: undefined,
-      filled: undefined,
+      selected: true,
+      filled: false,
       filledColor: undefined,
+      selectedColor: undefined,
     });
-    expect(storage.read(key)).to.eql({ theme: 'Dark' });
+    expect(storage.read(key)).to.eql({ theme: 'Dark', selected: true, filled: false });
   });
 });

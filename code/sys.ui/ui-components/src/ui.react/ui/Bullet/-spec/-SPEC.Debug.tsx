@@ -1,28 +1,29 @@
 import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
+import { activeSampleId, type Center, plainSelected, samples } from './-samples.ts';
 
-type Storage = Pick<t.BulletProps, 'theme' | 'size' | 'selected' | 'filled' | 'filledColor'>;
+type Storage = Pick<t.BulletProps, 'theme' | 'size'> & Center;
 type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 // Unset overrides let the specimen exercise the renderer's defaults.
-const defaults: Storage = { theme: 'Dark' };
-const samples = ['Outline', 'Filled', 'Selected', 'Solid white'] as const;
+const initialStorage: Storage = { theme: 'Dark' };
 
 /**
  * Signals:
  */
 export function createDebugSignals() {
   const s = Signal.create;
-  const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
+  const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, initialStorage);
   const snap = store.current;
   const props = {
-    theme: s(snap.theme ?? defaults.theme),
+    theme: s(snap.theme ?? initialStorage.theme),
     size: s(snap.size),
     selected: s(snap.selected),
     filled: s(snap.filled),
     filledColor: s(snap.filledColor),
+    selectedColor: s(snap.selectedColor),
   };
   const p = props;
   const { attach } = Spec.attachments({
@@ -33,6 +34,7 @@ export function createDebugSignals() {
         d.selected = p.selected.value;
         d.filled = p.filled.value;
         d.filledColor = p.filledColor.value;
+        d.selectedColor = p.selectedColor.value;
       });
     },
   });
@@ -41,17 +43,26 @@ export function createDebugSignals() {
     Signal.listen(p);
   }
 
+  function applyCenter(center: Center) {
+    p.selected.value = center.selected;
+    p.filled.value = center.filled;
+    p.filledColor.value = center.filledColor;
+    p.selectedColor.value = center.selectedColor;
+  }
+
+  function selectSample(center: Center) {
+    Signal.batch(() => applyCenter(center));
+  }
+
   function reset() {
     Signal.batch(() => {
-      p.theme.value = defaults.theme;
-      p.size.value = defaults.size;
-      p.selected.value = defaults.selected;
-      p.filled.value = defaults.filled;
-      p.filledColor.value = defaults.filledColor;
+      p.theme.value = initialStorage.theme;
+      p.size.value = undefined;
+      applyCenter(plainSelected);
     });
   }
 
-  return { props, listen, reset, attach };
+  return { props, listen, reset, attach, selectSample };
 }
 
 /**
@@ -63,10 +74,6 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const v = Signal.toObject(p);
   Signal.useRedrawEffect(debug.listen);
 
-  const selected = v.selected ?? D.selected;
-  const filled = v.filled ?? D.filled;
-  const fillSample = v.filledColor === Color.WHITE ? 'Solid white' : 'Filled';
-  const sample = selected ? 'Selected' : filled ? fillSample : 'Outline';
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
@@ -102,18 +109,11 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <div className={styles.title.class}>Samples</div>
       <Dev.List
         theme={theme.name}
-        selected={sample}
-        items={samples.map((id) => ({
-          id,
-          label: id,
-          onActivate() {
-            const solidWhite = id === 'Solid white';
-            Signal.batch(() => {
-              p.selected.value = id === 'Selected';
-              p.filled.value = id === 'Filled' || solidWhite;
-              p.filledColor.value = solidWhite ? Color.WHITE : undefined;
-            });
-          },
+        selected={activeSampleId(v)}
+        items={samples.map((recipe) => ({
+          id: recipe.id,
+          label: recipe.id,
+          onActivate: () => debug.selectSample(recipe),
         }))}
       />
 
