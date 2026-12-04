@@ -1,3 +1,4 @@
+import { projectNote } from '../-fixtures/u.note.ts';
 import { Json } from '../common.ts';
 
 // A fresh process has no native module cache inherited from the test runner.
@@ -10,6 +11,6 @@ console.info(Json.stringify({
   pid: Deno.pid,
   wasmAfterImport,
   wasmAfterFirstUse: isWasmInitialized(),
-  value: pair.owner,
+  value: projectNote(pair.owner),
   writers: [getActorId(pair.owner), getActorId(pair.peer)],
 }));

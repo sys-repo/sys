@@ -8,3 +8,12 @@ export function initialNote(): t.FixtureNote {
     text: 'ac',
   };
 }
+
+/** Copy only the fixture fields, leaving native document state behind. */
+export function projectNote(note: t.FixtureNote): t.FixtureNote {
+  return {
+    title: note.title,
+    items: note.items.map(({ id, label }) => ({ id, label })),
+    text: note.text,
+  };
+}
