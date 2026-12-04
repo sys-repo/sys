@@ -1,5 +1,22 @@
 import type { JsonSchema } from './t.ts';
 
+export const inspectPdfPageParameters = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['path', 'page'],
+  properties: {
+    path: {
+      type: 'string',
+      description: 'Readable PDF path, relative to cwd or absolute inside a readable sandbox root.',
+    },
+    page: {
+      type: 'integer',
+      minimum: 1,
+      description: 'One physical page number, starting at 1. Not a printed page label.',
+    },
+  },
+} as const satisfies JsonSchema;
+
 export const ocrPdfParameters = {
   type: 'object',
   additionalProperties: false,

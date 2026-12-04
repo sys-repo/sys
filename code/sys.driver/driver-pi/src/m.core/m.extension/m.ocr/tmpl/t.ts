@@ -6,12 +6,12 @@
  * dependency-free and guard drift with host-policy compatibility tests.
  */
 export type ExtensionApi = {
-  readonly registerTool: <Params = OcrPdfParams, Details = OcrPdfDetails>(
-    tool: RegisteredTool<Params, Details>,
+  readonly registerTool: <Params, Details, Block extends TextBlock | ImageBlock = TextBlock>(
+    tool: RegisteredTool<Params, Details, Block>,
   ) => void;
 };
 
-export type RegisteredTool<Params = OcrPdfParams, Details = OcrPdfDetails> = {
+export type RegisteredTool<Params, Details, Block> = {
   readonly name: string;
   readonly label: string;
   readonly description: string;
@@ -24,10 +24,13 @@ export type RegisteredTool<Params = OcrPdfParams, Details = OcrPdfDetails> = {
     signal: AbortSignal | undefined,
     onUpdate: unknown,
     ctx: ToolContext,
-  ) => Promise<ToolResult<Details>>;
+  ) => Promise<ToolResult<Details, Block>>;
 };
 
-export type ToolContext = { readonly cwd: string };
+export type ToolContext = {
+  readonly cwd: string;
+  readonly model?: { readonly input: readonly string[] };
+};
 
 export type JsonSchema = {
   readonly type: string;
@@ -60,7 +63,7 @@ export type OcrPdfPolicy = {
 export type OcrExecutables = {
   readonly pdfinfo: string;
   readonly pdftoppm: string;
-  readonly tesseract: string;
+  readonly tesseract?: string;
 };
 
 export type OcrInstallCommand = {
@@ -105,8 +108,26 @@ export type TextBlock = {
   readonly text: string;
 };
 
-export type ToolResult<Details = OcrPdfDetails> = {
-  readonly content: readonly TextBlock[];
+export type ImageBlock = {
+  readonly type: 'image';
+  readonly mimeType: 'image/png';
+  readonly data: string;
+};
+
+export type InspectPdfPageParams = {
+  readonly path: string;
+  readonly page: number;
+};
+
+export type InspectPdfPageDetails = OcrPdfFailureDetails | {
+  readonly ok: true;
+  readonly page: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+export type ToolResult<Details = OcrPdfDetails, Block = TextBlock> = {
+  readonly content: readonly Block[];
   readonly details: Details;
   readonly isError?: true;
 };
@@ -117,6 +138,8 @@ export type CommandInput = {
   readonly timeoutMs: number;
   readonly maxStdoutBytes: number;
   readonly maxStderrBytes: number;
+  /** Capture raw stdout and stop the producer if it exceeds the cap. */
+  readonly binaryStdout?: true;
   readonly signal?: AbortSignal;
 };
 
@@ -124,9 +147,13 @@ export type CommandOutput = {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
+  readonly stdoutBytes?: Uint8Array;
+  /** Binary stdout read failed; no bytes are delivered. */
+  readonly stdoutFailed?: boolean;
   readonly timedOut?: boolean;
   readonly cancelled?: boolean;
   readonly failedToStart?: boolean;
+  /** Stdout exceeded the cap, or a text stdout read failed. */
   readonly stdoutTruncated?: boolean;
   readonly stderrTruncated?: boolean;
 };

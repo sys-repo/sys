@@ -49,12 +49,12 @@ export async function resolveExtensions(input: ResolveExtensionsInput) {
     ],
     promptArgs: [
       ...(filesystem ? Sandbox.Fs.toPromptArgs(sandboxFs) : []),
-      ...(ocrExtension && ocr ? Ocr.toPromptArgs(ocr.policy) : []),
+      ...(ocrExtension ? Ocr.toPromptArgs(ocrExtension.policy) : []),
       ...(zipExtension && zipPolicy ? Zip.toPromptArgs(zipPolicy) : []),
     ],
     tools: [
       ...(filesystem ? Sandbox.Fs.toolNames(sandboxFs) : []),
-      ...(ocrExtension && ocr ? Ocr.toolNames(ocr.policy) : []),
+      ...(ocrExtension ? Ocr.toolNames(ocrExtension.policy) : []),
       ...(zipExtension && zipPolicy ? Zip.toolNames(zipPolicy) : []),
     ],
   };

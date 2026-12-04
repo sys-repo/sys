@@ -532,8 +532,9 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
 
       expect(resolved.args.filter((arg) => arg === '--extension').length).to.eql(1);
       expect(resolved.args).to.include(Fs.join(cwd, '.pi/@sys/extensions/zip/mod.read.ts'));
-      expect(appendSystemPrompts(resolved.args).join('\n'))
-        .not.to.contain('Runtime Tool Contract: ocr_pdf');
+      const prompt = appendSystemPrompts(resolved.args).join('\n');
+      expect(prompt).not.to.contain('Runtime Tool Contract: ocr_pdf');
+      expect(prompt).not.to.contain('Runtime Tool Contract: inspect_pdf_page');
     } finally {
       await Fs.remove(cwd);
     }
@@ -606,6 +607,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
 
         const prompt = appendSystemPrompts(input.args).join('\n');
         expect(prompt).to.contain('Runtime Tool Contract: ocr_pdf');
+        expect(prompt).to.contain('Runtime Tool Contract: inspect_pdf_page');
         expect(prompt).to.contain('Bash is not an OCR fallback.');
         expect(prompt).to.contain('default language deu');
         expect(prompt).not.to.contain('Runtime Tool Contract: remove');
@@ -616,6 +618,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
         if (!read.ok) throw read.error;
         const text = read.data ?? '';
         expect(text).to.contain("name: 'ocr_pdf'");
+        expect(text).to.contain("name: 'inspect_pdf_page'");
         expect(text).to.contain('"pdfinfo": "/ocr/bin/pdfinfo"');
         expect(text).to.contain('"pdftoppm": "/ocr/bin/pdftoppm"');
         expect(text).to.contain('"tesseract": "/ocr/bin/tesseract"');
@@ -936,6 +939,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
         expect(prompt).to.contain('deno run -ER jsr:@sys/driver-pi dsl');
         expect(prompt).to.contain('DSL guidance does not prove a tool is callable');
         expect(prompt).not.to.contain('Runtime Tool Contract: ocr_pdf');
+        expect(prompt).not.to.contain('Runtime Tool Contract: inspect_pdf_page');
         expectFinalProvenanceSafety(input.args);
         expect(input.env?.PI_PROFILE).to.eql('main');
         return Promise.resolve({ code: 0, success: true, signal: null });

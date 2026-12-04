@@ -14,10 +14,10 @@ export declare namespace PiOcrExtension {
     resolveExtensionPolicy(input: Extension.PolicyInput): Extension.Policy;
     /** Materialize the generated Pi extension for resolved OCR policy. */
     write(input: WriteInput): Promise<WriteResult>;
-    /** Convert enabled optical character recognition (OCR) policy to Pi prompt args. */
-    toPromptArgs(policy: Policy.Resolved): readonly string[];
-    /** Resolve the registered tool names enabled by an optical character recognition policy. */
-    toolNames(policy: Policy.Resolved): readonly string[];
+    /** Convert enabled PDF tool policy to Pi prompt args. */
+    toPromptArgs(policy: Extension.Policy): readonly string[];
+    /** Resolve registered tools from the PDF policy and text OCR availability. */
+    toolNames(policy: Extension.Policy): readonly string[];
   };
 
   /** Optical character recognition (OCR) resolver namespace. */
@@ -88,7 +88,7 @@ export declare namespace PiOcrExtension {
 
     /** Resolved PDF optical character recognition (OCR) policy. */
     export type Pdf = {
-      /** Whether the `ocr_pdf` tool is enabled for this launch. */
+      /** Whether wrapper-owned PDF tools are enabled for this launch. */
       readonly enabled: boolean;
       /** Allowed OCR language codes. */
       readonly languages: readonly string[];
@@ -110,12 +110,15 @@ export declare namespace PiOcrExtension {
     /** v1 OCR executable dependency names. */
     export type Name = 'pdfinfo' | 'pdftoppm' | 'tesseract';
 
-    /** Absolute executable paths resolved by launcher-owned OCR preflight. */
-    export type Executables = {
+    /** Absolute Poppler executable paths; text OCR also needs an admitted Tesseract. */
+    export type PdfExecutables = {
       readonly pdfinfo: t.StringPath;
       readonly pdftoppm: t.StringPath;
-      readonly tesseract: t.StringPath;
+      readonly tesseract?: t.StringPath;
     };
+
+    /** Full dependency set for text OCR. */
+    export type Executables = Required<PdfExecutables>;
 
     /** Seam used by launcher preflight for executable existence checks. */
     export type Exists = (path: t.StringPath) => boolean | Promise<boolean>;
@@ -132,7 +135,7 @@ export declare namespace PiOcrExtension {
       /** Resolved launcher-owned OCR policy. */
       readonly policy: PiOcrExtension.Policy.Resolved;
       /** Absolute executable paths resolved by launcher preflight. */
-      readonly executables: Dependency.Executables;
+      readonly executables: Dependency.PdfExecutables;
       /** Install command reported by launcher preflight. */
       readonly installCommand?: Install.Command;
     };
@@ -148,7 +151,7 @@ export declare namespace PiOcrExtension {
       /** Resolved PDF OCR policy. */
       readonly pdf: PiOcrExtension.Policy.Pdf;
       /** Absolute executable paths resolved by launcher preflight. */
-      readonly executables: Dependency.Executables;
+      readonly executables: Dependency.PdfExecutables;
       /** Fixed install command for actionable setup errors. */
       readonly installCommand: Install.Command;
     };

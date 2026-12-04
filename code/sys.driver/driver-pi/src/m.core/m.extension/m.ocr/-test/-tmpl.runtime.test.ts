@@ -4,6 +4,7 @@ import { Ocr } from '../mod.ts';
 import {
   commandCaps,
   importGenerated,
+  interruptedStdout,
   type OcrCommandInput,
   ocrExecutables,
 } from './u.fixture.generated.ts';
@@ -48,7 +49,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
       });
 
       expect(result.isError).to.eql(undefined);
-      expect(result.details.ok).to.eql(true);
+      if (!result.details.ok) throw new Error(result.details.reason);
       expect(result.details.pagesProcessed).to.eql(2);
       expect(result.details.chars).to.eql(12);
       expect(result.details.truncated).to.eql(true);
@@ -72,7 +73,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
     }
   });
 
-  it('treats tesseract stdout capture truncation as OCR truncation', async () => {
+  it('reports retained Tesseract text as truncated when its pipe fails after a prefix', async () => {
     const cwd = (await Fs.makeTempDir({ prefix: 'driver-pi.ocr.test.' })).absolute as t.StringDir;
     try {
       await Fs.write(Fs.join(cwd, 'scan.pdf'), '%PDF fixture');
@@ -81,27 +82,29 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
         policy: Ocr.Resolve.policy({ pdf: { enabled: true, maxChars: 100 } }),
         executables: ocrExecutables(),
       });
-      const result = await (await importGenerated((await Ocr.write({ cwd, policy })).path))
-        .__ocrPdfTest.runOcrPdfWithCommand({
-          params: { path: 'scan.pdf' },
-          cwd,
-          policy,
-          command: async (input) => {
-            if (input.cmd === '/ocr/bin/pdfinfo') {
-              return { code: 0, stdout: 'Pages: 1\n', stderr: '' };
-            }
-            if (input.cmd === '/ocr/bin/pdftoppm') return { code: 0, stdout: '', stderr: '' };
-            if (input.cmd === '/ocr/bin/tesseract') {
-              return { code: 0, stdout: 'partial text', stderr: '', stdoutTruncated: true };
-            }
-            return { code: 127, stdout: '', stderr: `unexpected command: ${input.cmd}` };
-          },
-        });
+      const { captureCommand, runOcrPdfWithCommand } =
+        (await importGenerated((await Ocr.write({ cwd, policy })).path)).__ocrPdfTest;
+      const prefix = new TextEncoder().encode('partial text');
+      const result = await runOcrPdfWithCommand({
+        params: { path: 'scan.pdf' },
+        cwd,
+        command: async (input) => {
+          if (input.cmd === '/ocr/bin/pdfinfo') {
+            return { code: 0, stdout: 'Pages: 1\n', stderr: '' };
+          }
+          if (input.cmd === '/ocr/bin/pdftoppm') return { code: 0, stdout: '', stderr: '' };
+          if (input.cmd === '/ocr/bin/tesseract') {
+            return await captureCommand(input, interruptedStdout(prefix));
+          }
+          return { code: 127, stdout: '', stderr: `unexpected command: ${input.cmd}` };
+        },
+      });
 
       expect(result.isError).to.eql(undefined);
-      expect(result.details.ok).to.eql(true);
+      if (!result.details.ok) throw new Error(result.details.reason);
       expect(result.details.truncated).to.eql(true);
       expect(result.content[0].text).to.contain('truncated');
+      expect(result.content[0].text).to.contain('partial text');
     } finally {
       await Fs.remove(cwd);
     }
@@ -127,7 +130,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
         });
 
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected the OCR timeout.');
       expect(result.details.reason).to.contain('pdfinfo command exceeded OCR timeout budget');
       expect(result.details.installCommand).to.eql(undefined);
     } finally {
@@ -165,7 +168,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
         });
 
       expect(result.isError).to.eql(undefined);
-      expect(result.details.ok).to.eql(true);
+      if (!result.details.ok) throw new Error(result.details.reason);
       expect(result.content[0].text).to.contain('visible text');
       expect(result.details.cleanup).to.eql({
         ok: false,
@@ -254,7 +257,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
 
       expect(called).to.eql(false);
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected pre-start cancellation.');
       expect(result.details.reason).to.eql('ocr_pdf was cancelled before it started.');
     } finally {
       await Fs.remove(cwd);
@@ -287,7 +290,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
 
       expect(seenSignal).to.equal(controller.signal);
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected pdfinfo cancellation.');
       expect(result.details.reason).to.contain('pdfinfo command was cancelled');
     } finally {
       await Fs.remove(cwd);
@@ -314,7 +317,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
         });
 
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected the command runner to fail.');
       expect(result.details.reason).to.eql('pdfinfo command runner failed: runner exploded');
       expect(result.details.installCommand).to.eql(undefined);
     } finally {
@@ -344,7 +347,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
 
       expect(called).to.eql(false);
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected a source guard failure.');
       expect(result.details.reason).to.contain('could not inspect source path');
     } finally {
       await Fs.remove(cwd);
@@ -374,7 +377,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
 
       expect(called).to.eql(false);
       expect(result.isError).to.eql(true);
-      expect(result.details.ok).to.eql(false);
+      if (result.details.ok) throw new Error('Expected a bare executable to be rejected.');
       expect(result.details.reason).to.contain('absolute path');
       expect(result.details.installCommand).to.eql('brew install poppler tesseract');
     } finally {

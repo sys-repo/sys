@@ -1,6 +1,7 @@
 import { Raw } from '../../src/m.cli/m.raw/mod.ts';
 import { resolveRun } from '../../src/m.cli/m.profiles/u/u.resolve.run.ts';
 import { withInherit } from '../../src/m.cli/u/u.inherit.ts';
+import { withInvoke } from '../../src/m.cli/u/u.invoke.ts';
 import { PiSandboxReport } from '../../src/m.cli/u/u.report.sandbox.ts';
 import { PiArgs } from '../../src/m.cli/u/u.args.ts';
 import { resolvePkg } from '../../src/m.cli/u/u.resolve.pkg.ts';
@@ -47,7 +48,11 @@ describe('Pi: launcher reporting host', () => {
     const { pkg, version } = selection;
     const admitted = await requireAdmittedHost(pkg, version);
     console.info(
-      Json.stringify({ pi: admitted.artifact, deno: Deno.version, platform: Deno.build }),
+      Json.stringify({
+        pi: admitted.artifact,
+        deno: Deno.version,
+        platform: Obj.pick(Deno.build, 'target', 'os', 'arch', 'vendor'),
+      }),
     );
     await using fixture = await createHostFixture(STARTUP);
     const { root } = fixture;
@@ -154,14 +159,35 @@ describe('Pi: launcher reporting host', () => {
     await startup?.verify(output);
 
     if (!STARTUP) {
-      await Fs.writeJson(config, profile, { throw: true });
-      const closed = await resolveRun(resolveInput);
+      await Fs.writeJson(config, {
+        ...profile, tools: { ...profile.tools, ocr: { pdf: { enabled: true } } },
+      }, { throw: true });
+      // Real profile resolution and Pi registration. Only dependency observations are fixtures;
+      // the reporting host's subprocess denial is unchanged and no page is rendered here.
+      const bin = Fs.join(root, 'bin');
+      await Fs.ensureDir(bin);
+      for (const name of ['brew', 'pdfinfo', 'pdftoppm', 'tesseract']) {
+        await Fs.write(Fs.join(bin, name), '', { throw: true });
+      }
+      const closed = await withInvoke(async (request) => {
+        const prefix = request.args?.[0] === '--prefix';
+        if (!prefix) {
+          expect(request.cmd).to.eql(Fs.join(bin, 'tesseract'));
+          expect(request.args).to.eql(['--list-langs']);
+        }
+        const stdout = prefix ? root : 'deu'; // Default eng is absent → Poppler only.
+        return {
+          code: 0, success: true, signal: null, text: { stdout, stderr: '' },
+          stdout: new TextEncoder().encode(stdout), stderr: new Uint8Array(), toString: () => stdout,
+        };
+      }, () => resolveRun({ ...resolveInput, env: { ...resolveInput.env, PATH: bin } }));
       expect(closed.scope).to.eql(resolved.scope);
       const closedOutput = await fixture.capture({
         ...closed,
         args: [...closed.args, '--extension', extension],
       });
-      expectHostAssembly(closedOutput, invoked, config, extensions[0], outside, false);
+      const inspector = Fs.join(root, '.pi/@sys/extensions/ocr/mod.ts');
+      expectHostAssembly(closedOutput, invoked, config, extensions[0], outside, false, inspector);
     }
   });
 
@@ -385,6 +411,7 @@ function expectHostAssembly(
   extension: string,
   outside: readonly string[],
   admitsSkills: boolean,
+  inspector?: t.StringPath,
 ) {
   expect(output.success, output.text.stderr).to.eql(true);
   const text = `${output.text.stdout}\n${output.text.stderr}`;
@@ -429,6 +456,12 @@ function expectHostAssembly(
     outside.map((path) => ({ path, readGranted: false, writeGranted: false })),
   );
   if (!Is.array(observed.tools)) throw Err.std('Missing registered tools.');
+  const pageTool = observed.tools.find((tool) => Is.record(tool) && tool.name === 'inspect_pdf_page');
+  expect(Is.record(pageTool) ? pageTool.path : undefined).to.eql(inspector);
+  expect(observed.pdfContracts).to.eql({ inspect: !!inspector, ocr: false });
+  expect(observed.active).not.to.include('ocr_pdf');
+  if (inspector) expect(observed.active).to.include('inspect_pdf_page');
+  else expect(observed.active).not.to.include('inspect_pdf_page');
   for (const name of ['remove', 'move', 'copy']) {
     const tool = observed.tools.find((tool) => Is.record(tool) && tool.name === name);
     expect(Is.record(tool) ? tool.path : undefined, `generated extension owns ${name}`).to.eql(
@@ -491,6 +524,10 @@ function observerSource(profile: t.StringPath, outside: readonly string[], probe
             competing: text.includes('Fixture skill competing.'),
             collision: text.includes('Fixture skill collision.'),
             body: text.includes('${SECRET}_SKILL_BODY'),
+          },
+          pdfContracts: {
+            inspect: text.includes('# Runtime Tool Contract: inspect_pdf_page'),
+            ocr: text.includes('# Runtime Tool Contract: ocr_pdf'),
           },
           fixture: profile,
           deno: Deno.version.deno,

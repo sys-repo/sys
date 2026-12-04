@@ -27,6 +27,8 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
   );
   if (startingCancellation) return toError(requested, undefined, startingCancellation);
 
+  const { tesseract } = policy.executables;
+  if (!tesseract) return toError(requested, undefined, 'Tesseract is unavailable.', true, policy);
   const executableGuard = guardExecutables(policy.executables);
   if (!executableGuard.ok) {
     return toError(requested, undefined, executableGuard.reason, true, policy);
@@ -117,7 +119,7 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
 
       const ocr = await runBudgetedCommand({
         label: 'tesseract',
-        cmd: policy.executables.tesseract,
+        cmd: tesseract,
         args: [image, 'stdout', '-l', language.value, '--dpi', String(policy.pdf.dpi)],
         deadline,
         policy,

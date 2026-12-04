@@ -1,9 +1,25 @@
 import { Str, type t } from '../common.ts';
+import { toolNames } from './u.policy.ts';
 
-/** Convert enabled optical character recognition (OCR) policy into Pi prompt args. */
-export function toPromptArgs(policy: t.PiOcrExtension.Policy.Resolved) {
-  if (!policy.pdf.enabled) return [] as const;
-  return ['--append-system-prompt', formatPrompt(policy)] as const;
+/**
+ * Advertise exactly the admitted tools, in registration order.
+ */
+export function toPromptArgs(policy: t.PiOcrExtension.Extension.Policy) {
+  const prompts = { inspect_pdf_page: inspectionPrompt, ocr_pdf: formatPrompt };
+  const contracts = toolNames(policy).map((name) => prompts[name](policy));
+  if (contracts.length === 0) return [] as const;
+  return ['--append-system-prompt', contracts.join('\n\n')] as const;
+}
+
+function inspectionPrompt(policy: t.PiOcrExtension.Policy.Resolved) {
+  return Str.dedent(`
+    # Runtime Tool Contract: inspect_pdf_page
+
+    - Use inspect_pdf_page directly when an answer depends on the layout of a PDF page. No failed OCR attempt is needed.
+    - Pass a readable regular PDF and one explicit, one-based physical page number, not a printed page label. Sandbox path and symlink restrictions apply.
+    - This tool returns one bounded image, not a path, PNG export, or other project file. The inspection timeout is ${policy.pdf.timeoutMs}ms.
+    - If Pi reports that image reading is disabled, the model lacks image input, or no image reaches you, report that the visual relationship could not be inspected. Do not guess or use the shell to render it.
+  `).trim();
 }
 
 /**

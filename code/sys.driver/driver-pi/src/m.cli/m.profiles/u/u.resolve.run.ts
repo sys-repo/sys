@@ -88,6 +88,9 @@ export async function resolveRun(
       },
     })
     : { enabled: false as const };
+  if (ocrPreflight.enabled && ocrPreflight.ocrUnavailable) {
+    console.warn(`ocr_pdf unavailable (PDF page inspection is enabled): ${ocrPreflight.ocrUnavailable}`);
+  }
   const contextResolution = await ProfileContext.resolve({
     root,
     append: authored.append,

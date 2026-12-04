@@ -54,8 +54,11 @@ export function policy(
 }
 
 /** Resolve the registered tool names enabled by this policy. */
-export function toolNames(policy: t.PiOcrExtension.Policy.Resolved): readonly string[] {
-  return policy.pdf.enabled ? ['ocr_pdf'] : [];
+export function toolNames(policy: t.PiOcrExtension.Extension.Policy) {
+  if (!policy.pdf.enabled) return [] as const;
+  return policy.executables.tesseract
+    ? ['inspect_pdf_page', 'ocr_pdf'] as const
+    : ['inspect_pdf_page'] as const;
 }
 
 /**
