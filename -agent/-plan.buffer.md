@@ -5,12 +5,18 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+@sys.ui-components
+bullet-halo.plan.md
+- [ ] feat(ui-components): add selected color samples to the Bullet specimen
+- [ ] feat(ui-components): add an optional ring or spinning halo to Bullet
+- [ ] feat(ui-components): expose the halo control in the Bullet specimen
+
 
 @sys.workspace
 json-boundary-ci-recovery.plan.md
 - [x] 6262fcbe9 fix(model-slug): omit absent values from derived JSON manifests
 - [x] 15b535baa fix(ui): return JSON-safe passkey begin options
-- [ ] test(ui): assert passkey runtime redaction directly
+- [x] 050fe436f test(ui): assert passkey runtime redaction directly
 - [ ] test(tools): use staged manifest bytes for R2 equality fixtures
 - [ ] test(driver-pi): omit the root package label in the absent-label fixture
 - [ ] feat(std): centralize checked media clock parsing in Timecode
