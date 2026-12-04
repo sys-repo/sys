@@ -1,7 +1,7 @@
 import { HttpCmd } from '@sys/http/cmd';
 import { authenticator, fixture } from '../../m.Account.Service/-test/u.fixture.ts';
 import { AccountRuntime } from '../mod.ts';
-import { describe, expect, it, Json, Time, WebFixture } from './common.ts';
+import { describe, expect, it, Json, Obj, type t, Time, WebFixture } from './common.ts';
 import {
   accepted,
   browser,
@@ -195,24 +195,37 @@ describe('AccountRuntime', () => {
     });
     try {
       runtime.start();
-      expect(await runtime.run('create-account')).to.eql(ok);
-      expect(state.current.session).to.eql({ kind: 'signed-in', value: server.session });
-      expect(before.lifecycle).to.equal('inactive');
-      const phases = states.map(({ operation }) =>
-        operation.kind === 'pending' ? operation.phase : operation.kind
-      );
-      expect(phases).to.eql(['idle', 'begin', 'ceremony', 'finish', 'idle']);
+      expectAccepted(await runtime.run('create-account'));
+      expectOnlyOwnKeys(runtime, [
+        'state',
+        'info',
+        'start',
+        'run',
+        'refresh',
+        'cancel',
+        'depart',
+        'dispose',
+        Symbol.dispose,
+      ]);
+      expectOnlyOwnKeys(runtime.info, ['readCounts', 'availability']);
+      expectOnlyOwnKeys(runtime.info.availability, ['current', 'subscribe']);
+      expectOnlyOwnKeys(state, ['current', 'changed$']);
+
+      const { trace, signedIn } = createAccountTrace(server.session);
+      expect(states).to.have.lengthOf(trace.length);
+      trace.forEach((snapshot, i) => expectSnapshot(states[i], snapshot, `notification ${i + 1}`));
+      const current = state.current;
+      expectSnapshot(current, signedIn, 'current');
       expect(events).to.eql([undefined, undefined, undefined, undefined, undefined]);
+
+      expect(before.lifecycle).to.equal('inactive');
       expect(Reflect.set(state, 'current', before)).to.equal(false);
       expect(Reflect.set(states[1].operation, 'phase', 'request')).to.equal(false);
-      if (state.current.session.kind !== 'signed-in') throw new Error('Expected signed in');
-      expect(Reflect.set(state.current.session.value.account, 'principal', 'altered')).to.equal(
-        false,
-      );
-      expect(Reflect.set(state.current.last!.outcome, 'kind', 'rejected')).to.equal(false);
+      if (current.session.kind !== 'signed-in') throw new Error('Expected signed in');
+      expect(Reflect.set(current.session.value.account, 'principal', 'altered')).to.equal(false);
+      expect(Reflect.set(current.last!.outcome, 'kind', 'rejected')).to.equal(false);
       expect(native.creation.length).to.equal(1);
       expect(server.requests.map((x) => x.authorization)).to.eql([null, null]);
-      expect(Json.stringify({ states, events, runtime })).not.to.include('PRIVATE_TEST');
       expect(sideEffects).to.eql([]);
     } finally {
       changes.unsubscribe();
@@ -548,3 +561,41 @@ describe('AccountRuntime', () => {
     expect(signedIn.value.account).to.eql(enrolled.value.account);
   });
 });
+
+type Snapshot = t.AccountRuntime.State.Snapshot;
+
+/** Expected public observations, independent of the runtime reads. */
+function createAccountTrace(session: t.Accounts.Session) {
+  const action = 'create-account';
+  const idle = { kind: 'idle' } as const;
+  const active = { lifecycle: 'active', browser: { kind: 'available' } } as const;
+  const waiting: Snapshot = { ...active, operation: idle, session: { kind: 'signed-out' } };
+  const creating = (phase: 'begin' | 'ceremony' | 'finish'): Snapshot => ({
+    ...waiting,
+    operation: { kind: 'pending', action, phase },
+  });
+  const signedIn = {
+    ...active,
+    operation: idle,
+    session: { kind: 'signed-in', value: Obj.clone(session) },
+    last: { action, outcome: { kind: 'accepted' } },
+  } satisfies Snapshot;
+  const trace = [waiting, creating('begin'), creating('ceremony'), creating('finish'), signedIn];
+  return Obj.deepFreeze({ trace, signedIn });
+}
+
+function expectAccepted(outcome: t.AccountRuntime.Action.Outcome) {
+  expect(outcome).to.eql(ok);
+  expect(Reflect.ownKeys(outcome), 'outcome own keys').to.have.members(Reflect.ownKeys(ok));
+}
+
+function expectSnapshot(actual: Snapshot, expected: Snapshot, label: string) {
+  expect(actual, label).to.eql(expected);
+  // Unlike Chai equality, Obj.eql also checks non-enumerable own properties at every level.
+  expect(Obj.eql(actual, expected), `${label}: snapshot own properties`).to.equal(true);
+}
+
+function expectOnlyOwnKeys(surface: object, allowed: readonly PropertyKey[]) {
+  expect(Reflect.ownKeys(surface).filter((key) => !allowed.includes(key)), 'unexpected public keys')
+    .to.eql([]);
+}
