@@ -8,11 +8,16 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 @sys.driver-pi
+profile-skill-paths.plan.md
+- [x] 66219653c feat(driver-pi): admit native skill paths from profiles
+
+
+
+@sys.driver-pi
 pdf-page-bundle.plan.md
 - [ ] feat(driver-pi): expose bounded PDF page rendering for visual inspection
 - [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
 - [ ] docs(driver-pi): guide page-local transcription beside rendered images
-
 
 
 
@@ -21,13 +26,13 @@ existing-facade-tidy.plan.md
 - [x] GATE Select the JSON, Hash and Fetch contracts after independent design review
 - [x] b453ea2b1 test(sys): pin existing digest and document formats with independent vectors
 - [x] 6bdb56931 fix(registry): write the verified bytes of each manifest member
-- [ ] fix(http): verify bounded response bytes before decoding
-- [ ] fix(fs): reject incomplete directory inventories in Dist and bump checks
-- [ ] refactor(workspace): encode and verify the persisted graph projection
-- [ ] fix(testing): fingerprint the current sequence of suite and test descriptions
-- [ ] refactor(crypto): hash only UTF-8 text or a selected byte range
-- [ ] refactor(fs): share the exact Dist document representation with staging
-- [ ] fix(deploy): check staged asset bytes before publication
+- [x] c453892bc fix(http): verify bounded response bytes before decoding
+- [x] 1ec2b5461 fix(fs): reject incomplete directory inventories in Dist and bump checks
+- [x] 1d6723a27 refactor(workspace): encode and verify the persisted graph projection
+- [x] 2c3b477d7 fix(testing): fingerprint the current sequence of suite and test descriptions
+- [x] 992197911 refactor(crypto): hash only UTF-8 text or a selected byte range
+- [x] e6c9d58a2 refactor(fs): share the exact Dist document representation with staging
+- [x] e224513d7 fix(deploy): check staged asset bytes before publication
 - [ ] refactor(driver-signer): own the detached Dist signature representation
 - [ ] fix(ui-components): keep clipboard error diagnostics useful on formatting failure
 - [ ] fix(testing): bound the complete serialized browser result
