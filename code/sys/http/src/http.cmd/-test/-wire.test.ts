@@ -5,13 +5,13 @@ import { expectFailure, NS, options, POLICY, request, URL } from './u.fixture.ts
 
 describe('HttpCmd bounded wire', () => {
   it('admits the complete UTF-8 request at its cap and prevents handler invocation on overflow', async () => {
-    const text = Json.stringify({
+    const text = await Response.json({
       kind: 'cmd',
       id: 'req-size',
       ns: NS,
       name: 'fixture.echo',
-      payload: { text: '😀' },
-    }, 0);
+      payload: { text: '😀"\n' },
+    }).text();
     // Native wire encoding is an independent oracle for the production byte counter.
     const size = (await new Response(text).arrayBuffer()).byteLength;
     let calls = 0;
@@ -246,12 +246,12 @@ describe('HttpCmd bounded wire', () => {
       id: 'req-fixture',
       ns: NS,
       name: 'fixture.echo',
-      payload: { text: '😀' },
+      payload: { text: '😀"\n' },
     };
-    const bytes = (await new Response(Json.stringify(expected, 0)).arrayBuffer()).byteLength;
+    const bytes = (await Response.json(expected).arrayBuffer()).byteLength;
 
     const admitted = await HttpCmd.handle(
-      request({ payload: { text: '😀' } }),
+      request({ payload: expected.payload }),
       options({ policy: { ...POLICY, maxBytes: { ...POLICY.maxBytes, response: bytes } } }),
     );
     expect(admitted.status).to.eql(200);
@@ -260,14 +260,14 @@ describe('HttpCmd bounded wire', () => {
     expect(await new Response(body).json()).to.eql(expected);
 
     const overflow = await HttpCmd.handle(
-      request({ payload: { text: '😀' } }),
+      request({ payload: expected.payload }),
       options({ policy: { ...POLICY, maxBytes: { ...POLICY.maxBytes, response: bytes - 1 } } }),
     );
     expect(overflow.status).to.eql(500);
     expect((await overflow.arrayBuffer()).byteLength).to.be.at.most(bytes - 1);
   });
 
-  it('rejects true encoding failures before dispatch but retains canonical repeated-reference semantics', async () => {
+  it('invalid data → zero dispatch; shared children → two complete values at the peer', async () => {
     let calls = 0;
     using client = HttpCmd.client({
       url: URL,
@@ -286,15 +286,15 @@ describe('HttpCmd bounded wire', () => {
     ) {
       await expectFailure(() => client.send('x', payload), 'invalid-request', 'not-dispatched');
     }
-    expect(calls).to.eql(0);
     const shared = { value: 1 };
     const cycle: { self?: unknown } = {};
     cycle.self = cycle;
-    expect(await client.send('x', { a: shared, b: shared, cycle })).to.eql({
-      a: { value: 1 },
-      b: '[Circular]',
-      cycle: { self: '[Circular]' },
-    });
+    for (const payload of [cycle, { nested: undefined }]) {
+      await expectFailure(() => client.send('x', payload), 'invalid-request', 'not-dispatched');
+    }
+    expect(calls).to.eql(0);
+    const result = await client.send('x', { a: shared, b: shared });
+    expect(result).to.eql({ a: { value: 1 }, b: { value: 1 } });
     expect(calls).to.eql(1);
   });
 
@@ -428,7 +428,7 @@ describe('HttpCmd bounded wire', () => {
 
 function reply(init: RequestInit | undefined, patch: object = {}, status = 200): Response {
   const msg = Json.parse<t.Cmd.Wire.Request>(String(init?.body))!;
-  return new Response(Json.stringify({ ...msg, kind: 'cmd:result', ...patch }, 0), {
+  return Response.json({ ...msg, kind: 'cmd:result', ...patch }, {
     status,
     headers: { 'content-type': 'text/plain' },
   });

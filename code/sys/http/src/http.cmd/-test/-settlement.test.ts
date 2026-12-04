@@ -1,4 +1,5 @@
-import { describe, expect, it, Schedule } from '../../-test.ts';
+import { describe, expect, it, Json, Schedule } from '../../-test.ts';
+import { monotonicClock } from '../../u/-test/u.fixture.clock.ts';
 import { HttpCmd } from '../mod.ts';
 import { expectFailure, fetchFor, NS, options, POLICY, request, URL } from './u.fixture.ts';
 
@@ -35,7 +36,17 @@ describe('HttpCmd settlement ownership', () => {
 
   it('bounds ignored handler cancellation without serializing late results or promising rollback', async () => {
     const pending = Promise.withResolvers<{ text: string }>();
-    let serialized = 0;
+    let visits = 0;
+    const late = new Proxy({ text: 'late' }, {
+      ownKeys(target) {
+        visits++;
+        return Reflect.ownKeys(target);
+      },
+    });
+    expect(Json.stringify(late)).to.eql('{"text":"late"}');
+    expect(visits).to.eql(1);
+    visits = 0;
+
     let committed = 0;
     const opts = options({ policy: { ...POLICY, timeout: 10 } });
     const response = await HttpCmd.handle(request(), {
@@ -55,17 +66,11 @@ describe('HttpCmd settlement ownership', () => {
     expect(response.status).to.eql(504);
     expect((await response.json()).error).to.eql('HTTP command failed.');
     expect(committed).to.eql(0);
-    pending.resolve({
-      text: 'late',
-      toJSON() {
-        serialized++;
-        return {};
-      },
-    } as { text: string });
+    pending.resolve(late);
     await Schedule.micro();
     await Schedule.micro();
     expect(committed).to.eql(1);
-    expect(serialized).to.eql(0);
+    expect(visits).to.eql(0);
   });
 
   it('distinguishes prevented dispatch from response loss after a commit without retry', async () => {
@@ -241,13 +246,13 @@ describe('HttpCmd settlement ownership', () => {
         throw new Error('wrong');
       },
     });
-    const payload = {
-      toJSON() {
-        const end = performance.now() + 10;
-        while (performance.now() < end) { /* Deliberate synchronous work cannot be preempted. */ }
-        return {};
+    using clock = monotonicClock();
+    const payload = new Proxy({}, {
+      ownKeys() {
+        clock.set(5);
+        return [];
       },
-    };
+    });
     try {
       await expectFailure(() => client.send('x', payload), 'timeout', 'not-dispatched');
       expect(calls).to.eql(0);

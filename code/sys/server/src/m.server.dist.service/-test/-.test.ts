@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, Fs, it, Json, Str, type t, Testing } from '../../-test.ts';
+import { describe, expect, expectTypeOf, Fs, it, Str, type t, Testing } from '../../-test.ts';
 import { setup, teardown } from '../../-test/u.fixture.dist.ts';
 import { Dist, DistServer } from '../../m.server.dist/mod.ts';
 import { DistService } from '../mod.ts';
@@ -172,7 +172,7 @@ describe('DistService', () => {
       if (!isStartError) return;
       expect(error.reason).to.eql('cancelled');
       expect(error.message).to.eql('DistServer.start: startup cancelled.');
-      expect(Json.stringify(error)).to.not.include('private-cell-reason');
+      expect(await Response.json(error).text()).to.not.include('private-cell-reason');
     } finally {
       await teardown(fixture);
     }

@@ -35,10 +35,11 @@ describe('Pkg.Dist.Pinned.verify manifest admission', () => {
   it('invalid UTF-8, JSON, old or unsafe descriptor shapes → malformed', async () => {
     const fixture = await setup();
     try {
+      const { digest, parts } = fixture.dist.hash;
       const shapes: readonly unknown[] = [
         { type: 'x', build: {}, hash: {} },
         { ...fixture.dist, hash: [] },
-        { ...fixture.dist, hash: { ...fixture.dist.hash, scheme: undefined } },
+        { ...fixture.dist, hash: { digest, parts } },
         { ...fixture.dist, hash: { ...fixture.dist.hash, scheme: 'sys.dist/v1' } },
         { ...fixture.dist, hash: { ...fixture.dist.hash, parts: [] } },
       ];
@@ -100,7 +101,7 @@ describe('Pkg.Dist.Pinned.verify manifest admission', () => {
       const observations: readonly unknown[] = [
         { ...fixture.dist, build: [] },
         { ...fixture.dist, build: { hash: [] } },
-        { ...fixture.dist, build: { hash: undefined } },
+        { ...fixture.dist, build: {} },
         { ...fixture.dist, pkg: { name: 'different', version: '9.0.0' } },
         { hash: fixture.dist.hash },
       ];

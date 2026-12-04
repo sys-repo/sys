@@ -759,13 +759,7 @@ describe(`DistSigner`, () => {
       expect(loaded.ok).to.eql(true);
       if (!loaded.ok || !loaded.data) throw new Error('Expected dist.json to load.');
 
-      const src = loaded.data;
-      const reordered = {
-        hash: src.hash,
-        build: src.build,
-        pkg: src.pkg,
-        type: src.type,
-      };
+      const reordered = Object.fromEntries(Object.entries(loaded.data).reverse());
       await Fs.write(artifact, `${Json.stringify(reordered, 2)}\n`, { throw: true });
 
       const verified = await DistSigner.run({

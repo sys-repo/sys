@@ -49,7 +49,9 @@ export function client<
       if (signal?.aborted) abort();
       operation.throwIfStopped();
       const id = createId();
-      const request: t.Cmd.Wire.Request = { kind: 'cmd', id, ns: options.ns, name, payload };
+      const request: t.Mutable<t.Cmd.Wire.Request> = { kind: 'cmd', id, name };
+      if (options.ns !== undefined) request.ns = options.ns;
+      if (payload !== undefined) request.payload = payload;
       if (!Cmd.Is.request(request)) throw undefined;
       const headers = requestHeaders(options.headers, call.headers);
       const body = Json.stringify(request, 0);

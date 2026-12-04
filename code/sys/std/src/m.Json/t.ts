@@ -11,8 +11,8 @@ export declare namespace Json {
    * (RFC-8259).
    */
   export type Lib = {
-    /** Convert the given input to a serlalized JSON string. */
-    stringify(input: unknown, space?: string | number, circularTag?: string): string;
+    /** Encode plain JSON data, compact by default, with no trailing newline. Throws on non-data or cycles. */
+    stringify(input: unknown, space?: string | number): string;
 
     /**
      * Parse a JSON string (or return the default/undefined) - throws.
@@ -35,11 +35,12 @@ export declare namespace Json {
     safeParse: {
       <T>(input: JsonInput): JsonParseResult<T | undefined>;
       <T>(input: JsonInput, defaultValue: JsonParseDefault<T>): JsonParseResult<T>;
-      <T>(input: JsonInput, defaultValue: JsonParseDefault<T>, options: JsonParseOptions): JsonParseResult<T>;
+      <T>(
+        input: JsonInput,
+        defaultValue: JsonParseDefault<T>,
+        options: JsonParseOptions,
+      ): JsonParseResult<T>;
     };
-
-    /** Factory for a replacer that elides circular refs as a tag. */
-    circularReplacer(tag?: string): (key: string, value: unknown) => unknown;
   };
 }
 

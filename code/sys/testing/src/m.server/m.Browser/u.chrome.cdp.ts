@@ -52,7 +52,7 @@ export function connectCdp(
   });
 }
 
-function createCdpClient(ws: WebSocket): t.Browser.Chrome.Cdp.Client {
+export function createCdpClient(ws: WebSocket): t.Browser.Chrome.Cdp.Client {
   let id = 0;
   let closed = false;
   const handlers = new Set<(msg: t.Browser.Chrome.Cdp.Message) => void>();
@@ -107,13 +107,14 @@ function createCdpClient(ws: WebSocket): t.Browser.Chrome.Cdp.Client {
         ? { id: tx, method, params, sessionId }
         : { id: tx, method, params };
       return new Promise<T>((resolve, reject) => {
+        const frame = Json.stringify(payload);
         const timer = setTimeout(() => {
           if (!pending.delete(tx)) return;
           reject(new Error(`Timed out waiting for CDP command: ${method}`));
         }, timeout);
         pending.set(tx, { resolve: (value) => resolve(value as T), reject, timer });
         try {
-          ws.send(Json.stringify(payload));
+          ws.send(frame);
         } catch (cause) {
           pending.delete(tx);
           clearTimeout(timer);

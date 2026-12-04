@@ -7,10 +7,8 @@ import {
   Fs,
   HashFmt,
   it,
-  Obj,
   Path,
   Pkg,
-  pkg,
   SAMPLE,
   stripAnsi,
   type t,
@@ -23,6 +21,7 @@ import { Vite } from '../mod.ts';
 describe('Vite.build', () => {
   const { brightCyan: cyan, bold } = c;
   const VERBOSE = false;
+  const pkg = { name: '@sys/driver-pi', version: '1.2.3' } as const;
 
   const printDist = (dist: t.DistPkg, paths: t.ViteConfig.Paths) => {
     const entry = Fs.trimCwd(Fs.join(paths.cwd, paths.app.entry));
@@ -109,10 +108,12 @@ describe('Vite.build', () => {
       expectBounded(res.toString({ width: 56 }), 56);
 
       // Embedded package declaration bytes are payload, unlike the root manifest labels.
-      expect(Obj.hasOwn(res.dist.hash.parts, 'pkg/-pkg.json')).to.eql(true);
-      expect((await Fs.readJson(Fs.join(expectedOutputAbsolute, 'pkg/-pkg.json'))).data).to.eql(
-        pkg,
-      );
+      const declaration = '{\n  "name": "@sys/driver-pi",\n  "version": "1.2.3"\n}\n';
+      const expectedBytes = new TextEncoder().encode(declaration);
+      const part = 'pkg/-pkg.json';
+      expect(res.dist.hash.parts[part]).to.eql(`${Hash.sha256(expectedBytes)}:size=53`);
+      const file = await Fs.read(Fs.join(expectedOutputAbsolute, part));
+      expect(file.data).to.eql(expectedBytes);
 
       // Load file outputs.
       const readFile = async (path: string) => (await Fs.readText(path)).data ?? '';

@@ -5,7 +5,6 @@ import {
   Files,
   Fs,
   it,
-  Json,
   Rx,
   type t,
   Time,
@@ -297,7 +296,7 @@ describe('DistServer.start', () => {
       );
       expect(error?.reason).to.eql('cancelled');
       expect(error?.message).to.eql('DistServer.start: startup cancelled.');
-      expect(Json.stringify(error)).to.not.include('operator reason');
+      expect(await Response.json(error).text()).to.not.include('operator reason');
       expect(verifies).to.eql(0);
     });
 
@@ -331,7 +330,7 @@ describe('DistServer.start', () => {
 
         expect(error?.reason).to.eql('startup-failure');
         expect(error?.message).to.eql('DistServer.start: startup failed.');
-        expect(Json.stringify(error)).to.not.include(materialized.dir);
+        expect(await Response.json(error).text()).to.not.include(materialized.dir);
         expect(starts).to.eql(0);
       } finally {
         await teardown(fixture);

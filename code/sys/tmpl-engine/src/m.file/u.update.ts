@@ -1,6 +1,6 @@
 import { TextUpdate } from '@sys/text/update';
 import type * as text from '@sys/text/t';
-import { Err, Fs, Is, Json, type t } from './common.ts';
+import { Err, Fs, Is, Json, Path, type t } from './common.ts';
 
 /**
  * Update a file's content after it has been
@@ -34,37 +34,36 @@ export const updateJson: t.TmplFileLib['updateJson'] = async <T extends t.Json>(
   if (!(await Fs.Is.file(path))) return withError(`The given path is not a file: ${path}`);
 
   const beforeText = await Fs.readText(path);
-  if (beforeText.error) return withError(beforeText.error);
-  const before = ensureEOF(beforeText.data);
-
-  const beforeJson = await Fs.readJson<T>(path);
-  if (beforeJson.error || beforeJson.data === undefined) {
-    return withError(beforeJson.error ?? `Failed to parse JSON file: ${path}`, { before });
+  if (beforeText.data === undefined || beforeText.error) {
+    return withError(beforeText.error ?? `Failed to read JSON file: ${path}`);
   }
+  const before = beforeText.data;
 
-  const next = structuredClone(beforeJson.data) as T;
+  if (before.trim().length === 0) return withError('JSON file is empty.', { before });
+
+  let original: T | undefined;
+  try {
+    original = Json.parse<T | undefined>(before, undefined, {
+      jsonc: Path.extname(path) === '.jsonc',
+    });
+  } catch (cause) {
+    return withError(Err.std(cause), { before });
+  }
+  if (original === undefined) return withError(`Failed to parse JSON file: ${path}`, { before });
+
+  const next = structuredClone(original);
   if (Is.func(modify)) await modify(next);
 
   const after = `${Json.stringify(next, 2)}\n`;
   const changed = before !== after;
+  const data = { before: original, after: next };
 
   if (changed) {
-    const write = await Fs.writeJson(path, next, { force: true });
-    if (write.error) {
-      return withError(write.error, {
-        before,
-        after,
-        data: { before: beforeJson.data, after: next },
-      });
-    }
+    const write = await Fs.write(path, after, { force: true });
+    if (write.error) return withError(write.error, { before, after, data });
   }
 
-  return {
-    changed,
-    before,
-    after,
-    data: { before: beforeJson.data, after: next },
-  };
+  return { changed, before, after, data };
 };
 
 /**
@@ -162,5 +161,3 @@ function toTmplChange(change: text.TextUpdate.Change): t.TmplFileChange {
     op,
   };
 }
-
-const ensureEOF = (txt = '') => (txt.endsWith('\n') ? txt : `${txt}\n`);

@@ -82,7 +82,7 @@ describe('HttpCmd + FilesStatic dist integration', () => {
     try {
       // Fixture-owned document bytes check transport only; this is not a Dist content pin.
       const fetched = await manifestFetch.blob(manifestUrl, undefined, {
-        checksum: Hash.sha256(Json.stringify(dist, 2)),
+        checksum: Hash.sha256(`${Json.stringify(dist, 2)}\n`),
       });
       expect(fetched.ok).to.eql(true);
       expect(fetched.status).to.eql(200);

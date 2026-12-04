@@ -63,7 +63,7 @@ export function request(
   input: Partial<t.Cmd.Wire.Request> = {},
   options: { readonly url?: string; readonly method?: string; readonly body?: unknown } = {},
 ): Request {
-  const body = options.body ?? {
+  const envelope: t.Mutable<t.Cmd.Wire.Request> = {
     kind: 'cmd',
     id: 'req-fixture',
     ns: NS,
@@ -71,6 +71,9 @@ export function request(
     payload: { text: 'hello' },
     ...input,
   };
+  if (envelope.ns === undefined) delete envelope.ns;
+  if (envelope.payload === undefined) delete envelope.payload;
+  const body = options.body ?? envelope;
 
   const method = options.method ?? 'POST';
   const canSendBody = method !== 'GET' && method !== 'HEAD';

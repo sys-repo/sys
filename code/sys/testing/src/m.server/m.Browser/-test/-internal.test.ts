@@ -1,6 +1,7 @@
 import type { Process as TProcess } from '@sys/process/t';
 import { describe, expect, expectError, it, Time } from '../../-test.ts';
 import type { t } from '../common.ts';
+import { createCdpClient } from '../u.chrome.cdp.ts';
 import { chromeArgs, launchModes, sanitizeChromeOutput, startChrome } from '../u.chrome.launch.ts';
 import {
   guardChromeTargetOrigin,
@@ -68,6 +69,24 @@ describe('Browser Chrome lifecycle policy', () => {
     expect(text).to.contain('--user-data-dir=<redacted>');
     expect(text).to.contain('<temporary-profile>');
     expect(text).to.contain('<temporary-path>');
+  });
+
+  it('invalid CDP params → rejected before frame or pending timer; next command correlates', async () => {
+    const frames: string[] = [];
+    const socket = Object.assign(new EventTarget(), {
+      readyState: WebSocket.OPEN,
+      send: (frame: string) => frames.push(frame),
+      close() {},
+    });
+    const cdp = createCdpClient(socket as unknown as WebSocket);
+    await expectError(() => cdp.send('bad', { value: undefined }));
+    expect(frames).to.eql([]);
+    const child = { n: 1 };
+    const next = cdp.send('ok', { a: child, b: child });
+    expect(frames).to.eql(['{"id":2,"method":"ok","params":{"a":{"n":1},"b":{"n":1}}}']);
+    socket.dispatchEvent(new MessageEvent('message', { data: '{"id":2,"result":{"ok":true}}' }));
+    expect(await next).to.eql({ ok: true });
+    cdp.close();
   });
 
   it('CDP retry → respects one bounded connection deadline', async () => {

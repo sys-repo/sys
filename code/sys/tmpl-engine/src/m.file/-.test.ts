@@ -3,6 +3,49 @@ import { Arr, describe, expect, Fs, it, slug, type t, Testing } from '../-test.t
 import { File } from './mod.ts';
 
 describe('Tmpl.File', () => {
+  it('updateJson → reported text is the file, including its final LF', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson');
+    const path = dir.join('test.json');
+    const before = '{\n  "n": 1\n}';
+    await Fs.write(path, before);
+    const result = await File.updateJson(path);
+    expect(result.changed).to.eql(true);
+    expect(result.before).to.eql(before);
+    expect(result.after).to.eql(`${before}\n`);
+    expect((await Fs.readText(path)).data).to.eql(result.after);
+    expect((await File.updateJson(path)).changed).to.eql(false);
+  });
+
+  it('updateJson → reported JSONC input matches the modifier snapshot and reopened output', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson.jsonc');
+    const path = dir.join('test.jsonc');
+    const before = '{\n  // source comment\n  "n": 1,\n}';
+    await Fs.write(path, before, { throw: true });
+    const result = await File.updateJson<{ n: number }>(path, (doc) => {
+      expect(doc).to.eql({ n: 1 });
+      doc.n++;
+    });
+    expect(result.before).to.eql(before);
+    expect(result.data).to.eql({ before: { n: 1 }, after: { n: 2 } });
+    expect(result.after).to.eql('{\n  "n": 2\n}\n');
+    expect((await Fs.readText(path)).data).to.eql(result.after);
+  });
+
+  it('updateJson → empty or malformed input returns an error without invoking the modifier or writing', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson.invalid');
+    const path = dir.join('test.json');
+    for (const before of [' \n', '{\n  "n": 1,\n}']) {
+      await Fs.write(path, before, { throw: true });
+      const result = await File.updateJson(path, () => {
+        throw new Error('Unexpected modifier call.');
+      });
+      expect(result.error).to.exist;
+      expect(result.changed).to.eql(false);
+      expect(result.before).to.eql(before);
+      expect((await Fs.readText(path)).data).to.eql(before);
+    }
+  });
+
   describe('File.update', () => {
     /**
      * Helpers:
@@ -58,7 +101,7 @@ describe('Tmpl.File', () => {
       it('no change', async () => {
         const file = await getFile();
         const a = await File.update(file.path); // NB: no modifier param.
-        const b = await File.update(file.path, (line) => null);
+        const b = await File.update(file.path, () => null);
 
         expect(a.changed).to.eql(false);
         expect(b.changed).to.eql(false);

@@ -6,12 +6,10 @@ export function cmdResult(
   ns: t.Cmd.Namespace | undefined,
   value: { readonly payload?: unknown; readonly error?: string },
 ): t.Cmd.Wire.Result {
-  return {
-    kind: 'cmd:result',
-    id: request.id,
-    ns,
-    name: request.name,
-    ...(value.payload === undefined ? {} : { payload: value.payload }),
-    ...(value.error === undefined ? {} : { error: value.error }),
-  };
+  const { id, name } = request;
+  const result: t.Mutable<t.Cmd.Wire.Result> = { kind: 'cmd:result', id, name };
+  if (ns !== undefined) result.ns = ns;
+  if (value.payload !== undefined) result.payload = value.payload;
+  if (value.error !== undefined) result.error = value.error;
+  return result;
 }

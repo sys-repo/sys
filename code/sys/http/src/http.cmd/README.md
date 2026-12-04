@@ -6,9 +6,9 @@ transaction receipts. Namespace and request IDs are routing/correlation, not aut
 
 ## Construction and migration
 
-This guide describes the bounded source API; published `@sys/http@0.0.335` has the previous options.
-Both directions require explicit positive safe-integer policy. There are no library defaults. For a
-host exposing `echo` in the `example` namespace:
+Client and server each require an explicit `policy`: request and response byte caps and a timeout,
+all positive safe integers. There are no library defaults. For a host exposing `echo` in the
+`example` namespace:
 
 ```ts
 import { HttpCmd } from '@sys/http/cmd';
@@ -33,12 +33,14 @@ before use. On the server, supply handlers that validate their inputs:
 const handler = HttpCmd.handler({ path: '/cmd', policy, cmd: { ns: 'example', handlers } });
 ```
 
-The example limits are host choices, not defaults. Replace the former client `timeout` option with
-`policy.timeout`. Factories reject invalid configuration synchronously with a safe `HttpCmd.Error`;
-direct `handle(request, options)` returns a rejected promise. No request or handler is invoked for
-invalid configuration. `handler` snapshots once; direct `handle` snapshots per request before
-suspension. Only own enumerable callable handlers are registered. Omitted `path` delegates routing
-to the mount owner. Emitted Cmd events remain intentionally ignored.
+When migrating from the former top-level client `timeout` option, move it to `policy.timeout` and
+supply both byte caps.
+
+Factories reject invalid configuration synchronously with a safe `HttpCmd.Error`; direct
+`handle(request, options)` returns a rejected promise. No request or handler is invoked for invalid
+configuration. `handler` snapshots once; direct `handle` snapshots per request before suspension.
+Only own enumerable callable handlers are registered. Omitted `path` delegates routing to the mount
+owner. Emitted Cmd events remain intentionally ignored.
 
 Endpoint, namespace, fetch, policy, and construction headers are snapshotted. The endpoint must be
 absolute HTTP(S), without userinfo or fragment. Use authenticated, appropriately secured hosts; the
@@ -75,11 +77,16 @@ effects. Serialization allocates before its byte limit is checked. Incoming chun
 before retention; concatenation allocates another buffer after that accounting. Cancellation is not
 awaited indefinitely.
 
-Serialization uses `@sys/std` `Json.stringify(value, 0)`: repeated object references and cycles
-become `"[Circular]"`. It is not a structured-clone or binary codec. Undefined payloads may be
-omitted. BigInt and throwing serialization hooks fail before client dispatch. Domain bindings own
-JSON-compatible DTO validation and result admission; generic TypeScript parameters do not prove
-runtime shape or fidelity.
+Outgoing envelopes use compact JSON data via `Json.stringify` from `@sys/std/json`. An `undefined`
+payload and an absent namespace are omitted from the envelope. A payload such as
+`{ value: undefined }` is different: the client rejects with `invalid-request` and
+`dispatch: 'not-dispatched'` without calling fetch.
+
+If a handler returns `{ value: undefined }`, response encoding fails, producing HTTP 500 unless
+cancellation or the deadline wins. The handler may already have made changes. If the client receives
+the correlated error, it reports `remote`; an empty fallback body yields `protocol`. Neither proves
+that retrying is safe. Domain bindings still own request and result validation: TypeScript types do
+not validate data at runtime.
 
 Any observed 3xx, redirected response, or opaque redirect is rejected without following it.
 Otherwise a bounded, valid Cmd result must match request id, name, and namespace. A correlated
