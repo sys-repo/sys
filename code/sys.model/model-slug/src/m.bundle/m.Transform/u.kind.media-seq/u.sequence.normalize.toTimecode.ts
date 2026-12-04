@@ -1,4 +1,4 @@
-import { Is, type t } from './common.ts';
+import { Is, type t, Timecode } from './common.ts';
 
 export function sequenceToTimecode(
   sequence: readonly t.SequenceItem[],
@@ -31,7 +31,7 @@ function* beatsFromTimestamps(
 ): Iterable<t.SequenceBeat> {
   if (Is.nil(timestamps)) return;
   for (const [label, entry] of Object.entries(timestamps)) {
-    const time = parseTimestamp(label);
+    const time = Timecode.parseClock(label);
     if (Is.nil(time)) continue;
     yield {
       src: { ref, time },
@@ -64,13 +64,4 @@ function parsePause(input?: string): t.Msecs | undefined {
   if (Is.nil(match)) return undefined;
   const seconds = Number(match[1]);
   return Is.numeric(seconds) ? seconds * 1_000 : undefined;
-}
-
-function parseTimestamp(input: string): t.Msecs | undefined {
-  // Sequence timestamps also allow short clock fields and fractional seconds (e.g. 1:02:03.4).
-  const match = /^(?:(\d{1,2}):)?([0-5]?\d):([0-5]?\d)(?:\.(\d{1,3}))?$/.exec(input.trim());
-  if (Is.nil(match)) return undefined;
-  const [, hours = '0', minutes, seconds, fraction = ''] = match;
-  const millis = Number(fraction.padEnd(3, '0'));
-  return Number(hours) * 3_600_000 + Number(minutes) * 60_000 + Number(seconds) * 1_000 + millis;
 }

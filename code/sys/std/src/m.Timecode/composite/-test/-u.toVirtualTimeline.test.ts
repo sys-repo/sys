@@ -1,4 +1,4 @@
-import { type t, c, describe, expect, it } from '../../../-test.ts';
+import { c, describe, expect, it, type t } from '../../../-test.ts';
 import { Composite } from '../mod.ts';
 
 const asMs = (n: number) => n as t.Msecs;
@@ -47,6 +47,21 @@ describe('Composite.toVirtualTimeline', () => {
       absSlices: 1,
       open: { start: 0, end: 0, relEnd: 0 },
     });
+  });
+
+  it('resolves short clocks and drops a malformed relative end before duration resolution', () => {
+    const out = Composite.toVirtualTimeline([
+      { src: 'ok', slice: slice('0:1.2..-0:0.25'), duration: asMs(2_000) },
+      { src: 'bad', slice: slice('0:0..-00:60'), duration: asMs(90_000) },
+    ]);
+    expect(out.segments.map(({ src, original }) => ({ src, original }))).to.eql([
+      { src: 'ok', original: { from: 1_200, to: 1_750 } },
+    ]);
+    expect(out.is.valid).to.eql(false);
+    expect(out.issues).to.eql([
+      { kind: 'invalid-slice', severity: 'error', src: 'bad', slice: '0:0..-00:60' },
+      { kind: 'dropped-segment', severity: 'warn', src: 'bad', reason: 'invalid-slice' },
+    ]);
   });
 
   it('open end with duration ("START.." + duration)', () => {
