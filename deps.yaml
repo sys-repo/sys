@@ -19,11 +19,11 @@ deno.json:
   - import: npm:chai@6.3.0
   - import: npm:fake-indexeddb@6.2.8
     subpaths: [ auto ]
-  - import: npm:@vitejs/plugin-react@6.3.0
+  - import: npm:@vitejs/plugin-react@6.3.1
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.2
+  - import: npm:rollup@4.69.3
     dev: true
   - import: npm:vite@8.4.1
     dev: true
@@ -108,11 +108,11 @@ deno.json:
     subpaths: [ bs, fa, fa6, fi, gr, hi, lia, lu, md, pi, ri, tb, vsc ]
   - import: npm:@preact/signals-react@3.12.0
 package.json:
-  - import: npm:@vitejs/plugin-react@6.3.0
+  - import: npm:@vitejs/plugin-react@6.3.1
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.2
+  - import: npm:rollup@4.69.3
     dev: true
   - import: npm:vite@8.4.1
     dev: true

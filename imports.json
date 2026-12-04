@@ -46,7 +46,7 @@
     "@stripe/stripe-js": "npm:@stripe/stripe-js@9.17.0",
     "@svgdotjs/svg.js": "npm:@svgdotjs/svg.js@3.2.8",
     "@types/ws": "npm:@types/ws@8.18.2",
-    "@vitejs/plugin-react": "npm:@vitejs/plugin-react@6.3.0",
+    "@vitejs/plugin-react": "npm:@vitejs/plugin-react@6.3.1",
     "bowser": "npm:bowser@2.15.1",
     "chai": "npm:chai@6.3.0",
     "csstype": "npm:csstype@3.2.4",
@@ -98,7 +98,7 @@
     "react-icons/tb": "npm:react-icons@5.7.0/tb",
     "react-icons/vsc": "npm:react-icons@5.7.0/vsc",
     "react-inspector": "npm:react-inspector@9.0.0",
-    "rollup": "npm:rollup@4.69.2",
+    "rollup": "npm:rollup@4.69.3",
     "rollup-plugin-visualizer": "npm:rollup-plugin-visualizer@7.3.0",
     "rxjs": "npm:rxjs@7.8.2",
     "rxjs/operators": "npm:rxjs@7.8.2/operators",
@@ -117,4 +117,3 @@
     "yjs": "npm:yjs@13.6.33"
   }
 }
-
