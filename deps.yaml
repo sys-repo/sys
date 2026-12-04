@@ -23,9 +23,9 @@ deno.json:
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.1
+  - import: npm:rollup@4.69.2
     dev: true
-  - import: npm:vite@8.4.0
+  - import: npm:vite@8.4.1
     dev: true
   - import: npm:vite-plugin-wasm@3.6.0
     dev: true
@@ -112,9 +112,9 @@ package.json:
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.1
+  - import: npm:rollup@4.69.2
     dev: true
-  - import: npm:vite@8.4.0
+  - import: npm:vite@8.4.1
     dev: true
   - import: npm:vite-plugin-wasm@3.6.0
     dev: true
