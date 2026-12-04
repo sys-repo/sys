@@ -81,18 +81,26 @@ describe('R2 deployment sample: UI fetches', () => {
 
   it('served projections → observed digests match content pins, not document checksums', async () => {
     await using f = await localFixture();
-    const privateFile = await Fs.readText(f.dir.join('dist.private/dist.json'));
-    const publicFile = await Fs.readText(f.dir.join('dist.public/dist.json'));
-    expect(privateFile.ok && publicFile.ok).to.eql(true);
+    const privateBytes = await readProjection('private');
+    const publicBytes = await readProjection('public');
     const result = await fetchResponses({
-      private: new Response(privateFile.data),
-      public: new Response(publicFile.data),
+      private: new Response(privateBytes),
+      public: new Response(publicBytes),
     });
     for (const audience of audiences) {
-      const source = audience === 'private' ? privateFile.data : publicFile.data;
+      const bytes = audience === 'private' ? privateBytes : publicBytes;
+      const checksum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
       expect(result[audience].digest).to.eql(f.buildRecord.selection.pins[audience].digest);
-      expect(result[audience].checksum).to.eql(Hash.sha256(source));
+      expect(result[audience].checksum).to.eql(`sha256-${checksum}`);
       expect(result[audience].digest).not.to.eql(result[audience].checksum);
+    }
+
+    async function readProjection(audience: (typeof audiences)[number]) {
+      const read = await Fs.read(f.dir.join(`dist.${audience}/dist.json`));
+      if (!read.ok || read.data === undefined) {
+        throw new Error(`Cannot read served projection: ${read.path}`, { cause: read.error });
+      }
+      return new Uint8Array(read.data);
     }
   });
 

@@ -13,10 +13,13 @@ describe('Dir.Hash', () => {
 
   const verifyFileHash = async (path: t.StringPath, expected: t.StringFileHashUri) => {
     const uri = CompositeHash.Uri.File.fromUri(expected);
-    const binary = (await Fs.read(path)).data;
-    const hash = Hash.sha256(binary);
+    const file = await Fs.read(path);
+    if (!file.ok || file.data === undefined) {
+      throw new Error(`Cannot read selected file: ${path}`, { cause: file.error });
+    }
+    const hash = Hash.sha256(file.data);
     expect(hash).to.eql(uri.hash);
-    if (uri.bytes !== null) expect(binary?.byteLength).to.eql(uri.bytes);
+    expect(file.data.byteLength).to.eql(uri.bytes);
   };
 
   it('API', () => {

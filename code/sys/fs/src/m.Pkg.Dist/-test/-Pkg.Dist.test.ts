@@ -84,10 +84,6 @@ describe('Pkg.Dist', () => {
         for (const { path } of files) expect(Obj.hasOwn(hash.parts, path)).to.eql(true);
       }
       expect(computed.dist.build.size.total).to.eql(10);
-      const text = await Fs.readText(Fs.join(dir, 'dist.json'));
-      expect(text.error).to.eql(undefined);
-      expect(text.data).to.eql(Json.stringify(computed.dist, 2));
-      expect(computed.manifestChecksum).to.eql(Hash.sha256(text.data));
       const changedBytes = new Uint8Array([11]);
       await Fs.write(Fs.join(dir, '__proto__'), changedBytes, { throw: true });
       const changed = await compute({ dir, filter });

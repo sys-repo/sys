@@ -1,16 +1,14 @@
-import type { t } from './common.ts';
-import { sha1, sha256 } from '../m.Hash/u.hash.ts';
+import { hashBytes } from '../m.Hash/u.hash.ts';
+import { Is, type t } from './common.ts';
 
 /**
  * Helpers:
  */
 export const Wrangle = Object.freeze(
   {
-    hash(value: unknown, algo?: t.CompositeHash.AlgoInput) {
-      if (algo === 'sha1') return sha1(value);
-      if (algo === 'sha256') return sha256(value);
-      if (typeof algo === 'function') return algo(value);
-      return sha256(value);
+    hash(bytes: Uint8Array<ArrayBuffer>, algo: t.CompositeHash.AlgoInput = 'sha256') {
+      // A callback sees only its own copy of the selected range, never surrounding bytes.
+      return Is.func(algo) ? algo(new Uint8Array(bytes)) : hashBytes(algo, bytes);
     },
   } as const,
 );

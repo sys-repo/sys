@@ -14,7 +14,7 @@ Import the operation you need:
 The root exports package metadata, types, and `FileHashUri`. Import `Hash`, `Curves`, and the
 signing libraries from their subpaths, not the root. `/t` is the type-only entry.
 
-## Hash a value
+## Hash text or a byte range
 
 ```ts
 import { Hash } from 'jsr:@sys/crypto/hash';
@@ -24,7 +24,17 @@ const short = Hash.shorten(digest, [8, 6]);
 console.info(short);
 ```
 
-By default, `Hash.sha256` prefixes its digest with `sha256-`. Shorten a digest only for display;
-keep the full digest for comparisons and integrity checks.
+`Hash.sha256` and `Hash.sha1` accept text or a `Uint8Array` view over a fixed, attached
+`ArrayBuffer`. Text is encoded as UTF-8 without normalization; a view hashes only its selected
+range. Choose the representation of structured values before calling Hash. Invalid input, including
+raw buffers, shared or resizable backing, and detached views, throws `TypeError`.
+
+Digests default to lowercase hex with the algorithm prefix. For standard padded Base64 of the raw
+digest bytes, use `{ encoding: 'base64' }`. Shorten a digest only for display; keep the full digest
+for comparisons and integrity checks.
+
+`CompositeHash.builder()` records the digest and byte length of each part. Its aggregate folds the
+part hash tokens in key order; names determine order, but names and sizes are not included in the
+hash input. Compare named parts when paths and sizes must match.
 
 A hash does not authenticate its source. Signature verification depends on a trusted public key.

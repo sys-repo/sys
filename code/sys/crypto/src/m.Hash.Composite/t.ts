@@ -16,10 +16,10 @@ export declare namespace CompositeHash {
     /** Create a new composite-hash builder. */
     builder(options?: Builder.OptionsInput): Builder;
 
-    /** Calculate the composite hash, aka digest, of the given set of hashes after sorting. */
+    /** Hash valid part tokens in key order, joined by LF; names and sizes are not folded. */
     digest(parts: t.CompositeHash['parts'], options?: Digest.OptionsInput): t.StringHash;
 
-    /** Abstractly verify a hash against content. */
+    /** Verify the named parts and aggregate; does not discover extra parts. */
     verify(hash: t.CompositeHash, args: Verify.ArgsInput): Promise<Verify.Response>;
 
     /** Wrangle an input to a simple concrete composite-hash object. */
@@ -43,8 +43,8 @@ export declare namespace CompositeHash {
     /** The algorithm the builder is using to calculate hashes. */
     readonly algo: AlgoInput;
 
-    /** Add a new hash to the set. */
-    add(key: string, value: unknown): Builder;
+    /** Add or replace a part with the digest and byte length of the same content. */
+    add(key: string, value: t.Hash.Input): Builder;
 
     /** Remove the named hash from the set. */
     remove(key: string): Builder;
@@ -62,11 +62,11 @@ export declare namespace CompositeHash {
   export namespace Builder {
     /** Options passed to the composite-hash builder method. */
     export type Options = {
-      /** Method for producing hashes. */
+      /** Algorithm for parts and aggregate; a custom part hash must return a bare SHA-1 or SHA-256 hex token. */
       algo?: AlgoInput;
 
-      /** Initial items to add. */
-      initial?: { key: string; value: unknown }[];
+      /** Initial items, admitted by the same rules as `add`. */
+      initial?: { key: string; value: t.Hash.Input }[];
     };
 
     /** Loose input type for options passed to composite-hash builder creation. */

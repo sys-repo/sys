@@ -129,7 +129,9 @@ describe('Vite.build', () => {
       const json = await Fs.readJson<t.DistPkg>(distPath);
       const manifest = await Fs.read(distPath);
       const html = await readFile(Fs.join(outDir, 'index.html'));
-      expect(manifest.data).to.not.eql(undefined);
+      if (!manifest.ok || manifest.data === undefined) {
+        throw new Error(`Cannot read built manifest: ${distPath}`, { cause: manifest.error });
+      }
       expect(res.manifestChecksum).to.eql(Hash.sha256(manifest.data));
       expect(res.pin).to.eql({
         scheme: 'sys.dist/v2',

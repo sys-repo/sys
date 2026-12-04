@@ -729,10 +729,13 @@ describe('Pi: scoped compile-cache preload investigation', () => {
         await Fs.write(Fs.join(dir, name), source, { throw: true });
       }
       const artifacts: Record<string, string> = {};
+      const encoder = new TextEncoder();
       for (const [name, source] of Obj.entries(sources)) {
-        const read = await Fs.readText(Fs.join(dir, name));
-        expect(read.ok, `materialized ${name}`).to.eql(true);
-        expect(read.data).to.eql(source);
+        const read = await Fs.read(Fs.join(dir, name));
+        if (!read.ok || read.data === undefined) {
+          throw new Error(`Cannot read materialized artifact: ${name}`, { cause: read.error });
+        }
+        expect(read.data).to.eql(encoder.encode(source));
         artifacts[name] = Hash.sha256(read.data);
       }
       const args = [
@@ -797,8 +800,12 @@ describe('Pi: scoped compile-cache preload investigation', () => {
         /NotCapable|PermissionDenied|Requires .+ access/,
       );
       for (const [name, hash] of Obj.entries(artifacts)) {
-        const read = await Fs.readText(Fs.join(dir, name));
-        expect(read.ok, `retained ${name} after settlement`).to.eql(true);
+        const read = await Fs.read(Fs.join(dir, name));
+        if (!read.ok || read.data === undefined) {
+          throw new Error(`Cannot read retained artifact after settlement: ${name}`, {
+            cause: read.error,
+          });
+        }
         expect(Hash.sha256(read.data)).to.eql(hash);
       }
       return receipt;

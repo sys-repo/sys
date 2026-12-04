@@ -23,12 +23,7 @@ describe('CompositeHash.size', () => {
   });
 
   it('parts without byte lengths → size is unknown', () => {
-    const builder = CompositeHash.builder()
-      .add('pkg/a.ts', 'string')
-      .add('pkg/b.ts', 'not-file-no-size');
-
-    const hash = CompositeHash.toComposite(builder);
-    const result = CompositeHash.size(hash.parts);
-    expect(result).to.eql(undefined);
+    const parts = { 'pkg/a.ts': 'sha256-0000', 'pkg/b.ts': 'sha1-abcd' };
+    expect(CompositeHash.size(parts)).to.eql(undefined);
   });
 });

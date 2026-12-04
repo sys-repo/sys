@@ -1,7 +1,7 @@
 import type { t } from './common.ts';
 
 import { Is } from './m.Is.ts';
-import { sha1, sha256, toBytes, toHex } from './u.hash.ts';
+import { sha1, sha256, toHex } from './u.hash.ts';
 import { shorten } from './u.ts';
 
 export { sha1, sha256 };
@@ -14,7 +14,6 @@ export const Hash: t.Hash.Lib = Object.freeze({
 
   sha1,
   sha256,
-  toBytes,
   toHex,
   shorten,
 

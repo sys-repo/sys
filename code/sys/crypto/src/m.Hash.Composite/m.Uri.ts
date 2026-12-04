@@ -1,11 +1,11 @@
-import type { t } from './common.ts';
+import { Is, type t } from './common.ts';
 
 /**
  * Helpers for reading/encoding the [FileHashUri] string.
  *
  * Supports URIs of the form:
  *   "<algo>-<hash>"
- *   "<algo>-<hash>:bytes=<total>"
+ *   "<algo>-<hash>:size=<total>"
  *
  * where <algo> is "sha1" or "sha256".
  */
@@ -16,7 +16,7 @@ export const FileHashUri: t.FileHashUri.Lib = Object.freeze(
     },
 
     fromUri(input: string) {
-      if (typeof input !== 'string') return { hash: '' };
+      if (!Is.string(input)) return { hash: '' };
 
       // - group 1: "sha1-…" or "sha256-…"
       // - group 2: digits after ":size="
