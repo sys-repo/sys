@@ -118,31 +118,43 @@ async function writePublishPlan(
   }
 
   await runBounded(assetWrites, PUBLISH_CONCURRENCY, async ({ index, entry }) => {
-    resultFiles[index] = await writePublishFile(files, stagingDir, entry);
+    const bytes = await readCheckedAsset(stagingDir, entry);
+    resultFiles[index] = await writePublishFile(files, entry, bytes);
   });
 
   if (dist) {
-    resultFiles[dist.index] = await writePublishFile(files, stagingDir, dist.entry, manifestBytes);
+    resultFiles[dist.index] = await writePublishFile(files, dist.entry, manifestBytes);
   }
 
   return resultFiles;
 }
 
-async function writePublishFile(
-  files: t.Files.Client.Handle,
+async function readCheckedAsset(
   stagingDir: t.StringDir,
   entry: t.PushPublishFile,
-  bytes?: Uint8Array,
-): Promise<t.PushPublishFile> {
-  const path = entry.path;
-  if (bytes === undefined) {
-    const absolute = absoluteStagedFile(stagingDir, path);
-    const read = await Fs.read(absolute);
-    if (!read.ok || !read.data) {
-      throw Err.std(`Could not read staged deploy file: ${path}`, { cause: read.error });
-    }
-    bytes = read.data;
+): Promise<Uint8Array> {
+  const { path } = entry;
+  const part = Pkg.Dist.Part.parse(entry.digest);
+  if (part?.size === undefined) throw Err.std(`Invalid staged deploy file part: ${path}`);
+
+  const read = await Fs.read(absoluteStagedFile(stagingDir, path));
+  if (!read.ok || read.data === undefined) {
+    throw Err.std(`Could not read staged deploy file: ${path}`, { cause: read.error });
   }
+  const bytes = read.data;
+  if (bytes.byteLength !== part.size) throw Err.std(`Staged deploy file size mismatch: ${path}`);
+  if (Hash.sha256(bytes) !== part.hash) {
+    throw Err.std(`Staged deploy file checksum mismatch: ${path}`);
+  }
+  return bytes;
+}
+
+async function writePublishFile(
+  files: t.Files.Client.Handle,
+  entry: t.PushPublishFile,
+  bytes: Uint8Array,
+): Promise<t.PushPublishFile> {
+  const { path } = entry;
   const mediaType = entry.mediaType ?? mediaTypeOf(path);
   await files.writeBytes(path, bytes, { mediaType });
   return { ...entry, bytes: bytes.byteLength, mediaType };
