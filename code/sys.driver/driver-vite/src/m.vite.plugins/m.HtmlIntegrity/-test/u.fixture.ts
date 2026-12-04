@@ -91,7 +91,9 @@ export async function expectWritten(root: string, base: string, count = 2): Prom
 
 /** Exercise the real development transform and await server shutdown under leak checks. */
 export async function expectDevelopment(config: InlineConfig): Promise<void> {
-  const dev = await createServer(config);
+  // This test passes HTML directly to Vite rather than editing a file.
+  // Leave the watcher off so its timers can't fire in the next test.
+  const dev = await createServer({ ...config, server: { ...config.server, watch: null } });
   try {
     const html = await dev.transformIndexHtml('/nested/index.html', SOURCE);
     const integrityPlugin = dev.config.plugins.find((plugin) =>
