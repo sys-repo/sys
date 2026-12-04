@@ -90,10 +90,13 @@ describe('Tmpl.File', () => {
         expect(file1.path).to.not.eql(file2.path);
         expect(Fs.dirname(file1.path)).to.eql(Fs.dirname(file2.path));
 
-        const paths = [file1, file2].map((f) => f.path);
+        const second = 'second file\n';
+        await Fs.write(file2.path, second, { throw: true });
+        const paths = [file1.path, file2.path];
         const fired: string[] = [];
-        await File.update(paths, (e) => fired.push(e.file.path));
+        const results = await File.update(paths, (e) => fired.push(e.file.path));
         expect(Arr.uniq(fired)).to.have.members(paths);
+        expect(results.map((result) => result.before)).to.eql([file1.text, second]);
       });
     });
 
@@ -115,11 +118,42 @@ describe('Tmpl.File', () => {
         expect(b.after).to.eql(file.text);
       });
 
+      it('normalizes CRLF and adds a final LF without reporting line edits', async () => {
+        const file = await getFile();
+        await Fs.write(file.path, 'one\r\ntwo', { throw: true });
+
+        const result = await File.update(file.path);
+        expect(result.changed).to.eql(true);
+        expect(result.changes).to.eql([]);
+        expect(result.after).to.eql('one\ntwo\n');
+        await file.expectFileMatches(result);
+
+        const again = await File.update(file.path);
+        expect(again.error).to.be.undefined;
+        expect(again.changed).to.eql(false);
+      });
+
       it('no change: modify called with same value', async () => {
         const file = await getFile();
         const res = await File.update(file.path, (line) => line.modify(line.text));
         expect(res.changed).to.eql(false);
         expect(res.changes).to.eql([]);
+      });
+
+      it('reports replacing a line with empty text as a modify at the original index', async () => {
+        const file = await getFile();
+        const result = await File.update(file.path, (line) => {
+          if (line.index === 1) line.modify('');
+        });
+
+        expect(result.changes).to.eql([{
+          line: { index: 1 },
+          before: 'line-2',
+          after: '',
+          op: 'modify',
+        }]);
+        expect(result.after).to.eql('line-1\n\nline-3\n');
+        await file.expectFileMatches(result);
       });
 
       it('changes lines: sync', async () => {
@@ -254,6 +288,22 @@ describe('Tmpl.File', () => {
     });
 
     describe('errors', () => {
+      it('does not apply a queued edit when a later edit contains a newline', async () => {
+        const file = await getFile();
+        const result = await File.update(file.path, (line) => {
+          if (line.index === 0) {
+            line.insert('valid');
+            line.modify('not\na single line');
+          }
+        });
+
+        expect(result.error?.message).to.include('must not contain CR or LF');
+        expect(result.changed).to.eql(false);
+        expect(result.changes).to.eql([]);
+        expect(result.after).to.eql(file.text);
+        await file.expectFileMatches(result);
+      });
+
       it('error: file does not exist', async () => {
         const path = '/foo/404';
         const res = await File.update(path);
