@@ -1,4 +1,4 @@
-import { Fs, Hash, Json, Path, Pkg, Str, type t } from '../common.ts';
+import { Fs, Path, Pkg, Str, type t } from '../common.ts';
 import { ensureIndexHtml } from './u.generateHtml.ts';
 import { throwIfStagingCancelled } from './u.cancel.ts';
 import { assertDirectoryIdentity, captureDirectoryIdentity } from './u.identity.ts';
@@ -262,13 +262,7 @@ async function writeManifest(
   throwIfStagingCancelled(args.signal);
   if (computed.kind !== 'computed') throw computed.error;
 
-  const json = Json.stringify(computed.dist, 2);
-  const manifestChecksum = computed.manifestChecksum;
-  if (Hash.sha256(json) !== manifestChecksum) {
-    throw new Error(`Deploy staging manifest checksum was not produced: ${identity.path}`);
-  }
-
-  throwIfStagingCancelled(args.signal);
+  const { bytes, manifestChecksum } = computed;
   await assertDirectoryIdentity(identity, 'Deploy staging manifest directory', args.signal);
   await validateChildManifests(identity.path, manifests, identities);
   // Hashing yields to other writers. Equal content cannot renew the original document fence.
@@ -284,7 +278,7 @@ async function writeManifest(
   let ownedChecksum: t.StringHash | undefined;
   const recordOwnership = (checksum: t.StringHash) => void (ownedChecksum = checksum);
   try {
-    await publish(manifestPath, new TextEncoder().encode(json), recordOwnership);
+    await publish(manifestPath, bytes, recordOwnership);
   } catch (error) {
     if (ownedChecksum) {
       try {

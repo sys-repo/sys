@@ -121,11 +121,28 @@ describe('Dist content production and actual-byte verification', () => {
       if (result.kind !== 'failed') throw new Error('Expected failed manifest save.');
       expect(result.error.message).to.eql('Dist computation failed.');
       expect(result.error.cause).not.to.eql(undefined);
-      for (const key of ['dist', 'pin', 'manifestChecksum']) {
+      for (const key of ['dist', 'pin', 'bytes', 'manifestChecksum']) {
         expect(Obj.hasOwn(result, key)).to.eql(false);
       }
       expect(await Fs.Is.dir(`${dir}/dist.json`)).to.eql(true);
       expect((await Fs.readText(`${dir}/a.txt`)).data).to.eql('A');
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('document exceeds 16 MiB in UTF-8 → refusal without replacing the prior manifest', async () => {
+    const dir = await directory();
+    try {
+      const path = Fs.join(dir, 'dist.json');
+      await Fs.write(Fs.join(dir, 'a.txt'), 'A', { throw: true });
+      const before = await computed(dir);
+      // This label alone takes 16 MiB in UTF-8, but only half that many UTF-16 code units.
+      const pkg = { name: 'é'.repeat(8 * 1024 * 1024), version: '1.0.0' };
+      const result = await Pkg.Dist.compute({ dir, pkg, save: true });
+      if (result.kind !== 'failed') throw new Error('Expected the manifest byte cap to refuse.');
+      expect(result.error.cause?.message).to.eql('Dist manifest exceeds its production limit.');
+      expect((await Fs.read(path)).data).to.eql(before.bytes);
     } finally {
       await Fs.remove(dir);
     }

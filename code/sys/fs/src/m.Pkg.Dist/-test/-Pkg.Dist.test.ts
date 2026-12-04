@@ -106,7 +106,6 @@ describe('Pkg.Dist', () => {
     expect(res.exists).to.eql(true);
     expect(res.error).to.eql(undefined);
     expect(res.dir).to.eql(Fs.resolve(dir));
-    expect(res.manifestChecksum).to.eql(Hash.sha256(Json.stringify(dist, 2)));
     expect(res.pin).to.eql({ scheme: dist.hash.scheme, digest: dist.hash.digest });
     expect(dist.type.startsWith('https://jsr.io/@sys/types')).to.eql(true);
     expect(dist.type.endsWith(typesDistTypePath)).to.eql(true);
@@ -199,23 +198,27 @@ describe('Pkg.Dist', () => {
     expect(loaded.dist?.pkg).to.eql(undefined);
   });
 
-  it('save option → exact document bytes or no filesystem write', async () => {
+  it('save option → exact document bytes with or without a filesystem write', async () => {
     const { path: { dir, filepath } } = await Sample.init();
-    expect(await Fs.exists(filepath)).to.eql(false);
+    const pkg = { name: 'café "quoted"', version: '1.0.0' };
     const observed = await compute({ dir, pkg });
     expect(await Fs.exists(filepath)).to.eql(false);
     // Native JSON plus one LF defines the document independently of the project serializer.
     const bytesOf = (dist: t.DistPkg) =>
       new TextEncoder().encode(`${JSON.stringify(dist, null, 2)}\n`);
-    const checksumOf = async (dist: t.DistPkg) => {
-      const digest = await crypto.subtle.digest('SHA-256', bytesOf(dist));
+    const checksumOf = async (bytes: Uint8Array<ArrayBuffer>) => {
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
       return `sha256-${new Uint8Array(digest).toHex()}`;
     };
-    expect(observed.manifestChecksum).to.eql(await checksumOf(observed.dist));
+    expect(observed.bytes).to.eql(bytesOf(observed.dist));
+    expect(observed.manifestChecksum).to.eql(await checksumOf(observed.bytes));
     const saved = await compute({ dir, pkg, save: true });
+    const read = await Fs.read(filepath);
+    if (!read.ok || !read.data) throw new Error(`Cannot read ${filepath}`, { cause: read.error });
+    expect(saved.bytes).to.eql(bytesOf(saved.dist));
+    expect(read.data).to.eql(saved.bytes);
+    expect(saved.manifestChecksum).to.eql(await checksumOf(new Uint8Array(read.data)));
     expect((await Fs.readJson(filepath)).data).to.eql(saved.dist);
-    expect((await Fs.read(filepath)).data).to.eql(bytesOf(saved.dist));
-    expect(saved.manifestChecksum).to.eql(await checksumOf(saved.dist));
     expect(saved.pin).to.eql(observed.pin);
   });
 
