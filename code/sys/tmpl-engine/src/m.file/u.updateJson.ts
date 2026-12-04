@@ -43,9 +43,13 @@ export const updateJson: t.TmplFileLib['updateJson'] = async <T extends t.Json>(
 
   return { changed, before, after, data };
 
-  function withError(err: string | t.StdError, state: Partial<Result> = {}): Result {
-    const { before = '', after = '', data = { before: {} as T, after: {} as T } } = state;
+  function withError(
+    err: string | t.StdError,
+    state: Partial<Pick<Result, 'before' | 'after' | 'data'>> = {},
+  ): Result {
+    const { before = '', after = '', data } = state;
     const error = Is.string(err) ? Err.std(err) : err;
-    return { changed: false, before, after, data, error };
+    const result = { changed: false, before, after, error } as const;
+    return data === undefined ? result : { ...result, data };
   }
 };

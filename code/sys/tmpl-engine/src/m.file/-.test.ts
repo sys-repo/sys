@@ -1,5 +1,5 @@
 import type { TestingDir } from '@sys/testing/t';
-import { Arr, describe, expect, Fs, it, slug, type t, Testing } from '../-test.ts';
+import { Arr, describe, expect, expectTypeOf, Fs, it, slug, type t, Testing } from '../-test.ts';
 import { File } from './mod.ts';
 
 describe('Tmpl.File', () => {
@@ -25,13 +25,28 @@ describe('Tmpl.File', () => {
       expect(doc).to.eql({ n: 1 });
       doc.n++;
     });
+    type Snapshots = { readonly before: { n: number }; readonly after: { n: number } };
+    expectTypeOf(result.data).toEqualTypeOf<Snapshots | undefined>();
+    if (result.error) throw result.error;
+    expectTypeOf(result.data).toEqualTypeOf<Snapshots>();
+
     expect(result.before).to.eql(before);
     expect(result.data).to.eql({ before: { n: 1 }, after: { n: 2 } });
     expect(result.after).to.eql('{\n  "n": 2\n}\n');
     expect((await Fs.readText(path)).data).to.eql(result.after);
   });
 
-  it('updateJson → empty or malformed input returns an error without invoking the modifier or writing', async () => {
+  it('updateJson → missing file returns an error without snapshots', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson.missing');
+    const path = dir.join(`missing-${slug()}.json`);
+    const result = await File.updateJson(path);
+
+    expect(result.error?.message).to.include('The given file path does not exist');
+    expect(result.changed).to.eql(false);
+    expect(result).to.not.have.own.property('data');
+  });
+
+  it('updateJson → empty or malformed input omits snapshots without invoking the modifier or writing', async () => {
     const dir = await Testing.dir('Tmpl.File.updateJson.invalid');
     const path = dir.join('test.json');
     for (const before of [' \n', '{\n  "n": 1,\n}']) {
@@ -42,8 +57,42 @@ describe('Tmpl.File', () => {
       expect(result.error).to.exist;
       expect(result.changed).to.eql(false);
       expect(result.before).to.eql(before);
+      expect(result).to.not.have.own.property('data');
       expect((await Fs.readText(path)).data).to.eql(before);
     }
+  });
+
+  it('updateJson → a valid empty object yields both snapshots', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson.empty-object');
+    const path = dir.join('test.json');
+    await Fs.write(path, '{}\n', { throw: true });
+    const result = await File.updateJson(path);
+
+    expect(result.error).to.be.undefined;
+    expect(result.changed).to.eql(false);
+    expect(result.data).to.eql({ before: {}, after: {} });
+  });
+
+  it('updateJson → a failed write retains both snapshots and the attempted text', async () => {
+    const dir = await Testing.dir('Tmpl.File.updateJson.failed-write');
+    const path = dir.join('test.json');
+    const moved = dir.join('original.json');
+    const before = '{"n":1}';
+    await Fs.write(path, before, { throw: true });
+
+    const result = await File.updateJson<{ n: number }>(path, async (doc) => {
+      doc.n++;
+      // Replace the file with a directory after parsing, so writing fails regardless of mode bits.
+      await Fs.rename(path, moved);
+      await Fs.ensureDir(path);
+    });
+
+    expect(result.error?.message).to.include('Failed while writing file');
+    expect(result.changed).to.eql(false);
+    expect(result.before).to.eql(before);
+    expect(result.after).to.eql('{\n  "n": 2\n}\n');
+    expect(result.data).to.eql({ before: { n: 1 }, after: { n: 2 } });
+    expect((await Fs.readText(moved)).data).to.eql(before);
   });
 
   describe('File.update', () => {
