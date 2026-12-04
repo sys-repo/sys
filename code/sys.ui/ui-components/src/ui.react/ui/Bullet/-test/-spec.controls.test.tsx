@@ -10,7 +10,7 @@ import {
   storageFixture,
   TestReact,
 } from '../../../-test.ts';
-import { D, Is } from '../common.ts';
+import { Color, D, Is } from '../common.ts';
 
 describe('Bullet specimen', () => {
   afterAll(DomMock.unpolyfill);
@@ -18,7 +18,13 @@ describe('Bullet specimen', () => {
   it('Reset → clears restored overrides from the preview and storage', async () => {
     using storage = storageFixture();
     const key = `dev:${D.displayName}`;
-    const saved = { theme: 'Light', size: 22, selected: true, filled: true };
+    const saved = {
+      theme: 'Light',
+      size: 22,
+      selected: true,
+      filled: true,
+      filledColor: Color.WHITE,
+    };
     storage.seed(key, saved);
     const { default: suite } = await SpecsComponents[`${ns}: Bullet`]();
     using host = await hostFixture(suite);
@@ -38,6 +44,7 @@ describe('Bullet specimen', () => {
       size: undefined,
       selected: undefined,
       filled: undefined,
+      filledColor: undefined,
     });
     expect(storage.read(key)).to.eql({ theme: 'Dark' });
   });

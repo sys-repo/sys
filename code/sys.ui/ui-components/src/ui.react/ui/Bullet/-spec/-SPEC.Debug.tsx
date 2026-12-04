@@ -2,13 +2,13 @@ import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 
-type Storage = Pick<t.BulletProps, 'theme' | 'size' | 'selected' | 'filled'>;
+type Storage = Pick<t.BulletProps, 'theme' | 'size' | 'selected' | 'filled' | 'filledColor'>;
 type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 // Unset overrides let the specimen exercise the renderer's defaults.
 const defaults: Storage = { theme: 'Dark' };
-const samples = ['Outline', 'Filled', 'Selected'] as const;
+const samples = ['Outline', 'Filled', 'Selected', 'Solid white'] as const;
 
 /**
  * Signals:
@@ -22,6 +22,7 @@ export function createDebugSignals() {
     size: s(snap.size),
     selected: s(snap.selected),
     filled: s(snap.filled),
+    filledColor: s(snap.filledColor),
   };
   const p = props;
   const { attach } = Spec.attachments({
@@ -31,6 +32,7 @@ export function createDebugSignals() {
         d.size = p.size.value;
         d.selected = p.selected.value;
         d.filled = p.filled.value;
+        d.filledColor = p.filledColor.value;
       });
     },
   });
@@ -45,6 +47,7 @@ export function createDebugSignals() {
       p.size.value = defaults.size;
       p.selected.value = defaults.selected;
       p.filled.value = defaults.filled;
+      p.filledColor.value = defaults.filledColor;
     });
   }
 
@@ -62,7 +65,8 @@ export const Debug: React.FC<DebugProps> = (props) => {
 
   const selected = v.selected ?? D.selected;
   const filled = v.filled ?? D.filled;
-  const sample = selected ? 'Selected' : filled ? 'Filled' : 'Outline';
+  const fillSample = v.filledColor === Color.WHITE ? 'Solid white' : 'Filled';
+  const sample = selected ? 'Selected' : filled ? fillSample : 'Outline';
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
@@ -95,7 +99,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <div className={styles.title.class}>Sample States</div>
+      <div className={styles.title.class}>Samples</div>
       <Dev.List
         theme={theme.name}
         selected={sample}
@@ -103,9 +107,11 @@ export const Debug: React.FC<DebugProps> = (props) => {
           id,
           label: id,
           onActivate() {
+            const solidWhite = id === 'Solid white';
             Signal.batch(() => {
               p.selected.value = id === 'Selected';
-              p.filled.value = id === 'Filled';
+              p.filled.value = id === 'Filled' || solidWhite;
+              p.filledColor.value = solidWhite ? Color.WHITE : undefined;
             });
           },
         }))}
