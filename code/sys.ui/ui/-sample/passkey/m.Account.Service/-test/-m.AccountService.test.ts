@@ -1,6 +1,6 @@
 import { AccountService } from '../mod.ts';
 import { wallClock } from '../../-test/u.fixture.wallClock.ts';
-import { beforeAll, describe, expect, expectTypeOf, it, Json, type t, Try } from './common.ts';
+import { beforeAll, describe, expect, expectTypeOf, it, Json, Obj, type t, Try } from './common.ts';
 import { authenticator, config, fixture, value } from './u.fixture.ts';
 
 let first: t.Authenticator;
@@ -88,9 +88,12 @@ describe('AccountService authority', () => {
         response: first.registration(begin.options),
       }),
     );
-    const signIn = value(await host.call('session.signIn.begin', {}));
+    const reply = await host.call('session.signIn.begin', {});
+    const signIn = value(reply);
+    expect(Json.parse(Json.stringify(reply))).to.eql(reply);
     expectTypeOf(signIn.options).toMatchTypeOf<PublicKeyCredentialRequestOptionsJSON>();
-    expect(signIn.options.allowCredentials ?? []).to.eql([]);
+    expect(Obj.hasOwn(signIn.options, 'allowCredentials')).to.equal(false);
+    expect(Obj.hasOwn(signIn.options, 'extensions')).to.equal(false);
     expect(signIn.options.userVerification).to.equal('required');
   });
 

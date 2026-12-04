@@ -54,11 +54,7 @@ export function createBegin(authority: t.ServiceAuthority, policy: t.Policy) {
             .filter((value) => value.account === account)
             .map((value) => ({ id: value.credential.id })),
         })
-        : await generateAuthenticationOptions({
-          rpID: policy.rp.id,
-          timeout: policy.lifetimes.challenge,
-          userVerification: 'required',
-        });
+        : await signInOptions(policy);
       const result = accepted({ transaction: id, expiresAt: tx.expiresAt, options });
       validate(
         purpose === 'create'
@@ -79,4 +75,18 @@ export function createBegin(authority: t.ServiceAuthority, policy: t.Policy) {
       if (!retained) transactions.delete(id);
     }
   }
+}
+
+async function signInOptions(policy: t.Policy) {
+  const { allowCredentials, extensions, ...options } = await generateAuthenticationOptions({
+    rpID: policy.rp.id,
+    timeout: policy.lifetimes.challenge,
+    userVerification: 'required',
+  });
+  // The generator emits these keys even when unset. Leave present values for result admission.
+  return {
+    ...options,
+    ...(allowCredentials === undefined ? {} : { allowCredentials }),
+    ...(extensions === undefined ? {} : { extensions }),
+  };
 }
