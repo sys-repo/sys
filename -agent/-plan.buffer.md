@@ -19,6 +19,11 @@ pdf-page-bundle.plan.md
 - [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
 - [ ] docs(driver-pi): guide page-local transcription beside rendered images
 
+@sys.tmpl
+template-file-update-flow.plan.md
+- [ ] [existing-facade-tidy.plan.md](../@sys/existing-facade-tidy.plan.md)
+- [ ] refactor(tmpl-engine): separate file update orchestration from line editing
+
 
 
 @sys
