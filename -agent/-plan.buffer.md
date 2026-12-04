@@ -8,19 +8,19 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 @sys.workspace
 json-boundary-ci-recovery.plan.md
-- [ ] fix(model-slug): omit absent values from derived JSON manifests
-- [ ] fix(ui): return JSON-safe passkey begin options
+- [x] 6262fcbe9 fix(model-slug): omit absent values from derived JSON manifests
+- [x] 15b535baa fix(ui): return JSON-safe passkey begin options
 - [ ] test(ui): assert passkey runtime redaction directly
 - [ ] test(tools): use staged manifest bytes for R2 equality fixtures
 - [ ] test(driver-pi): omit the root package label in the absent-label fixture
+- [ ] feat(std): centralize checked media clock parsing in Timecode
 
 
 @sys.tmpl
 template-file-update-flow.plan.md
 - [x] [existing-facade-tidy.plan.md](../@sys/existing-facade-tidy.plan.md)
 - [x] e9771bf53 refactor(tmpl-engine): separate file update orchestration from line editing
-- [ ] GATE Resolve whether the JSON snapshot fix requires the archived plan’s completion or its landed JSON behavior
-- [ ] fix(tmpl-engine)!: omit JSON update snapshots when parsing never succeeded
+- [x] GATE Resolve whether the JSON snapshot fix requires the archived plan’s completion or its landed JSON behavior
 
 
 
@@ -30,26 +30,6 @@ pdf-page-bundle.plan.md
 - [ ] feat(driver-pi): save rendered PDF pages in a portable bundle
 - [ ] docs(driver-pi): guide page-local transcription beside rendered images
 
-
-
-
-
-@sys
-existing-facade-tidy.plan.md
-- [x] GATE Select the JSON, Hash and Fetch contracts after independent design review
-- [x] b453ea2b1 test(sys): pin existing digest and document formats with independent vectors
-- [x] 6bdb56931 fix(registry): write the verified bytes of each manifest member
-- [x] c453892bc fix(http): verify bounded response bytes before decoding
-- [x] 1ec2b5461 fix(fs): reject incomplete directory inventories in Dist and bump checks
-- [x] 1d6723a27 refactor(workspace): encode and verify the persisted graph projection
-- [x] 2c3b477d7 fix(testing): fingerprint the current sequence of suite and test descriptions
-- [x] 992197911 refactor(crypto): hash only UTF-8 text or a selected byte range
-- [x] e6c9d58a2 refactor(fs): share the exact Dist document representation with staging
-- [x] e224513d7 fix(deploy): check staged asset bytes before publication
-- [ ] refactor(driver-signer): own the detached Dist signature representation
-- [ ] fix(ui-components): keep clipboard error diagnostics useful on formatting failure
-- [ ] fix(testing): bound the complete serialized browser result
-- [ ] refactor(std): serialize JSON data without diagnostic substitutions
 
 
 
