@@ -1,10 +1,15 @@
-import { describe, expect, it, Json, type t, Testing, Time, WebFixture } from '../../../-test.ts';
+import { describe, expect, it, type t, Testing, Time, WebFixture } from '../../../-test.ts';
 import { monotonicClock } from '../../../u/-test/u.fixture.clock.ts';
 import { Fetch } from '../mod.ts';
 import { verifyChecksum } from '../u/u.checksum.ts';
 import { createInvokeFetch, invokeFetch } from '../u/u.invoke.ts';
 import { makeFetchWith } from '../u/u.make.ts';
-import { responsePolicy, trackAbortListeners } from './u.fixture.ts';
+import {
+  assertCancelled,
+  assertFailure,
+  responsePolicy,
+  trackAbortListeners,
+} from './u.fixture.ts';
 
 const ORIGIN = 'https://example.test';
 const RESOURCE_URL = `${ORIGIN}/resource`;
@@ -168,10 +173,13 @@ describe('Http.Fetch: bounded response policy', () => {
     const res = await client.blob(`${RESOURCE_URL}?token=${secret}#fragment`);
 
     assertPolicyFailure(res, 'response-too-large', 413);
-    expect(res.url).to.eql(RESOURCE_URL);
-    expect([...res.headers]).to.eql([]);
-    expect(res.error.headers).to.eql({});
-    expect(Json.stringify(res).includes(secret)).to.eql(false);
+    assertFailure(res, {
+      url: RESOURCE_URL,
+      status: 413,
+      statusText: 'Fetch response byte limit exceeded',
+      cause: { name: 'HttpPolicyError', message: '413: Fetch response byte limit exceeded' },
+      policyFailure: 'response-too-large',
+    });
     expect(body.pulls).to.eql(0);
     expect(body.cancellations).to.eql(1);
   });
@@ -267,7 +275,13 @@ describe('Http.Fetch: bounded response policy', () => {
       using client = makeClient();
       const res = await client.blob(RESOURCE_URL, {}, { onProgress });
       assertPolicyFailure(res, 'progress-failure', 500);
-      expect(Json.stringify(res).includes('progress-secret')).to.eql(false);
+      assertFailure(res, {
+        url: RESOURCE_URL,
+        status: 500,
+        statusText: 'Fetch progress callback failed',
+        cause: { name: 'HttpPolicyError', message: '500: Fetch progress callback failed' },
+        policyFailure: 'progress-failure',
+      });
       expect(body.cancellations).to.eql(1);
     });
   }
@@ -357,10 +371,12 @@ describe('Http.Fetch: bounded response policy', () => {
       assertPolicyFailure(await requester.text(`${ORIGIN}${path}`), kind, status);
     }
     const transport = await client.text(`${ORIGIN}/transport`);
-    expect(transport.status).to.eql(520);
-    expect([...transport.headers]).to.eql([]);
-    expect(transport.error?.headers).to.eql({});
-    expect(Json.stringify(transport).includes('TRANSPORT-SECRET')).to.eql(false);
+    assertFailure(transport, {
+      url: `${ORIGIN}/transport`,
+      status: 520,
+      statusText: 'HTTP Client Error',
+      cause: { name: 'HttpError', message: `Failed while fetching: ${ORIGIN}/transport` },
+    });
     expect(calls).not.to.include('https://escape.test/final');
     expect(calls).not.to.include('http://example.test/final');
     expect(bodies.length).to.eql(8);
@@ -495,7 +511,7 @@ describe('Http.Fetch: bounded response policy', () => {
           },
           pull: () => reading.resolve(true),
         }, { highWaterMark: 0 });
-        return Promise.resolve(new Response(body));
+        return Promise.resolve(new Response(body, { headers: { 'x-evidence': 'retained' } }));
       });
       using client = makeClient();
       const init = authority === 'caller' ? { signal: caller.signal } : {};
@@ -504,9 +520,7 @@ describe('Http.Fetch: bounded response policy', () => {
       if (authority === 'caller') caller.abort(SECRET.reason);
       else client.dispose(SECRET.reason);
       const res = await pending;
-      expect(res.status).to.eql(499);
-      expect(res.error?.policyFailure).to.eql(undefined);
-      expect(Json.stringify(res).includes(SECRET.reason)).to.eql(false);
+      assertCancelled(res, RESOURCE_URL, [['x-evidence', 'retained']]);
     });
   }
 
