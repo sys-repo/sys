@@ -7,6 +7,7 @@ import { inputHref, parseUrl, resolveRedirect, safeHref, validateInit } from './
 import { CANCELLED, createOperation } from './u.operation.ts';
 
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
+const SHA256 = /^sha256-[0-9a-f]{64}$/;
 
 const DEFAULT_DEPS: InvokeFetchDependencies = {
   loadChecksum: () => import('./u.checksum.ts'),
@@ -49,14 +50,16 @@ async function invokeFetchWith<T>(
   let expectedChecksum: t.StringHash | undefined;
   try {
     onProgress = args.options.onProgress;
-    expectedChecksum = args.options.checksum;
+    expectedChecksum = method === 'GET' ? args.options.checksum : undefined;
   } catch {
     return policyFailureResponse(method, safeUrl, 'invalid-request');
   }
   if (onProgress !== undefined && !Is.func(onProgress)) {
     return policyFailureResponse(method, safeUrl, 'invalid-request');
   }
-  if (expectedChecksum !== undefined && !Is.str(expectedChecksum)) {
+  if (
+    expectedChecksum !== undefined && (!Is.str(expectedChecksum) || !SHA256.test(expectedChecksum))
+  ) {
     return policyFailureResponse(method, safeUrl, 'invalid-request');
   }
 
@@ -69,7 +72,7 @@ async function invokeFetchWith<T>(
 
   const requestedUrl = requested.href;
   const operation = createOperation(args.externalSignal, policy.timeout);
-  let responseReceived = false;
+  let stage = 'fetching';
   let responseHeaders = new Headers();
 
   try {
@@ -90,7 +93,7 @@ async function invokeFetchWith<T>(
         ? new Headers(authoritativeHeaders)
         : new Headers();
 
-      responseReceived = false;
+      stage = 'fetching';
       responseHeaders = new Headers();
       const request = fetch(current.href, {
         ...args.init,
@@ -105,7 +108,7 @@ async function invokeFetchWith<T>(
       });
       const response = await operation.raceFetch(request);
       operation.throwIfStopped();
-      responseReceived = true;
+      stage = 'handling response';
       responseHeaders = response.headers;
 
       if (REDIRECT_STATUS.has(response.status)) {
@@ -154,16 +157,13 @@ async function invokeFetchWith<T>(
         });
       operation.throwIfStopped();
 
-      const data = await operation.race(args.decode(bytes, response));
-      operation.throwIfStopped();
-
       let checksum: t.HttpFetch.ResponseChecksum | undefined;
-      if (expectedChecksum) {
+      if (expectedChecksum !== undefined) {
+        stage = 'verifying response checksum';
         const errors = Err.errors();
         const module = await operation.race(deps.loadChecksum());
         operation.throwIfStopped();
-        const input = args.checksumSource === 'bytes' ? bytes : data;
-        checksum = module.verifyChecksum(input, expectedChecksum, errors);
+        checksum = module.verifyChecksum(bytes, expectedChecksum, errors);
         operation.throwIfStopped();
 
         if (!checksum.valid) {
@@ -180,6 +180,10 @@ async function invokeFetchWith<T>(
         }
       }
 
+      stage = 'decoding response';
+      const data = await operation.race(args.decode(bytes, response));
+      operation.throwIfStopped();
+
       return {
         ok: true,
         status: response.status,
@@ -193,6 +197,8 @@ async function invokeFetchWith<T>(
       };
     }
   } catch {
+    // Rejection can skip a checkpoint and settle before the deadline timer runs.
+    operation.checkDeadline();
     const terminal = operation.terminal;
     if (terminal === CANCELLED) {
       return failureResponse({
@@ -209,7 +215,6 @@ async function invokeFetchWith<T>(
       return policyFailureResponse(method, safeUrl, terminal.policyFailure);
     }
 
-    const stage = responseReceived ? 'decoding response' : 'fetching';
     return failureResponse({
       method,
       safeUrl,

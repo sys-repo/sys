@@ -6,10 +6,13 @@ import {
   Schedule,
   type t,
   Testing,
+  Time,
   WebFixture,
 } from '../../../-test.ts';
 import { Fetch } from '../mod.ts';
-import { fetchOptions } from './u.fixture.ts';
+import { invokeFetch } from '../u/u.invoke.ts';
+import { makeFetchWith } from '../u/u.make.ts';
+import { fetchOptions, trackAbortListeners } from './u.fixture.ts';
 
 const URL = 'https://example.test/resource';
 const ORIGIN = 'https://example.test';
@@ -130,39 +133,36 @@ describe('Http.Fetch: cancellation authority', () => {
     }
   });
 
-  it('abort before checksum verification → canonical path-safe 499', async () => {
-    const nativeBlob = Response.prototype.blob;
+  it('abort during decoding after a matching checksum → canonical path-safe 499', async () => {
     const caller = new AbortController();
-    const client = makeClient();
-    let decodeReady = false;
-
-    const mock = WebFixture.Fetch.mock(() =>
+    const entered = Promise.withResolvers<true>();
+    const release = Promise.withResolvers<void>();
+    using _mock = WebFixture.Fetch.mock(() =>
       Promise.resolve(new Response(new Uint8Array([0, 1, 2])))
     );
-    Response.prototype.blob = function (this: Response) {
-      decodeReady = true;
-      return new Promise((resolve) => {
-        const finish = () => resolve(nativeBlob.call(this));
-        if (caller.signal.aborted) finish();
-        else caller.signal.addEventListener('abort', finish, { once: true });
-      });
-    };
+    using client = makeFetchWith({
+      invoke: (args) =>
+        invokeFetch({
+          ...args,
+          async decode(bytes, response) {
+            entered.resolve(true);
+            await release.promise;
+            return await args.decode(bytes, response);
+          },
+        }),
+    }, fetchOptions([ORIGIN]));
 
     try {
-      const promise = client.blob(
+      const pending = client.blob(
         URL,
         { signal: caller.signal },
-        { checksum: 'sha256-cancel-before-verification' },
+        { checksum: 'sha256-ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc' },
       );
-      await Testing.until(() => decodeReady);
+      await Time.waitFor(() => entered.promise);
       caller.abort(REASON.caller);
-
-      const res = await promise;
-      assertCancelled(res, REASON.caller);
+      assertCancelled(await Time.waitFor(() => pending), REASON.caller);
     } finally {
-      mock.dispose();
-      Response.prototype.blob = nativeBlob;
-      client.dispose();
+      release.resolve();
     }
   });
 
@@ -369,36 +369,6 @@ function assertCancelled(res: t.HttpFetch.Response<unknown>, ...reasons: string[
     headers: res.error?.headers,
   });
   reasons.forEach((reason) => expect(report.includes(reason)).to.eql(false));
-}
-
-function trackAbortListeners(signal: AbortSignal) {
-  const addEventListener = signal.addEventListener.bind(signal);
-  const removeEventListener = signal.removeEventListener.bind(signal);
-  let added = 0;
-  let removed = 0;
-
-  Object.defineProperty(signal, 'addEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | AddEventListenerOptions,
-    ) {
-      if (type === 'abort') added++;
-      addEventListener(type, listener, options);
-    },
-  });
-  Object.defineProperty(signal, 'removeEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | EventListenerOptions,
-    ) {
-      if (type === 'abort') removed++;
-      removeEventListener(type, listener, options);
-    },
-  });
-
-  return { count: () => ({ added, removed }) };
 }
 
 function trackStructuralAbortSignal(source: AbortSignal) {

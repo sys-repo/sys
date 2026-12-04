@@ -5,8 +5,8 @@ const STATUS = 412;
 const STATUS_TEXT = 'Pre-condition failed (checksum-mismatch)';
 
 /** Verify fetched content through the private checksum contract. */
-export const verifyChecksum: VerifyChecksum = (data, expected, errors) => {
-  const received = Hash.sha256(data);
+export const verifyChecksum: VerifyChecksum = (bytes, expected, errors) => {
+  const received = Hash.sha256(bytes);
   const valid = received === expected;
 
   if (!valid) {

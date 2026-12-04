@@ -1,10 +1,10 @@
-import { Hash } from '@sys/crypto/hash';
-import { describe, expect, it, Json, type t, Testing, WebFixture } from '../../../-test.ts';
+import { describe, expect, it, Json, type t, Testing, Time, WebFixture } from '../../../-test.ts';
+import { monotonicClock } from '../../../u/-test/u.fixture.clock.ts';
 import { Fetch } from '../mod.ts';
 import { verifyChecksum } from '../u/u.checksum.ts';
-import { createInvokeFetch } from '../u/u.invoke.ts';
+import { createInvokeFetch, invokeFetch } from '../u/u.invoke.ts';
 import { makeFetchWith } from '../u/u.make.ts';
-import { responsePolicy } from './u.fixture.ts';
+import { responsePolicy, trackAbortListeners } from './u.fixture.ts';
 
 const ORIGIN = 'https://example.test';
 const RESOURCE_URL = `${ORIGIN}/resource`;
@@ -14,24 +14,26 @@ const SECRET = {
   reason: 'CALLER-ABORT-SECRET',
 } as const;
 
+type Progress = t.HttpFetch.ResponsePolicy.ProgressEvent;
 const policy = (overrides: Partial<t.HttpFetch.ResponsePolicy> = {}) =>
   responsePolicy([ORIGIN], overrides);
-
 const makeClient = (
   policyOverrides: Partial<t.HttpFetch.ResponsePolicy> = {},
   options: Omit<t.HttpFetch.CreateOptions, 'policy'> = {},
 ) => Fetch.make({ ...options, policy: policy(policyOverrides) });
 
+const mockResponse = (respond: () => Response) =>
+  WebFixture.Fetch.mock(() => Promise.resolve(respond()));
+
 describe('Http.Fetch: bounded response policy', () => {
   it('exposes one canonical response and snapshots construction authority', async () => {
-    const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
-    const mock = WebFixture.Fetch.mock((input, init = {}) => {
-      const url = input instanceof Request ? input.url : String(input);
-      calls.push({ url, init });
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    using _mock = WebFixture.Fetch.mock((input, init = {}) => {
+      calls.push({ url: input instanceof Request ? input.url : String(input), init });
       return Promise.resolve(new Response(new Uint8Array([1, 2, 3])));
     });
     const sources = [ORIGIN];
-    const client = Fetch.make({
+    using client = Fetch.make({
       policy: policy({ sourceOrigins: sources }),
       accessToken: SECRET.authorization,
     });
@@ -39,394 +41,253 @@ describe('Http.Fetch: bounded response policy', () => {
       policy: policy({ credentialOrigins: [ORIGIN] }),
       accessToken: SECRET.authorization,
     };
-    const credentialClient = Fetch.make(credentialOptions);
-    const longTimeoutClient = makeClient({ timeout: Number.MAX_SAFE_INTEGER });
-    const input = `${RESOURCE_URL}?version=1#fragment`;
+    using credentialClient = Fetch.make(credentialOptions);
+    using longTimeoutClient = makeClient({ timeout: Number.MAX_SAFE_INTEGER });
     sources.length = 0;
     credentialOptions.accessToken = 'Bearer MUTATED-AUTHORIZATION-SECRET';
 
-    try {
-      const bounded: t.HttpFetch.Response<Blob> = await client.blob(input, {
-        headers: { cookie: SECRET.cookie },
-      });
-      const credentialed = await credentialClient.text(RESOURCE_URL);
-      const longTimeout = await longTimeoutClient.text(RESOURCE_URL);
+    const requestedUrl = `${RESOURCE_URL}?version=1`;
+    const bounded: t.HttpFetch.Response<Blob> = await client.blob(`${requestedUrl}#fragment`, {
+      headers: { cookie: SECRET.cookie },
+    });
+    if (!bounded.ok) throw bounded.error;
+    expect(bounded.requestedUrl).to.eql(requestedUrl);
+    expect(bounded.finalUrl).to.eql(requestedUrl);
+    expect(new Uint8Array(await bounded.data.arrayBuffer())).to.eql(new Uint8Array([1, 2, 3]));
+    expect(Object.keys(bounded)).to.eql([
+      'ok',
+      'status',
+      'statusText',
+      'headers',
+      'data',
+      'error',
+      'checksum',
+      'requestedUrl',
+      'finalUrl',
+    ]);
+    const [first] = calls;
+    expect(first.url).to.eql(requestedUrl);
+    expect(first.init).to.include({
+      redirect: 'manual',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
+    const headers = new Headers(first.init.headers);
+    expect(headers.get('authorization')).to.eql(null);
+    expect(headers.get('cookie')).to.eql(null);
 
-      expect(bounded.ok).to.eql(true);
-      if (bounded.ok) {
-        expect(bounded.requestedUrl).to.eql(`${RESOURCE_URL}?version=1`);
-        expect(bounded.finalUrl).to.eql(`${RESOURCE_URL}?version=1`);
-        expect(new Uint8Array(await bounded.data.arrayBuffer())).to.eql(new Uint8Array([1, 2, 3]));
-      }
-      expect(Object.keys(bounded)).to.eql([
-        'ok',
-        'status',
-        'statusText',
-        'headers',
-        'data',
-        'error',
-        'checksum',
-        'requestedUrl',
-        'finalUrl',
-      ]);
-      expect('url' in bounded).to.eql(false);
-      expect(credentialed.ok).to.eql(true);
-      expect(longTimeout.ok).to.eql(true);
-
-      expect(calls[0].url).to.eql(`${RESOURCE_URL}?version=1`);
-      expect(calls[0].init.redirect).to.eql('manual');
-      expect(calls[0].init.credentials).to.eql('omit');
-      expect(calls[0].init.referrerPolicy).to.eql('no-referrer');
-      expect(new Headers(calls[0].init.headers).get('authorization')).to.eql(null);
-      expect(new Headers(calls[0].init.headers).get('cookie')).to.eql(null);
-      expect(new Headers(calls[1].init.headers).get('authorization')).to.eql(
-        SECRET.authorization,
-      );
-    } finally {
-      client.dispose();
-      credentialClient.dispose();
-      longTimeoutClient.dispose();
-      mock.dispose();
-    }
+    const credentialed = await credentialClient.text(RESOURCE_URL);
+    expect(credentialed.ok).to.eql(true);
+    expect(new Headers(calls[1].init.headers).get('authorization')).to.eql(SECRET.authorization);
+    expect((await longTimeoutClient.text(RESOURCE_URL)).ok).to.eql(true);
+    expect('url' in bounded).to.eql(false);
   });
 
-  it('rejects invalid policies, requests, URLs, and source origins before network', async () => {
+  it('invalid construction authority → invalid-policy before dispatch', async () => {
     let calls = 0;
-    const mock = WebFixture.Fetch.mock(() => {
+    using _mock = mockResponse(() => {
       calls++;
-      return Promise.resolve(new Response('unexpected'));
+      return new Response('unexpected');
     });
-    const client = makeClient();
-
-    try {
-      const invalidPolicies: readonly t.HttpFetch.ResponsePolicy[] = [
-        policy({ timeout: 0 }),
-        policy({ timeout: Number.NaN }),
-        policy({ progressInterval: 0 }),
-        policy({ maxBytes: -1 }),
-        policy({ maxBytes: Number.POSITIVE_INFINITY }),
-        policy({ maxRedirects: -1 }),
-        policy({ sourceOrigins: [] }),
-        policy({ sourceOrigins: [ORIGIN, ORIGIN] }),
-        policy({ sourceOrigins: [`${ORIGIN}/path`] }),
-        policy({ sourceOrigins: ['https://user@example.test'] }),
-        policy({ sourceOrigins: [ORIGIN], credentialOrigins: ['https://other.test'] }),
-      ];
-
-      for (const invalid of invalidPolicies) {
-        const invalidClient = Fetch.make({ policy: invalid });
-        try {
-          assertPolicyFailure(
-            await invalidClient.text(RESOURCE_URL),
-            'invalid-policy',
-            400,
-          );
-        } finally {
-          invalidClient.dispose();
-        }
-      }
-
-      const invalidCreateOptions = [
-        { policy: policy(), headers: 123 },
-        { policy: policy(), accessToken: 123 },
-        { policy: policy(), until: {} },
-        { policy: policy(), contentTypePolicy: 'other' },
-        Object.defineProperty({}, 'policy', {
-          get() {
-            throw new Error('HOSTILE-POLICY-GETTER-SECRET');
-          },
-        }),
-      ] as unknown as readonly t.HttpFetch.CreateOptions[];
-      for (const options of invalidCreateOptions) {
-        const invalidClient = Fetch.make(options);
-        try {
-          assertPolicyFailure(
-            await invalidClient.text(RESOURCE_URL),
-            'invalid-policy',
-            400,
-          );
-        } finally {
-          invalidClient.dispose();
-        }
-      }
-
-      const invalidInit = [
-        { method: 'POST' },
-        { method: undefined },
-        { body: 'no' },
-        { body: null },
-        { redirect: 'follow' },
-        { credentials: 'include' },
-        { referrer: ORIGIN },
-        { referrerPolicy: 'origin' },
-      ] as unknown as readonly t.HttpFetch.Init[];
-      for (const init of invalidInit) {
-        assertPolicyFailure(
-          await client.text(RESOURCE_URL, init),
-          'invalid-request',
-          400,
-        );
-      }
-
-      const invalidOptions = [
-        [],
-        { onProgress: 123 },
-        { checksum: 123 },
-      ] as unknown as readonly t.HttpFetch.Options[];
-      for (const options of invalidOptions) {
-        assertPolicyFailure(
-          await client.text(RESOURCE_URL, {}, options),
-          'invalid-request',
-          400,
-        );
-      }
-
-      const relative = await client.text('/relative');
-      assertPolicyFailure(relative, 'invalid-url', 400);
-
-      const denied = await client.text('https://other.test/resource');
-      assertPolicyFailure(denied, 'source-denied', 403);
-      expect(calls).to.eql(0);
-    } finally {
-      client.dispose();
-      mock.dispose();
+    const invalidPolicies = [
+      { timeout: 0 },
+      { timeout: Number.NaN },
+      { progressInterval: 0 },
+      { maxBytes: -1 },
+      { maxBytes: Number.POSITIVE_INFINITY },
+      { maxRedirects: -1 },
+      { sourceOrigins: [] },
+      { sourceOrigins: [ORIGIN, ORIGIN] },
+      { sourceOrigins: [`${ORIGIN}/path`] },
+      { sourceOrigins: ['https://user@example.test'] },
+      { credentialOrigins: ['https://other.test'] },
+    ];
+    for (const overrides of invalidPolicies) {
+      using client = makeClient(overrides);
+      assertPolicyFailure(await client.text(RESOURCE_URL), 'invalid-policy', 400);
     }
+
+    // Deliberately cross the typed boundary to exercise runtime admission.
+    const invalidOptions = [
+      { policy: policy(), headers: 123 },
+      { policy: policy(), accessToken: 123 },
+      { policy: policy(), until: {} },
+      { policy: policy(), contentTypePolicy: 'other' },
+      {
+        get policy() {
+          throw new Error('HOSTILE-POLICY-GETTER-SECRET');
+        },
+      },
+    ] as unknown as readonly t.HttpFetch.CreateOptions[];
+    for (const options of invalidOptions) {
+      using client = Fetch.make(options);
+      assertPolicyFailure(await client.text(RESOURCE_URL), 'invalid-policy', 400);
+    }
+    expect(calls).to.eql(0);
   });
 
-  it('rejects declared oversized bodies before reading and clears policy headers', async () => {
+  it('invalid request, relative URL, or denied origin → no dispatch', async () => {
+    let calls = 0;
+    using _mock = mockResponse(() => {
+      calls++;
+      return new Response('unexpected');
+    });
+    using client = makeClient();
+    const invalidInit = [
+      { method: 'POST' },
+      { method: undefined },
+      { body: 'no' },
+      { body: null },
+      { redirect: 'follow' },
+      { credentials: 'include' },
+      { referrer: ORIGIN },
+      { referrerPolicy: 'origin' },
+    ] as unknown as readonly t.HttpFetch.Init[];
+    for (const init of invalidInit) {
+      assertPolicyFailure(await client.text(RESOURCE_URL, init), 'invalid-request', 400);
+    }
+    const invalidOptions = [
+      [],
+      { onProgress: 123 },
+      { checksum: 123 },
+    ] as unknown as readonly t.HttpFetch.Options[];
+    for (const options of invalidOptions) {
+      assertPolicyFailure(await client.text(RESOURCE_URL, {}, options), 'invalid-request', 400);
+    }
+    assertPolicyFailure(await client.text('/relative'), 'invalid-url', 400);
+    assertPolicyFailure(await client.text('https://other.test/resource'), 'source-denied', 403);
+    expect(calls).to.eql(0);
+  });
+
+  it('oversized declaration → cancel before reading and clear policy headers', async () => {
+    const body = observedBody([1, 2, 3, 4, 5]);
+    const headers = { 'content-length': '5', 'x-response-secret': 'response-secret' };
+    using _mock = mockResponse(() => new Response(body.stream, { headers }));
+    using client = makeClient({ maxBytes: 4 });
+    const secret = 'QUERY-SECRET';
+    const res = await client.blob(`${RESOURCE_URL}?token=${secret}#fragment`);
+
+    assertPolicyFailure(res, 'response-too-large', 413);
+    expect(res.url).to.eql(RESOURCE_URL);
+    expect([...res.headers]).to.eql([]);
+    expect(res.error.headers).to.eql({});
+    expect(Json.stringify(res).includes(secret)).to.eql(false);
+    expect(body.pulls).to.eql(0);
+    expect(body.cancellations).to.eql(1);
+  });
+
+  it('invalid content length → enforce the byte cap while streaming', async () => {
+    const body = observedBody([1, 2, 3], [4, 5, 6]);
+    const headers = { 'content-length': 'invalid' };
+    using _mock = mockResponse(() => new Response(body.stream, { headers }));
+    using client = makeClient({ maxBytes: 5 });
+    const progress: Progress[] = [];
+    const res = await client.blob(RESOURCE_URL, {}, {
+      onProgress: (event) => progress.push(event),
+    });
+
+    assertPolicyFailure(res, 'response-too-large', 413);
+    expect(progress.map(({ loaded, complete }) => ({ loaded, complete }))).to.eql([
+      { loaded: 3, complete: false },
+      { loaded: 6, complete: false },
+    ]);
+    expect(body.cancellations).to.eql(1);
+  });
+
+  it('fetch timeout → late response body is cancelled without progress', async () => {
+    const late = Promise.withResolvers<Response>();
+    using _mock = WebFixture.Fetch.mock(() => late.promise);
+    using client = makeClient({ timeout: 10 });
+    const progress: Progress[] = [];
+    const res = await client.text(RESOURCE_URL, {}, {
+      onProgress: (event) => progress.push(event),
+    });
+    assertPolicyFailure(res, 'response-timeout', 408);
+
+    const body = observedBody();
+    late.resolve(new Response(body.stream));
+    await Testing.until(() => body.cancellations === 1);
+    expect(progress).to.eql([]);
+  });
+
+  it('body stalls → deadline cancels the pending read', async () => {
     let cancellations = 0;
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new Uint8Array([1, 2, 3, 4, 5]));
-      },
+    const stream = new ReadableStream<Uint8Array>({
       cancel() {
         cancellations++;
       },
     });
-    const mock = WebFixture.Fetch.mock(() =>
-      Promise.resolve(
-        new Response(body, {
-          headers: { 'content-length': '5', 'x-response-secret': 'response-secret' },
-        }),
-      )
-    );
-    const client = makeClient({ maxBytes: 4 });
-
-    try {
-      const secret = 'QUERY-SECRET';
-      const res = await client.blob(`${RESOURCE_URL}?token=${secret}#fragment`);
-      assertPolicyFailure(res, 'response-too-large', 413);
-      expect(res.url).to.eql(RESOURCE_URL);
-      expect([...res.headers]).to.eql([]);
-      expect(res.error.headers).to.eql({});
-      expect(Json.stringify(res).includes(secret)).to.eql(false);
-      expect(cancellations).to.eql(1);
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
+    using _mock = mockResponse(() => new Response(stream));
+    using client = makeClient({ timeout: 10 });
+    assertPolicyFailure(await client.text(RESOURCE_URL), 'response-timeout', 408);
+    expect(cancellations).to.eql(1);
   });
 
-  it('accounts streamed bytes before retention when declared size is invalid', async () => {
-    let cancellations = 0;
-    const progress: t.HttpFetch.ResponsePolicy.ProgressEvent[] = [];
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new Uint8Array([1, 2, 3]));
-        controller.enqueue(new Uint8Array([4, 5, 6]));
-      },
-      cancel() {
-        cancellations++;
+  it('progress cadence → first chunk and EOF with declared total', async () => {
+    using clock = monotonicClock();
+    const body = observedBody([1], [2, 3]);
+    const headers = { 'content-length': '3' };
+    using _mock = mockResponse(() => new Response(body.stream, { headers }));
+    using client = makeClient({ progressInterval: 1000 });
+    const events: Progress[] = [];
+    const res = await client.blob(RESOURCE_URL, {}, {
+      onProgress(event) {
+        events.push(event);
+        clock.set(1); // Next chunk is inside the cadence window; EOF must still be reported.
       },
     });
-    const mock = WebFixture.Fetch.mock(() =>
-      Promise.resolve(new Response(body, { headers: { 'content-length': 'invalid' } }))
-    );
-    const client = makeClient({ maxBytes: 5 });
-
-    try {
-      const res = await client.blob(RESOURCE_URL, {}, {
-        onProgress: (event) => progress.push(event),
-      });
-      assertPolicyFailure(res, 'response-too-large', 413);
-      expect(res.data).to.eql(undefined);
-      expect(progress.map((event) => event.loaded)).to.eql([3, 6]);
-      expect(progress.every((event) => event.complete === false)).to.eql(true);
-      expect(cancellations).to.eql(1);
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
+    expect(res.ok).to.eql(true);
+    expect(events.map(({ loaded, total, complete }) => ({ loaded, total, complete }))).to.eql([
+      { loaded: 1, total: 3, complete: false },
+      { loaded: 3, total: 3, complete: true },
+    ]);
   });
 
-  it('times out fetch and body stalls without accepting late work', async () => {
-    let resolveFetch: (response: Response) => void = () => {};
-    let lateCancellations = 0;
-    const progress: t.HttpFetch.ResponsePolicy.ProgressEvent[] = [];
-    const mock = WebFixture.Fetch.mock(() =>
-      new Promise<Response>((resolve) => (resolveFetch = resolve))
-    );
-    const client = makeClient({ timeout: 10 });
-
-    try {
-      const pending = client.text(RESOURCE_URL, {}, {
-        onProgress: (event) => progress.push(event),
-      });
-      const timedOut = await pending;
-      assertPolicyFailure(timedOut, 'response-timeout', 408);
-
-      const lateBody = new ReadableStream<Uint8Array>({
-        cancel() {
-          lateCancellations++;
-        },
-      });
-      resolveFetch(new Response(lateBody));
-      await Testing.until(() => lateCancellations === 1);
-      expect(progress).to.eql([]);
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
-
-    let stalledCancellations = 0;
-    const stalledMock = WebFixture.Fetch.mock(() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            cancel() {
-              stalledCancellations++;
-            },
-          }),
-        ),
-      )
-    );
-    const stalledClient = makeClient({ timeout: 10 });
-
-    try {
-      const res = await stalledClient.text(RESOURCE_URL);
-      assertPolicyFailure(res, 'response-timeout', 408);
-      expect(stalledCancellations).to.eql(1);
-    } finally {
-      stalledClient.dispose();
-      stalledMock.dispose();
-    }
+  it('empty body with zero byte budget → complete at zero', async () => {
+    using _mock = mockResponse(() => new Response(null));
+    using client = makeClient({ maxBytes: 0 });
+    const events: Progress[] = [];
+    const res = await client.text(RESOURCE_URL, {}, { onProgress: (event) => events.push(event) });
+    expect(res.ok).to.eql(true);
+    expect(events.map(({ loaded, complete }) => ({ loaded, complete }))).to.eql([
+      { loaded: 0, complete: true },
+    ]);
   });
 
-  it('bounds progress cadence and fails closed on invalid callbacks', async () => {
-    const events: t.HttpFetch.ResponsePolicy.ProgressEvent[] = [];
-    const response = () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array([1]));
-            controller.enqueue(new Uint8Array([2, 3]));
-            controller.close();
-          },
-        }),
-        { headers: { 'content-length': '3' } },
-      );
-    const mock = WebFixture.Fetch.mock(() => Promise.resolve(response()));
-    const client = makeClient({ progressInterval: 1000 });
+  const invalidCallbacks = {
+    throwing() {
+      throw new Error('progress-secret');
+    },
+    'promise-returning': () => Promise.resolve(),
+  };
+  for (const [kind, onProgress] of Object.entries(invalidCallbacks)) {
+    it(`${kind} progress callback → policy failure and one body cancellation`, async () => {
+      const body = observedBody([1]);
+      using _mock = mockResponse(() => new Response(body.stream));
+      using client = makeClient();
+      const res = await client.blob(RESOURCE_URL, {}, { onProgress });
+      assertPolicyFailure(res, 'progress-failure', 500);
+      expect(Json.stringify(res).includes('progress-secret')).to.eql(false);
+      expect(body.cancellations).to.eql(1);
+    });
+  }
 
-    try {
-      const res = await client.blob(RESOURCE_URL, {}, {
-        onProgress: (event) => events.push(event),
-      });
-      expect(res.ok).to.eql(true);
-      expect(events.map(({ loaded, complete }) => ({ loaded, complete }))).to.eql([
-        { loaded: 1, complete: false },
-        { loaded: 3, complete: true },
-      ]);
-      expect(events.every((event) => event.total === 3)).to.eql(true);
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
-
-    const emptyEvents: t.HttpFetch.ResponsePolicy.ProgressEvent[] = [];
-    const emptyMock = WebFixture.Fetch.mock(() => Promise.resolve(new Response(null)));
-    const emptyClient = makeClient({ maxBytes: 0 });
-    try {
-      const res = await emptyClient.text(RESOURCE_URL, {}, {
-        onProgress: (event) => emptyEvents.push(event),
-      });
-      expect(res.ok).to.eql(true);
-      expect(emptyEvents.map(({ loaded, complete }) => ({ loaded, complete }))).to.eql([
-        { loaded: 0, complete: true },
-      ]);
-    } finally {
-      emptyClient.dispose();
-      emptyMock.dispose();
-    }
-
-    for (
-      const handler of [
-        () => {
-          throw new Error('progress-secret');
-        },
-        (() => Promise.resolve()) as unknown as t.HttpFetch.ResponsePolicy.ProgressHandler,
-      ]
-    ) {
-      let cancellations = 0;
-      const callbackMock = WebFixture.Fetch.mock(() =>
-        Promise.resolve(
-          new Response(
-            new ReadableStream<Uint8Array>({
-              start(controller) {
-                controller.enqueue(new Uint8Array([1]));
-              },
-              cancel() {
-                cancellations++;
-              },
-            }),
-          ),
-        )
-      );
-      const callbackClient = makeClient();
-      try {
-        const res = await callbackClient.blob(RESOURCE_URL, {}, {
-          onProgress: handler,
-        });
-        assertPolicyFailure(res, 'progress-failure', 500);
-        expect(Json.stringify(res).includes('progress-secret')).to.eql(false);
-        expect(cancellations).to.eql(1);
-      } finally {
-        callbackClient.dispose();
-        callbackMock.dispose();
-      }
-    }
-
-    let deadlineCancellations = 0;
-    const deadlineMock = WebFixture.Fetch.mock(() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(new Uint8Array([1]));
-            },
-            cancel() {
-              deadlineCancellations++;
-            },
-          }),
-        ),
-      )
-    );
-    const deadlineClient = makeClient({ timeout: 2 });
-    try {
-      const res = await deadlineClient.blob(RESOURCE_URL, {}, {
-        onProgress() {
-          const stop = performance.now() + 15;
-          while (performance.now() < stop) {
-            // Exercise the post-callback monotonic deadline check.
-          }
-        },
-      });
-      assertPolicyFailure(res, 'response-timeout', 408);
-      expect(deadlineCancellations).to.eql(1);
-    } finally {
-      deadlineClient.dispose();
-      deadlineMock.dispose();
-    }
+  it('deadline reached during chunk progress → timeout and one body cancellation', async () => {
+    using clock = monotonicClock();
+    const timeout = 1_000;
+    const body = observedBody([1]);
+    using _mock = mockResponse(() => new Response(body.stream));
+    using client = makeClient({ timeout });
+    const progress: number[] = [];
+    const res = await client.blob(RESOURCE_URL, {}, {
+      onProgress({ loaded }) {
+        progress.push(loaded);
+        clock.set(timeout);
+      },
+    });
+    assertPolicyFailure(res, 'response-timeout', 408);
+    expect(progress).to.eql([1]);
+    expect(body.cancellations).to.eql(1);
   });
 
   it('enforces admitted redirects through the host Fetch runtime', async () => {
@@ -435,427 +296,308 @@ describe('Http.Fetch: bounded response policy', () => {
       hits++;
       expect(request.headers.get('authorization')).to.eql(null);
       expect(request.headers.get('cookie')).to.eql(null);
-      const url = new URL(request.url);
-      return url.pathname === '/start'
+      return new URL(request.url).pathname === '/start'
         ? new Response(null, { status: 302, headers: { location: '/final' } })
         : new Response('done');
     });
-    const origin = new URL(server.url.toString()).origin;
-    const start = server.url.join('start');
-    const final = server.url.join('final');
-    const client = Fetch.make({
-      policy: policy({ sourceOrigins: [origin] }),
-      accessToken: SECRET.authorization,
-    });
-
     try {
+      const start = server.url.join('start');
+      const sourceOrigins = [server.url.toURL().origin];
+      using client = makeClient({ sourceOrigins }, { accessToken: SECRET.authorization });
       const res = await client.text(start, { headers: { cookie: SECRET.cookie } });
-      expect(res.ok).to.eql(true);
-      if (res.ok) {
-        expect(res.requestedUrl).to.eql(start);
-        expect(res.finalUrl).to.eql(final);
-        expect(res.data).to.eql('done');
-      }
+      if (!res.ok) throw res.error;
+      expect(res.requestedUrl).to.eql(start);
+      expect(res.finalUrl).to.eql(server.url.join('final'));
+      expect(res.data).to.eql('done');
       expect(hits).to.eql(2);
     } finally {
-      client.dispose();
       await server.dispose();
     }
   });
 
   it('admits redirects hop-by-hop with exact final evidence and stable failures', async () => {
-    let redirectCancellations = 0;
+    const redirects = new Map([
+      ['/start', '/middle'],
+      ['/middle', '/final?version=1#ignored'],
+      ['/loop', '/loop'],
+      ['/limit', '/final'],
+      ['/malformed', 'http://['],
+      ['/escape', 'https://escape.test/final'],
+      ['/downgrade', 'http://example.test/final'],
+      ['/transport', '/transport-final'],
+    ]);
+    const bodies: ReturnType<typeof observedBody>[] = [];
     const calls: string[] = [];
-    const redirect = (location: string) =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array([0]));
-          },
-          cancel() {
-            redirectCancellations++;
-          },
-        }),
-        { status: 302, headers: { location } },
-      );
-    const mock = WebFixture.Fetch.mock((input) => {
-      const url = input instanceof Request ? input.url : String(input);
-      calls.push(url);
-      const path = new URL(url).pathname;
-      if (path === '/start') return Promise.resolve(redirect('/middle'));
-      if (path === '/middle') return Promise.resolve(redirect('/final?version=1#ignored'));
-      if (path === '/loop') return Promise.resolve(redirect('/loop'));
-      if (path === '/limit') return Promise.resolve(redirect('/final'));
-      if (path === '/malformed') return Promise.resolve(redirect('http://['));
-      if (path === '/escape') return Promise.resolve(redirect('https://escape.test/final'));
-      if (path === '/downgrade') return Promise.resolve(redirect('http://example.test/final'));
-      if (path === '/transport') return Promise.resolve(redirect('/transport-final'));
-      if (path === '/transport-final') return Promise.reject(new Error('TRANSPORT-SECRET'));
-      return Promise.resolve(new Response('done'));
+    using _mock = WebFixture.Fetch.mock((input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      calls.push(url.href);
+      if (url.pathname === '/transport-final') return Promise.reject(new Error('TRANSPORT-SECRET'));
+      const location = redirects.get(url.pathname);
+      if (location === undefined) return Promise.resolve(new Response('done'));
+      const body = observedBody([0]);
+      bodies.push(body);
+      return Promise.resolve(new Response(body.stream, { status: 302, headers: { location } }));
     });
-    const client = makeClient();
-    const limitClient = makeClient({ maxRedirects: 0 });
-    const downgradeClient = makeClient({
-      sourceOrigins: [ORIGIN, 'http://example.test'],
-    });
+    using client = makeClient();
+    using noRedirects = makeClient({ maxRedirects: 0 });
+    using allowHttpOrigin = makeClient({ sourceOrigins: [ORIGIN, 'http://example.test'] });
 
-    try {
-      const success = await client.text(`${ORIGIN}/start`);
-      expect(success.ok).to.eql(true);
-      if (success.ok) {
-        expect(success.requestedUrl).to.eql(`${ORIGIN}/start`);
-        expect(success.finalUrl).to.eql(`${ORIGIN}/final?version=1`);
-      }
-
-      assertPolicyFailure(await client.text(`${ORIGIN}/loop`), 'redirect-loop', 508);
-      assertPolicyFailure(
-        await limitClient.text(`${ORIGIN}/limit`),
-        'redirect-limit',
-        508,
-      );
-      assertPolicyFailure(
-        await client.text(`${ORIGIN}/malformed`),
-        'redirect-invalid',
-        400,
-      );
-      assertPolicyFailure(await client.text(`${ORIGIN}/escape`), 'source-denied', 403);
-      assertPolicyFailure(
-        await downgradeClient.text(`${ORIGIN}/downgrade`),
-        'redirect-downgrade',
-        403,
-      );
-
-      const transport = await client.text(`${ORIGIN}/transport`);
-      expect(transport.status).to.eql(520);
-      expect([...transport.headers]).to.eql([]);
-      expect(transport.error?.headers).to.eql({});
-      expect(Json.stringify(transport).includes('TRANSPORT-SECRET')).to.eql(false);
-
-      expect(calls.includes('https://escape.test/final')).to.eql(false);
-      expect(calls.includes('http://example.test/final')).to.eql(false);
-      expect(redirectCancellations).to.eql(8);
-    } finally {
-      client.dispose();
-      limitClient.dispose();
-      downgradeClient.dispose();
-      mock.dispose();
+    const success = await client.text(`${ORIGIN}/start`);
+    if (!success.ok) throw success.error;
+    expect(success.requestedUrl).to.eql(`${ORIGIN}/start`);
+    expect(success.finalUrl).to.eql(`${ORIGIN}/final?version=1`);
+    const denied = [
+      [client, '/loop', 'redirect-loop', 508],
+      [noRedirects, '/limit', 'redirect-limit', 508],
+      [client, '/malformed', 'redirect-invalid', 400],
+      [client, '/escape', 'source-denied', 403],
+      [allowHttpOrigin, '/downgrade', 'redirect-downgrade', 403],
+    ] as const;
+    for (const [requester, path, kind, status] of denied) {
+      assertPolicyFailure(await requester.text(`${ORIGIN}${path}`), kind, status);
     }
+    const transport = await client.text(`${ORIGIN}/transport`);
+    expect(transport.status).to.eql(520);
+    expect([...transport.headers]).to.eql([]);
+    expect(transport.error?.headers).to.eql({});
+    expect(Json.stringify(transport).includes('TRANSPORT-SECRET')).to.eql(false);
+    expect(calls).not.to.include('https://escape.test/final');
+    expect(calls).not.to.include('http://example.test/final');
+    expect(bodies.length).to.eql(8);
+    bodies.forEach((body) => expect(body.cancellations).to.eql(1));
   });
 
   it('forwards caller/default headers only to explicit credential origins', async () => {
     const targetOrigin = 'https://target.test';
-    const seen: Array<
-      { readonly origin: string; readonly headers: Headers; readonly init: RequestInit }
-    > = [];
-    const mock = WebFixture.Fetch.mock((input, init = {}) => {
+    const seen: Array<{ origin: string; headers: Headers; init: RequestInit }> = [];
+    using _mock = WebFixture.Fetch.mock((input, init = {}) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
-      seen.push({ origin: url.origin, headers: new Headers(init.headers), init });
-      return Promise.resolve(
-        url.origin === ORIGIN
-          ? new Response(null, { status: 302, headers: { location: `${targetOrigin}/final` } })
-          : new Response('done'),
-      );
+      seen.push({ origin: url.origin, headers: new Headers(init.headers), init: { ...init } });
+      const response = url.origin === ORIGIN
+        ? new Response(null, { status: 302, headers: { location: `${targetOrigin}/final` } })
+        : new Response('done');
+      return Promise.resolve(response);
     });
     const options = {
       accessToken: SECRET.authorization,
       headers: (event: t.HttpFetch.Mutate.Headers.Args) => event.set('x-default', 'default'),
     };
-    const sourceClient = makeClient(
-      { sourceOrigins: [ORIGIN, targetOrigin], credentialOrigins: [ORIGIN] },
-      options,
-    );
-    const credentialClient = makeClient(
-      {
-        sourceOrigins: [ORIGIN, targetOrigin],
-        credentialOrigins: [ORIGIN, targetOrigin],
-      },
-      options,
-    );
+    const sourceOrigins = [ORIGIN, targetOrigin];
+    using sourceOnly = makeClient({ sourceOrigins, credentialOrigins: [ORIGIN] }, options);
+    using both = makeClient({ sourceOrigins, credentialOrigins: sourceOrigins }, options);
     const init = { headers: { cookie: SECRET.cookie, 'x-default': 'caller' } };
-
-    try {
-      await sourceClient.text(`${ORIGIN}/start`, init);
-      await credentialClient.text(`${ORIGIN}/start`, init);
-
-      expect(seen[0].headers.get('authorization')).to.eql(SECRET.authorization);
-      expect(seen[0].headers.get('cookie')).to.eql(SECRET.cookie);
-      expect(seen[0].headers.get('x-default')).to.eql('caller');
-      expect([...seen[1].headers]).to.eql([]);
-      expect(seen[2].headers.get('authorization')).to.eql(SECRET.authorization);
-      expect(seen[3].headers.get('authorization')).to.eql(SECRET.authorization);
-      seen.forEach(({ init: request }) => {
-        expect(request.credentials).to.eql('omit');
-        expect(request.referrerPolicy).to.eql('no-referrer');
-      });
-    } finally {
-      sourceClient.dispose();
-      credentialClient.dispose();
-      mock.dispose();
+    const first = await sourceOnly.text(`${ORIGIN}/start`, init);
+    const second = await both.text(`${ORIGIN}/start`, init);
+    expect(first.ok).to.eql(true);
+    expect(second.ok).to.eql(true);
+    expect(seen.map(({ origin }) => origin)).to.eql([ORIGIN, targetOrigin, ORIGIN, targetOrigin]);
+    const [source, deniedTarget, nextSource, admittedTarget] = seen.map(({ headers }) => headers);
+    for (const headers of [source, nextSource, admittedTarget]) {
+      expect(headers.get('authorization')).to.eql(SECRET.authorization);
+      expect(headers.get('cookie')).to.eql(SECRET.cookie);
+      expect(headers.get('x-default')).to.eql('caller');
+    }
+    expect([...deniedTarget]).to.eql([]);
+    for (const { init } of seen) {
+      expect(init).to.include({ credentials: 'omit', referrerPolicy: 'no-referrer' });
     }
   });
 
-  it('checks exact Blob bytes while retaining transformed text and JSON checksums', async () => {
-    const bytes = new Uint8Array([0, 1, 127, 128, 255]);
-    const text = 'text-🌳';
-    const json = { foo: 123 };
-    const mock = WebFixture.Fetch.mock((input) => {
-      const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
-      if (path === '/blob') return Promise.resolve(new Response(bytes));
-      if (path === '/text') return Promise.resolve(new Response(text));
-      return Promise.resolve(
-        new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } }),
-      );
+  it('preserves a non-success HTTP status when a checksum is requested', async () => {
+    using _mock = mockResponse(() => new Response('{', { status: 404 }));
+    using client = makeClient();
+    const result = await client.json(RESOURCE_URL, {}, { checksum: `sha256-${'0'.repeat(64)}` });
+    expect(result.ok).to.eql(false);
+    expect(result.status).to.eql(404);
+    expect(result.data).to.eql(undefined);
+    expect(result.checksum).to.eql(undefined);
+  });
+
+  const timeout = 1_000;
+  const deadlines = [[timeout - 1, 520], [timeout, 408]] as const;
+  for (const [elapsed, status] of deadlines) {
+    it(`checksum loader rejects at ${elapsed} ms → ${status}`, async () => {
+      using clock = monotonicClock();
+      using _mock = mockResponse(() => new Response('1'));
+      const invoke = createInvokeFetch({
+        async loadChecksum() {
+          await Promise.resolve(); // Let the race take its entry checkpoint first.
+          clock.set(elapsed);
+          throw new Error('checksum module unavailable');
+        },
+      });
+      using client = makeFetchWith({ invoke }, { policy: policy({ timeout }) });
+      const res = await client.json(RESOURCE_URL, {}, { checksum: `sha256-${'0'.repeat(64)}` });
+      if (status === 408) assertPolicyFailure(res, 'response-timeout', status);
+      else assertStageFailure(res, 'verifying response checksum');
     });
-    const client = makeClient();
 
-    try {
-      const blob = await client.blob(`${ORIGIN}/blob`, {}, {
-        checksum: Hash.sha256(bytes),
-      });
-      const textRes = await client.text(`${ORIGIN}/text`, {}, {
-        checksum: Hash.sha256(text),
-      });
-      const jsonRes = await client.json<typeof json>(`${ORIGIN}/json`, {}, {
-        checksum: Hash.sha256(json),
-      });
-      const mismatch = await client.blob(`${ORIGIN}/blob`, {}, {
-        checksum: 'sha256-NO',
-      });
+    it(`verified JSON decode rejects at ${elapsed} ms → ${status}`, async () => {
+      using clock = monotonicClock();
+      using _mock = mockResponse(() => new Response('{'));
+      using client = makeFetchWith({
+        invoke: (args) =>
+          invokeFetch({
+            ...args,
+            async decode(bytes, response) {
+              await Promise.resolve(); // Advance time inside decoding, after the race starts.
+              clock.set(elapsed);
+              return await args.decode(bytes, response);
+            },
+          }),
+      }, { policy: policy({ timeout }) });
+      const checksum = 'sha256-021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96';
+      const res = await client.json(RESOURCE_URL, {}, { checksum });
+      if (status === 408) assertPolicyFailure(res, 'response-timeout', status);
+      else assertStageFailure(res, 'decoding response');
+    });
+  }
 
-      expect(blob.ok).to.eql(true);
-      expect(textRes.ok).to.eql(true);
-      expect(jsonRes.ok).to.eql(true);
-      expect(jsonRes.data).to.eql(json);
-      expect(mismatch.status).to.eql(412);
-      expect(mismatch.error?.policyFailure).to.eql(undefined);
-    } finally {
-      client.dispose();
-      mock.dispose();
+  it('cloned or replayed policy error from transport → ordinary client failure', async () => {
+    using invalid = makeClient({ timeout: 0 });
+    const source = await invalid.text(RESOURCE_URL);
+    assertPolicyFailure(source, 'invalid-policy', 400);
+    const clone = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source.error));
+    for (const cause of [clone, source.error]) {
+      using _mock = WebFixture.Fetch.mock(() => Promise.reject(cause));
+      using client = makeClient();
+      const res = await client.text(RESOURCE_URL);
+      expect(res.status).to.eql(520);
+      expect(res.error?.policyFailure).to.eql(undefined);
     }
   });
 
-  it('does not accept forged or replayed policy identity and preserves cancellation as 499', async () => {
-    const sourceClient = makeClient({ timeout: 0 });
-    const source = await sourceClient.text(RESOURCE_URL);
-    sourceClient.dispose();
-    if (source.ok) throw new Error('Expected a source policy failure');
-
-    const clone = { ...source.error };
-    Object.getOwnPropertySymbols(source.error).forEach((symbol) => {
-      const descriptor = Object.getOwnPropertyDescriptor(source.error, symbol);
-      if (descriptor) Object.defineProperty(clone, symbol, descriptor);
-    });
-    const causes = [clone, source.error];
-    let causeIndex = 0;
-    const forgedMock = WebFixture.Fetch.mock(() => Promise.reject(causes[causeIndex++]));
-    const forgedClient = makeClient();
-
-    try {
-      for (const _cause of causes) {
-        const forged = await forgedClient.text(RESOURCE_URL);
-        expect(forged.status).to.eql(520);
-        expect(forged.error?.policyFailure).to.eql(undefined);
-      }
-    } finally {
-      forgedClient.dispose();
-      forgedMock.dispose();
-    }
-
-    const preAborted = new AbortController();
-    let preAbortedCalls = 0;
-    preAborted.abort(SECRET.reason);
-    const preAbortedMock = WebFixture.Fetch.mock(() => {
-      preAbortedCalls++;
-      return Promise.resolve(new Response('unexpected'));
-    });
-    const preAbortedClient = makeClient({ timeout: 0 });
-    try {
-      const cancelled = await preAbortedClient.text(RESOURCE_URL, {
-        signal: preAborted.signal,
-      });
-      expect(cancelled.status).to.eql(499);
-      expect(cancelled.error?.policyFailure).to.eql(undefined);
-      expect(preAbortedCalls).to.eql(0);
-    } finally {
-      preAbortedClient.dispose();
-      preAbortedMock.dispose();
-    }
-
+  it('pre-aborted caller → cancellation before invalid-policy or dispatch', async () => {
     const caller = new AbortController();
-    let bodyReady = false;
-    const cancelledMock = WebFixture.Fetch.mock((_input, init) =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              bodyReady = true;
-              init?.signal?.addEventListener(
-                'abort',
-                () => controller.error(init.signal?.reason),
-                { once: true },
-              );
-            },
-          }),
-        ),
-      )
-    );
-    const cancelledClient = makeClient();
+    caller.abort(SECRET.reason);
+    let calls = 0;
+    using _mock = mockResponse(() => {
+      calls++;
+      return new Response('unexpected');
+    });
+    using client = makeClient({ timeout: 0 });
+    const res = await client.text(RESOURCE_URL, { signal: caller.signal });
+    expect(res.status).to.eql(499);
+    expect(res.error?.policyFailure).to.eql(undefined);
+    expect(calls).to.eql(0);
+  });
 
-    try {
-      const pending = cancelledClient.text(RESOURCE_URL, { signal: caller.signal });
-      await Testing.until(() => bodyReady);
+  for (const authority of ['caller', 'lifecycle'] as const) {
+    it(`${authority} cancels a pending body read → 499 without leaking the reason`, async () => {
+      const caller = new AbortController();
+      const reading = Promise.withResolvers<true>();
+      using _mock = WebFixture.Fetch.mock((_input, init) => {
+        const signal = init?.signal;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const onAbort = () => controller.error(signal?.reason);
+            signal?.addEventListener('abort', onAbort, { once: true });
+          },
+          pull: () => reading.resolve(true),
+        }, { highWaterMark: 0 });
+        return Promise.resolve(new Response(body));
+      });
+      using client = makeClient();
+      const init = authority === 'caller' ? { signal: caller.signal } : {};
+      const pending = client.text(RESOURCE_URL, init);
+      await Time.waitFor(() => reading.promise);
+      if (authority === 'caller') caller.abort(SECRET.reason);
+      else client.dispose(SECRET.reason);
+      const res = await pending;
+      expect(res.status).to.eql(499);
+      expect(res.error?.policyFailure).to.eql(undefined);
+      expect(Json.stringify(res).includes(SECRET.reason)).to.eql(false);
+    });
+  }
+
+  it('caller aborts during verification → 499 without publishing a checksum', async () => {
+    const caller = new AbortController();
+    const bytes = new Uint8Array([0, 1, 2]);
+    const checksum = 'sha256-ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc';
+    using _mock = mockResponse(() => new Response(bytes));
+    const verifyAfterAbort: typeof verifyChecksum = (input, expected, errors) => {
       caller.abort(SECRET.reason);
-      const cancelled = await pending;
-      expect(cancelled.status).to.eql(499);
-      expect(cancelled.error?.policyFailure).to.eql(undefined);
-      expect(Json.stringify(cancelled).includes(SECRET.reason)).to.eql(false);
-    } finally {
-      cancelledClient.dispose();
-      cancelledMock.dispose();
-    }
-
-    let lifecycleBodyReady = false;
-    const lifecycleMock = WebFixture.Fetch.mock((_input, init) =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              lifecycleBodyReady = true;
-              init?.signal?.addEventListener(
-                'abort',
-                () => controller.error(init.signal?.reason),
-                { once: true },
-              );
-            },
-          }),
-        ),
-      )
-    );
-    const lifecycleClient = makeClient();
-    try {
-      const pending = lifecycleClient.text(RESOURCE_URL);
-      await Testing.until(() => lifecycleBodyReady);
-      lifecycleClient.dispose(SECRET.reason);
-      const cancelled = await pending;
-      expect(cancelled.status).to.eql(499);
-      expect(cancelled.error?.policyFailure).to.eql(undefined);
-    } finally {
-      lifecycleClient.dispose();
-      lifecycleMock.dispose();
-    }
-
-    const checksumCaller = new AbortController();
-    const checksumBytes = new Uint8Array([1, 2, 3]);
-    const expected = Hash.sha256(checksumBytes);
-    const checksumMock = WebFixture.Fetch.mock(() => Promise.resolve(new Response(checksumBytes)));
-    const verifyChecksumAfterAbort: typeof verifyChecksum = (input, expected, errors) => {
-      checksumCaller.abort(SECRET.reason);
       return verifyChecksum(input, expected, errors);
     };
     const invoke = createInvokeFetch({
-      loadChecksum: () => Promise.resolve({ verifyChecksum: verifyChecksumAfterAbort }),
+      loadChecksum: () => Promise.resolve({ verifyChecksum: verifyAfterAbort }),
     });
-    const checksumClient = makeFetchWith({ invoke }, { policy: policy() });
-
-    try {
-      const cancelled = await checksumClient.blob(
-        RESOURCE_URL,
-        { signal: checksumCaller.signal },
-        { checksum: expected },
-      );
-      expect(cancelled.status).to.eql(499);
-      expect(cancelled.checksum).to.eql(undefined);
-      expect(cancelled.error?.policyFailure).to.eql(undefined);
-    } finally {
-      checksumClient.dispose();
-      checksumMock.dispose();
-    }
+    using client = makeFetchWith({ invoke }, { policy: policy() });
+    const res = await client.blob(RESOURCE_URL, { signal: caller.signal }, { checksum });
+    expect(res.status).to.eql(499);
+    expect(res.checksum).to.eql(undefined);
+    expect(res.error?.policyFailure).to.eql(undefined);
   });
 
-  it('removes caller-signal listeners after policy settlement', async () => {
+  it('response too large → removes the caller-signal listener before client disposal', async () => {
     const caller = new AbortController();
     const listeners = trackAbortListeners(caller.signal);
-    const mock = WebFixture.Fetch.mock(() => Promise.resolve(new Response('done')));
-    const client = makeClient();
-
-    try {
-      const res = await client.text(RESOURCE_URL, { signal: caller.signal });
-      expect(res.ok).to.eql(true);
-      expect(listeners.count()).to.eql({ added: 1, removed: 1 });
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
+    using _mock = mockResponse(() => new Response('x'));
+    using client = makeClient({ maxBytes: 0 });
+    const res = await client.text(RESOURCE_URL, { signal: caller.signal });
+    assertPolicyFailure(res, 'response-too-large', 413);
+    expect(listeners.count()).to.eql({ added: 1, removed: 1 });
   });
 
-  it('retains admitted ordinary HTTP headers and discards unexpected HEAD bodies', async () => {
-    let cancellations = 0;
-    let call = 0;
-    const responseBody = () =>
-      new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array([1]));
-        },
-        cancel() {
-          cancellations++;
-        },
-      });
-    const mock = WebFixture.Fetch.mock(() => {
-      call++;
-      return Promise.resolve(
-        call === 1
-          ? new Response(responseBody(), { status: 503, headers: { 'x-evidence': 'retained' } })
-          : new Response(responseBody(), { status: 200, headers: { 'x-head': 'retained' } }),
-      );
-    });
-    const client = makeClient();
+  it('ordinary HTTP failure → retain admitted headers and cancel the body', async () => {
+    const body = observedBody([1]);
+    const headers = { 'x-evidence': 'retained' };
+    using _mock = mockResponse(() => new Response(body.stream, { status: 503, headers }));
+    using client = makeClient();
+    const res = await client.text(RESOURCE_URL);
+    expect(res.status).to.eql(503);
+    expect(res.headers.get('x-evidence')).to.eql('retained');
+    expect(res.error?.headers['x-evidence']).to.eql('retained');
+    expect(res.error?.policyFailure).to.eql(undefined);
+    expect(body.cancellations).to.eql(1);
+  });
 
-    try {
-      const failure = await client.text(RESOURCE_URL);
-      expect(failure.status).to.eql(503);
-      expect(failure.headers.get('x-evidence')).to.eql('retained');
-      expect(failure.error?.headers['x-evidence']).to.eql('retained');
-      expect(failure.error?.policyFailure).to.eql(undefined);
-
-      const head = await client.head(RESOURCE_URL);
-      expect(head.ok).to.eql(true);
-      expect(head.data).to.eql(undefined);
-      expect(cancellations).to.eql(2);
-    } finally {
-      client.dispose();
-      mock.dispose();
-    }
+  it('unexpected HEAD body → discard without reading', async () => {
+    const body = observedBody([1]);
+    const headers = { 'x-head': 'retained' };
+    using _mock = mockResponse(() => new Response(body.stream, { headers }));
+    using client = makeClient();
+    const head = await client.head(RESOURCE_URL);
+    expect(head.ok).to.eql(true);
+    expect(head.data).to.eql(undefined);
+    expect(head.headers.get('x-head')).to.eql('retained');
+    expect(body.pulls).to.eql(0);
+    expect(body.cancellations).to.eql(1);
   });
 });
 
-function trackAbortListeners(signal: AbortSignal) {
-  const addEventListener = signal.addEventListener.bind(signal);
-  const removeEventListener = signal.removeEventListener.bind(signal);
-  let added = 0;
-  let removed = 0;
-
-  Object.defineProperty(signal, 'addEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | AddEventListenerOptions,
-    ) {
-      if (type === 'abort') added++;
-      addEventListener(type, listener, options);
+/** Pull-driven fixture: no speculative reads, and cancellation is observed by the source. */
+function observedBody(...chunks: number[][]) {
+  const remaining = chunks.values();
+  let pulls = 0;
+  let cancellations = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls++;
+      const chunk = remaining.next();
+      if (chunk.done) controller.close();
+      else controller.enqueue(new Uint8Array(chunk.value));
     },
-  });
-  Object.defineProperty(signal, 'removeEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | EventListenerOptions,
-    ) {
-      if (type === 'abort') removed++;
-      removeEventListener(type, listener, options);
+    cancel() {
+      cancellations++;
     },
-  });
+  }, { highWaterMark: 0 });
+  return {
+    stream,
+    get pulls() {
+      return pulls;
+    },
+    get cancellations() {
+      return cancellations;
+    },
+  };
+}
 
-  return { count: () => ({ added, removed }) };
+function assertStageFailure(response: t.HttpFetch.Response<unknown>, stage: string) {
+  expect(response.status).to.eql(520);
+  expect(response.error?.policyFailure).to.eql(undefined);
+  expect(response.error?.cause?.message).to.include(stage);
+  expect(response.data).to.eql(undefined);
 }
 
 function assertPolicyFailure(
@@ -864,7 +606,7 @@ function assertPolicyFailure(
   status: t.HttpStatusCode,
 ): asserts response is t.HttpFetch.ResponseFailure {
   expect(response.ok).to.eql(false);
-  if (response.ok) throw new Error('Expected a failed policy response');
+  if (response.ok) throw new Error(`Expected ${kind}; received a successful response`);
   expect(response.status).to.eql(status);
   expect(response.data).to.eql(undefined);
   expect(response.error.policyFailure).to.eql(kind);

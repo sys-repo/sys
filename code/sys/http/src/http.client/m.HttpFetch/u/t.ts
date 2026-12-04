@@ -23,15 +23,14 @@ export type InvokeFetchArgs<T> = {
   readonly externalSignal: AbortSignal;
   readonly defaultHeaders: () => Headers;
   readonly decode: (bytes: Uint8Array<ArrayBuffer>, response: Response) => Promise<T>;
-  readonly checksumSource: 'bytes' | 'value';
 };
 
 /** Private bounded invocation seam. */
 export type InvokeFetch = <T>(args: InvokeFetchArgs<T>) => Promise<t.HttpFetch.Response<T>>;
 
 /** Private checksum boundary, loaded only when verification is requested. */
-export type VerifyChecksum = <T>(
-  data: T | undefined,
+export type VerifyChecksum = (
+  bytes: Uint8Array<ArrayBuffer>,
   expected: t.StringHash,
   errors: t.ErrorCollection,
 ) => t.HttpFetch.ResponseChecksum;

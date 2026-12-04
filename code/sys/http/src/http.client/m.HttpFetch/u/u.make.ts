@@ -86,7 +86,6 @@ export function makeFetchWith(
       init,
       options: {},
       decode: () => Promise.resolve(undefined),
-      checksumSource: 'value',
     });
   };
 
@@ -104,7 +103,6 @@ export function makeFetchWith(
       init,
       options,
       decode,
-      checksumSource: 'value',
     });
   }
 
@@ -118,7 +116,6 @@ export function makeFetchWith(
       init,
       options,
       decode,
-      checksumSource: 'value',
     });
   };
 
@@ -132,7 +129,6 @@ export function makeFetchWith(
       init,
       options,
       decode,
-      checksumSource: 'bytes',
     });
   };
 
