@@ -23,6 +23,16 @@ json-boundary-ci-recovery.plan.md
 
 
 
+@sys.driver-pi
+pdf-page-bundle.plan.md
+- [x] 725e7e060 feat(driver-pi): expose bounded PDF page rendering for visual inspection
+- [x] 186171b2b feat(process): support bounded stdin in command capture
+- [x] f627800ee feat(driver-pi): publish page Markdown bundles with optional PNG companions
+- [x] c0ab1e12d docs(driver-pi): guide page transcription and selective image retention
+
+
+
+
 @sys.ui-components
 event-view.plan.md
 - [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
