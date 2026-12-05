@@ -42,6 +42,7 @@
     "cli:raw": "deno run -P=cli ./src/m.cli/m.raw/mod.ts",
     "prep": "deno task prep:pdf && deno run -P=dev ./-scripts/task.prep.ts",
     "prep:deps": "deno run -P=test ./-scripts/task.prep.deps.ts",
+    "prep:help": "deno run --frozen --cached-only --no-prompt -P=test ./src/m.core/m.help/-bundle/mod.ts",
     "build:pdf:owners": "deno bundle --frozen --platform=deno --minify ./src/m.core/m.extension/m.ocr/tmpl/common.ts && echo PDF_OWNER_BUILD_COMPLETE",
     "prep:pdf": "deno task build:pdf:owners | deno run --frozen --cached-only --no-prompt -P=test ./src/m.core/m.extension/m.ocr/-bundle/mod.ts",
     "prep:zip": "deno run --frozen --cached-only --no-prompt -P=zip-build ./src/m.core/m.extension/m.zip/-bundle/mod.ts",
