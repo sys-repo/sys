@@ -1,18 +1,19 @@
 @sys.driver-pi
 pdf-page-bundle.plan.md
 - [x] 725e7e060 feat(driver-pi): expose bounded PDF page rendering for visual inspection
-- [ ] feat(process): support bounded stdin in command capture
-- [ ] feat(driver-pi): publish page Markdown bundles with optional PNG companions
-- [ ] docs(driver-pi): guide page transcription and selective image retention
+- [x] 186171b2b feat(process): support bounded stdin in command capture
+- [x] f627800ee feat(driver-pi): publish page Markdown bundles with optional PNG companions
+- [x] c0ab1e12d docs(driver-pi): guide page transcription and selective image retention
 
 ## Need
 
 A speech draft pairs passages with margin notes in a table. Recognizing every word is not enough if the reader cannot tell which note belongs to which passage. Pi should be able to look at the page, record its reading as Markdown, and keep a visual reference beside the text when asked. The operator should not have to run Poppler and relay a temporary path.
 
-The reported session said the PDF read produced no usable text. Without its tool trace we cannot say OCR ran, failed, or was skipped. The capability gap is independently visible in the driver:
-
-- `code/sys.driver/driver-pi/src/m.core/m.extension/m.ocr/tmpl/u.run.ts` already renders each requested page with `pdftoppm`, passes the PNG to Tesseract, returns text, and cleans up the temporary directory.
-- The adjacent `tmpl/t.ts` declares text-only result content and no project write roots in the OCR policy. Returning an image and publishing files are distinct changes; neither follows from OCR being enabled.
+The reported session said the PDF read produced no usable text. Without its tool trace we cannot
+say OCR ran, failed, or was skipped. The original driver could render a private PNG for Tesseract,
+return text, and clean up the temporary directory, but could not return the image or publish files.
+Those capabilities remain distinct: enabling OCR does not grant a writable destination or copy
+permission.
 
 ## The artifact
 
@@ -103,11 +104,11 @@ A reading call and a later publication call may take separate snapshots. They mu
 2. **Return a receipt with the page result.** Include a short, machine-copyable receipt in model-visible content, not just host `details`. Bind the full digest, one-based physical page, and reading mode to a driver-issued token (e.g. a MAC with a per-extension-instance memory-only key). No per-page registry or durable secret. Issue it only for a complete single-page result, never on cancellation, failed capture, or truncated OCR. A receipt identifies the source used by the driver; it does not prove the model saw an image, that a page was blank, that Markdown is correct, or that a copy was authorized. Image blocking remains authoritative.
 3. **Publish once.** Given the requested physical pages and one Markdown/receipt pair per page, first admit the destination and whole-source copy. Re-admit and snapshot the PDF once. Verify every receipt's authenticity, digest and page against this snapshot and selection; reject missing, duplicate, mixed, altered, or stale receipts. On mismatch publish nothing and request a new reading. Use those verified bytes for `source.pdf` and every requested render; never copy from the external path after checking its digest. Meter the source, UTF-8 Markdown and retained PNGs against a finite aggregate export budget before promotion. Discard an unpublished stage on error or cancellation; report cleanup separately from publication. Restart invalidates receipts, not previously published bundles.
 
-**Permission and implementation boundary (source-checked, not a runtime proof).** `resolveRun` already supplies `resolveExtensions` with the sandbox filesystem policy separately from OCR preflight. The OCR policy currently carries read roots, protected roots and private OCR scratch, **not** publication authority. Give only the publisher the already-resolved destination restrictions and copy switch; do not infer them from OCR enablement, widen exact-file grants to parent directories, enable ZIP, or change profile YAML or child permissions. A denied whole-source copy refuses a bundle even when PNG-only export to that destination is authorized. Fail closed where a safe source snapshot or destination cannot be admitted under the existing grants.
+**Permission and implementation boundary.** `resolveRun` supplies `resolveExtensions` with the sandbox filesystem policy separately from OCR preflight. Publication uses the launcher-resolved writable directories and copy switch; it does not infer them from OCR enablement, widen exact-file grants to parent directories, enable ZIP, or change profile YAML or child permissions. A denied whole-source copy refuses a bundle even when PNG-only export to that destination is authorized. Publication fails closed where a safe source snapshot or destination cannot be admitted under the existing grants.
 
 The ZIP reader's `Snapshot.file` demonstrates a stable, capped read beneath an admitted directory. `Hash.sha256` accepts owned bytes. Use `Process.capture` from the preceding item for receipt-mode stdin and bounded PNG stdout. Keep the generated extension self-contained; bundle the needed primitives rather than relying on ambient imports or a shell. For fresh directories, use the Rooted stage/lease/promotion contract under an admitted writable directory, as in cooperative ZIP extraction. Directory race protection covers cooperating writers only. For a loose PNG or a missing companion, use Rooted's no-replace `File.publish`; never stage or replace the existing bundle. No private stage remains open waiting for the model.
 
-**Required implementation proofs (not run by this planning pass):**
+**Implementation proof requirements:**
 
 - Read physical page 2 by each route (visual and OCR). Replace the input at the same path before publication, including a same-length replacement: both old receipts must yield **no bundle**. With unchanged bytes, verify the published source byte-for-byte and the page association. Mutate the external path after the publication snapshot: neither the source copy nor its companion may switch versions.
 - In a generated host, prove the real Poppler tools consume the bounded input bytes, the model can return the receipt, and publication accepts the untouched receipt. Reject an edited page/digest, duplicate or absent page, another extension instance's token, and a truncated OCR result. A blocked image plus a text receipt must not be reported as a visual reading.
@@ -115,6 +116,13 @@ The ZIP reader's `Snapshot.file` demonstrates a stable, capped read beneath an a
 
 Proof: compare the exact inventories for inspection alone, a loose PNG, default Markdown extraction, and selective or all-page image retention. Verify the source bytes. Correct `0012.md`, then insert a cover in the external input. A second extraction to the old name must leave every byte untouched. Adding the missing `0012.md.png` must show page 12 of the bundled source, not the shifted page in the external input; all previous files must remain byte-identical. Repeat the add against the occupied PNG: refuse without replacement. Cancel a fresh extraction after one page, deny copy authority, or occupy the target just before publication: no partial bundle or replaced target.
 
+**Manual publication acceptance: PASS.** In the normal `canon` profile, Pi read physical page 2 of `01.pdf` visually and published it with Markdown and a PNG. The Markdown and PNG agreed on Passage A → Note X. Pi read physical page 2 of `02.pdf` via OCR and published Markdown without a PNG or a claimed visual pairing. Both bundles contained only the expected files, and `cmp` confirmed both whole-source copies were byte-identical. With **Block images** on in a fresh conversation, Pi reported that no image reached it and did not claim a pairing despite the terminal preview. The operator restored the setting. The prepared PDF artifact matched a fresh build.
+
 ## Transcription: record what each page shows
 
 Example: `0012.md` can record `Printed 9, bottom row: “Seed trays”; margin: “Move indoors …”`. If physical page 13 was also inspected, `0013.md` can record `Printed 10, top margin: “… before frost”; apparent continuation of “Seed trays” on physical 12; quantity: [illegible]`. If page 13 was not inspected, note that limit on page 12 instead of completing the sentence. A reader must be able to check the pixels and correct either note without regenerating an image.
+
+**Help verification: PASS.** `prep:help` regenerated the shipped help without rebuilding PDF or ZIP
+runtime artifacts. The driver help and DSL suites passed 15 steps against that bundle, covering
+chapter loading, terminal output, and skill Markdown rendering. The authored chapter passed the
+100-column check.
