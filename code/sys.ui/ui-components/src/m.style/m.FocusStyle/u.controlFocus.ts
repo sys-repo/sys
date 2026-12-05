@@ -5,6 +5,7 @@ import { outline } from './u.outline.ts';
 export const focusInk = {
   attribute: 'data-sys-focus-ink',
   anchor: '--sys-focused-control',
+  insetInline: 'calc(anchor(self-start, 0px) - 0.1875em) calc(anchor(self-end, 0px) - 0.1875em)',
 } as const;
 
 /** The root owns native focus. Its optional, out-of-flow decoration owns no caller layout. */
@@ -43,8 +44,9 @@ function registerBox(focus: string, prefix: `--${string}`, underlined: boolean) 
     display: 'block',
     position: 'absolute',
     positionAnchor: focusInk.anchor,
-    // When the control is itself the containing block, its edges are the zero-inset fallback.
-    insetInline: 'calc(anchor(start, 0px) - 0.1875em) calc(anchor(end, 0px) - 0.1875em)',
+    // Match the control’s inline direction, not the containing block’s. A control
+    // that is itself the containing block still uses the zero-inset fallback.
+    insetInline: focusInk.insetInline,
     insetBlockStart: `calc(anchor(start, 0px) + ${trim})`,
     insetBlockEnd: `calc(anchor(end, 0px) + ${trim} - ${underlined ? 2 : 0}px)`,
     pointerEvents: 'none',

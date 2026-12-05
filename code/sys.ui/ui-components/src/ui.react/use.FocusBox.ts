@@ -9,6 +9,7 @@ export function useFocusBox(enabled: boolean) {
   const ref = useCallback((el: HTMLElement | null) => {
     const view = el?.ownerDocument.defaultView;
     if (!el || !view?.CSS?.supports('inset-block-start: anchor(start, 0px)')) return;
+    if (!view.CSS.supports('inset-inline', focusInk.insetInline)) return;
     const colors = view.matchMedia('(forced-colors: none)');
     let frame = 0;
     let previous: Box;

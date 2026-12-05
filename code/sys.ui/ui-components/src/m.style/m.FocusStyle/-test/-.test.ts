@@ -33,11 +33,13 @@ describe('FocusStyle', () => {
     });
   });
 
-  it('compact ink inherits the focused control’s stroke style but not its suppressed width', () => {
+  it('compact ink follows the control’s inline direction and retains its stroke', () => {
     const target = controlFocus('--example-control')({});
     const selector = `.${target.class}:focus-visible > [${focusInk.attribute}]`;
     const rule = Style.Dom.stylesheet().rules.items.find((item) => item.selector === selector);
     expect(rule?.style).to.include({
+      insetInline:
+        'calc(anchor(self-start, 0px) - 0.1875em) calc(anchor(self-end, 0px) - 0.1875em)',
       outlineStyle: 'inherit',
       outlineWidth: 'var(--example-control-width)',
     });
