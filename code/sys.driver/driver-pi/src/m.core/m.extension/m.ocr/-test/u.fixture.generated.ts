@@ -18,25 +18,17 @@ export function ocrExecutables(): t.PiOcrExtension.Dependency.Executables {
   };
 }
 
-/** A successful process exit with a pipe that fails after delivering its prefix. */
+/** Process owns stream failure ordering. The driver interprets this terminal capture result. */
 export function interruptedStdout(prefix: Uint8Array) {
-  let delivered = false;
+  const error = new Error('Interrupted stdout.');
   return {
-    stdout: new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (delivered) controller.error(new Error('Interrupted stdout.'));
-        else {
-          controller.enqueue(prefix);
-          delivered = true;
-        }
-      },
-    }),
-    stderr: new ReadableStream<Uint8Array>({ start: (controller) => controller.close() }),
-    status: Promise.resolve({ code: 0 }),
-    kill() {
-      throw new Error('Unexpected termination.');
-    },
-  };
+    outcome: 'failed', code: 0, success: false, signal: null,
+    status: { code: 0, success: true, signal: null },
+    stdout: prefix, stderr: new Uint8Array(), text: { stdout: new TextDecoder().decode(prefix), stderr: '' },
+    stdoutTruncated: false, stderrTruncated: false,
+    termination: { reason: 'failure', actions: [], forceTimedOut: false },
+    failures: [{ phases: ['stdout:read'], error }], error,
+  } as const;
 }
 
 export async function importGenerated(path: t.StringPath): Promise<GeneratedOcrTestModule> {

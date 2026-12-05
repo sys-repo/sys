@@ -1,4 +1,6 @@
 import { describe, expect, Fs, it, Str } from '../common.ts';
+import { Ocr } from '../../src/m.core/m.extension/m.ocr/mod.ts';
+import { importGenerated, ocrExecutables } from '../../src/m.core/m.extension/m.ocr/-test/u.fixture.generated.ts';
 import { runDenoCommand } from '../../src/m.core/m.extension/m.ocr/tmpl/u.command.ts';
 
 // Test the actual producer and pipe owners under the existing deno-only process grant.
@@ -14,6 +16,27 @@ describe('PDF binary command capture', () => {
     expect(binary.code).to.eql(0);
     expect(binary.stdout).to.eql('');
     expect(binary.stdoutBytes).to.eql(expected);
+  });
+
+  it('streams the admitted bytes through the generated extension, not just its source module', async () => {
+    const cwd = (await Fs.makeTempDir({ dir: '.tmp', prefix: 'pdf-generated.' })).absolute;
+    try {
+      const policy = Ocr.resolveExtensionPolicy({
+        cwd: { invoked: cwd, git: cwd }, policy: Ocr.Resolve.policy({ pdf: { enabled: true } }), executables: ocrExecutables(),
+      });
+      const mod = await importGenerated((await Ocr.write({ cwd, policy })).path);
+      const bytes = new Uint8Array([0, 255, 1, 128]);
+      const child = Fs.join(cwd, 'echo.ts');
+      await Fs.write(child, "import { stdin, stdout } from 'node:process'; stdin.pipe(stdout);", { throw: true });
+      const result = await mod.__ocrPdfTest.runDenoCommand({
+        cmd: 'deno', args: ['run', '--no-config', '--no-prompt', child], stdin: bytes,
+        timeoutMs: 5000, binaryStdout: true, maxStdoutBytes: bytes.length, maxStderrBytes: 1024,
+      });
+      expect(result.stderr).to.eql('');
+      expect(result.stdoutBytes).to.eql(bytes);
+    } finally {
+      await Fs.remove(cwd);
+    }
   });
 
   it('settles a live producer and drops partial output on overflow and timeout', async () => {

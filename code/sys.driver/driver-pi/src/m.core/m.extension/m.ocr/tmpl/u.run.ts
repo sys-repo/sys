@@ -10,7 +10,12 @@ import {
 import { resolvePath } from './u.path.ts';
 import { formatOcrText, textBlock, toError, toErrorMessage } from './u.result.ts';
 
-export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResult> {
+import { Num } from './common.ts';
+import { renderPage } from './u.inspect.ts';
+import { publishFile } from './u.publish.fs.ts';
+import { checkWork, type Receipts, snapshotReading } from './u.receipt.ts';
+
+export async function runOcrPdfWithCommand(input: OcrRunInput & { receipts?: Receipts }): Promise<ToolResult> {
   const policy = input.policy;
   const command = input.command ?? runDenoCommand;
   const cleanupTemp = input.cleanup ?? cleanupTempDir;
@@ -37,6 +42,11 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
   const language = resolveLanguage(input.params.language, policy.pdf);
   if (!language.ok) return toError(requested, undefined, language.reason);
 
+  const deadline = Date.now() + policy.pdf.timeoutMs;
+  const { receipt, pageStart, pageEnd } = input.params;
+  if (receipt && (!input.receipts || !Num.Is.safeInt(pageStart) || pageStart < 1 || pageStart > 2147483647 || pageEnd !== pageStart)) {
+    return toError(requested, undefined, 'A receipt requires one explicit identical pageStart and pageEnd.');
+  }
   let source: Awaited<ReturnType<typeof guardInput>>;
   try {
     source = await guardInput({ requested, cwd: input.cwd, policy });
@@ -45,27 +55,26 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
   }
   if (!source.ok) return toError(source.requested, source.resolved, source.reason);
 
-  const deadline = Date.now() + policy.pdf.timeoutMs;
-  const pdfinfo = await runBudgetedCommand({
-    label: 'pdfinfo',
-    cmd: policy.executables.pdfinfo,
-    args: [source.resolved],
-    deadline,
-    policy,
-    command,
-    signal,
-  });
-  if (!pdfinfo.ok) {
-    return toError(source.requested, source.resolved, pdfinfo.reason, pdfinfo.substrate, policy);
+  let snapshot: Awaited<ReturnType<typeof snapshotReading>> | undefined;
+  try {
+    if (receipt) snapshot = await snapshotReading(source, deadline, signal);
+  } catch (error) {
+    return toError(requested, source.resolved, toErrorMessage(error));
   }
-
-  const pagesTotal = parsePdfInfoPages(pdfinfo.output.stdout);
-  if (pagesTotal === undefined) {
-    return toError(
-      source.requested,
-      source.resolved,
-      'pdfinfo could not determine a PDF page count.',
-    );
+  const budget = { deadline, policy, command, signal, budgetName: 'OCR' };
+  let pagesTotal: number;
+  let receiptPng: Uint8Array | undefined;
+  if (snapshot && pageStart) {
+    const image = await renderPage(budget, pageStart, '-', snapshot.bytes);
+    if (!image.ok) return toError(requested, source.resolved, image.reason);
+    pagesTotal = image.pages;
+    receiptPng = image.png;
+  } else {
+    const info = await runBudgetedCommand({ ...budget, label: 'pdfinfo', cmd: policy.executables.pdfinfo, args: [source.resolved] });
+    if (!info.ok) return toError(requested, source.resolved, info.reason, info.substrate, policy);
+    const count = parsePdfInfoPages(info.output.stdout);
+    if (!count || info.output.stdoutTruncated) return toError(requested, source.resolved, 'pdfinfo could not determine a PDF page count.');
+    pagesTotal = count;
   }
 
   const range = resolvePageRange(input.params, pagesTotal, policy.pdf.maxPages);
@@ -93,28 +102,14 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
       const prefix = resolvePath(tmpDir, `page-${page}`);
       const image = `${prefix}.png`;
 
-      const render = await runBudgetedCommand({
-        label: 'pdftoppm',
-        cmd: policy.executables.pdftoppm,
-        args: [
-          '-r',
-          String(policy.pdf.dpi),
-          '-f',
-          String(page),
-          '-l',
-          String(page),
-          '-singlefile',
-          '-png',
-          source.resolved,
-          prefix,
-        ],
-        deadline,
-        policy,
-        command,
-        signal,
-      });
-      if (!render.ok) {
-        return toError(source.requested, source.resolved, render.reason, render.substrate, policy);
+      if (receiptPng) {
+        await publishFile(tmpDir, `page-${page}.png`, receiptPng, signal);
+      } else {
+        const render = await runBudgetedCommand({
+          ...budget, label: 'pdftoppm', cmd: policy.executables.pdftoppm,
+          args: ['-r', String(policy.pdf.dpi), '-f', String(page), '-l', String(page), '-singlefile', '-png', source.resolved, prefix],
+        });
+        if (!render.ok) return toError(requested, source.resolved, render.reason, render.substrate, policy);
       }
 
       const ocr = await runBudgetedCommand({
@@ -169,10 +164,18 @@ export async function runOcrPdfWithCommand(input: OcrRunInput): Promise<ToolResu
     ...(cleanup ? { cleanup } : {}),
   };
 
-  return {
-    content: [textBlock(formatOcrText(details, text))],
-    details,
-  };
+  const content = [textBlock(formatOcrText(details, text))];
+  if (snapshot && input.receipts && !truncated) {
+    try {
+      checkWork(deadline, signal);
+      const token = await input.receipts.issue(snapshot.digest, range.value.pageStart, 'ocr');
+      checkWork(deadline, signal);
+      content.push(textBlock(`Receipt: ${token}`));
+    } catch (error) {
+      return toError(requested, source.resolved, toErrorMessage(error));
+    }
+  }
+  return { content, details };
 }
 
 function appendPageSeparator(existing: string, pageText: string) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '../../../../-test.ts';
 import { Fs, type t } from '../common.ts';
 import { Ocr } from '../mod.ts';
+import { captureOutput } from '../tmpl/u.command.ts';
 import {
   commandCaps,
   importGenerated,
@@ -82,7 +83,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
         policy: Ocr.Resolve.policy({ pdf: { enabled: true, maxChars: 100 } }),
         executables: ocrExecutables(),
       });
-      const { captureCommand, runOcrPdfWithCommand } =
+      const { runOcrPdfWithCommand } =
         (await importGenerated((await Ocr.write({ cwd, policy })).path)).__ocrPdfTest;
       const prefix = new TextEncoder().encode('partial text');
       const result = await runOcrPdfWithCommand({
@@ -94,7 +95,7 @@ describe(`Pi: OCR extension / generated ocr_pdf runtime`, () => {
           }
           if (input.cmd === '/ocr/bin/pdftoppm') return { code: 0, stdout: '', stderr: '' };
           if (input.cmd === '/ocr/bin/tesseract') {
-            return await captureCommand(input, interruptedStdout(prefix));
+            return captureOutput(input, interruptedStdout(prefix));
           }
           return { code: 127, stdout: '', stderr: `unexpected command: ${input.cmd}` };
         },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '../../../../-test.ts';
 import { Fs, type t } from '../common.ts';
 import { Ocr } from '../mod.ts';
+import { captureOutput } from '../tmpl/u.command.ts';
 import type { CommandRunner } from '../tmpl/t.ts';
 import { importGenerated, interruptedStdout, ocrExecutables } from './u.fixture.generated.ts';
 
@@ -41,7 +42,6 @@ async function fixture() {
     source,
     policy,
     run,
-    captureCommand: mod.__ocrPdfTest.captureCommand,
     async [Symbol.asyncDispose]() {
       await Fs.remove(cwd);
     },
@@ -145,8 +145,8 @@ describe('Pi: generated PDF visual inspection', () => {
     await using f = await fixture();
     const prefix = new TextEncoder().encode(METADATA);
     const result = await f.run({
-      command: (input) =>
-        input.binaryStdout ? never() : f.captureCommand(input, interruptedStdout(prefix)),
+      command: async (input) =>
+        input.binaryStdout ? never() : captureOutput(input, interruptedStdout(prefix)),
     });
     expect(result.details.ok ? '' : result.details.reason).to.contain('complete page metadata');
   });
@@ -157,7 +157,7 @@ describe('Pi: generated PDF visual inspection', () => {
     const result = await f.run({
       command: async (input) => {
         if (!input.binaryStdout) return await command()(input);
-        const captured = await f.captureCommand(input, interruptedStdout(prefix));
+        const captured = captureOutput(input, interruptedStdout(prefix));
         expect(captured.code).to.eql(0);
         expect(captured.stdout).to.eql('');
         expect(captured.stdoutBytes).to.eql(undefined);

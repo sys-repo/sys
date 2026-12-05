@@ -56,9 +56,10 @@ export function policy(
 /** Resolve the registered tool names enabled by this policy. */
 export function toolNames(policy: t.PiOcrExtension.Extension.Policy) {
   if (!policy.pdf.enabled) return [] as const;
-  return policy.executables.tesseract
-    ? ['inspect_pdf_page', 'ocr_pdf'] as const
-    : ['inspect_pdf_page'] as const;
+  const publication = policy.publication?.writeRoots.length
+    ? ['export_pdf_page_png', 'add_pdf_page_companion', ...(policy.publication.copy ? ['publish_pdf_bundle' as const] : [])] as const
+    : [] as const;
+  return ['inspect_pdf_page', ...publication, ...(policy.executables.tesseract ? ['ocr_pdf' as const] : [])] as const;
 }
 
 /**

@@ -49,7 +49,6 @@ describe(`Pi: OCR extension / write`, () => {
       expect(modText).to.contain('"pdftoppm": "/ocr/bin/pdftoppm"');
       expect(modText).to.contain('"tesseract": "/ocr/bin/tesseract"');
       expect(modText).to.contain('"maxChars": 1234');
-      expect(commandText).to.contain('new Deno.Command');
       expectStandaloneGeneratedExtension(generatedText);
       expect(modText).not.to.contain('__OCR_POLICY__');
     } finally {

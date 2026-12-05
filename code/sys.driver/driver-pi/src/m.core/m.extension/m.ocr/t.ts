@@ -146,6 +146,12 @@ export declare namespace PiOcrExtension {
       readonly readRoots: readonly t.StringPath[];
       /** Paths and descendants `ocr_pdf.path` must refuse. */
       readonly protectedRoots: readonly t.StringPath[];
+      /** Separate sandbox authority for publication. Absent for read-only extension consumers. */
+      readonly publication?: {
+        readonly writeRoots: readonly t.StringPath[];
+        readonly protectedRoots: readonly t.StringPath[];
+        readonly copy: boolean;
+      };
       /** Internal temporary root for rendered OCR page artifacts. */
       readonly tmpRoot: t.StringDir;
       /** Resolved PDF OCR policy. */

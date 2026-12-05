@@ -9,6 +9,7 @@ export const inspectPdfPageParameters = {
       type: 'string',
       description: 'Readable PDF path, relative to cwd or absolute inside a readable sandbox root.',
     },
+    receipt: { type: 'boolean', description: 'Return a source receipt for transcribing this page.' },
     page: {
       type: 'integer',
       minimum: 1,
@@ -16,6 +17,49 @@ export const inspectPdfPageParameters = {
     },
   },
 } as const satisfies JsonSchema;
+
+const path = { type: 'string', description: 'Exact readable source PDF.' };
+const directory = { type: 'string', description: 'Existing authorized destination directory.' };
+const page = inspectPdfPageParameters.properties.page;
+
+export const pngParameters: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['path', 'page', 'directory'],
+  properties: { path, page, directory },
+};
+
+export const companionParameters: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bundle', 'page'],
+  properties: { bundle: { type: 'string' }, page },
+};
+
+const transcription: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['page', 'receipt', 'markdown'],
+  properties: {
+    page,
+    receipt: { type: 'string' },
+    markdown: { type: 'string' },
+    keepPng: { type: 'boolean' },
+  },
+};
+
+export const bundleParameters: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['path', 'directory', 'copyWholeSource', 'selection', 'pages'],
+  properties: {
+    path,
+    directory,
+    copyWholeSource: { type: 'boolean', description: 'True only when the entire PDF copy is authorized.' },
+    selection: { type: 'array', items: page },
+    pages: { type: 'array', items: transcription },
+  },
+};
 
 export const ocrPdfParameters = {
   type: 'object',
@@ -27,6 +71,7 @@ export const ocrPdfParameters = {
       description:
         'Readable PDF path to OCR, relative to cwd or absolute inside a configured readable sandbox root.',
     },
+    receipt: { type: 'boolean', description: 'Request a receipt; set pageStart and pageEnd to the same physical page.' },
     pageStart: {
       type: 'integer',
       minimum: 1,

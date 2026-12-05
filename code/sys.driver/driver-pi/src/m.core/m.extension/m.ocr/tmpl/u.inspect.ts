@@ -1,4 +1,6 @@
 import type {
+  CommandRunner,
+  OcrPolicy,
   ImageBlock,
   InspectPdfPageDetails,
   InspectPdfPageParams,
@@ -8,7 +10,8 @@ import type {
 } from './t.ts';
 import { runBudgetedCommand, runDenoCommand } from './u.command.ts';
 import { guardExecutables, guardInput, parsePdfInfoPages } from './u.guard.ts';
-import { textBlock } from './u.result.ts';
+import { textBlock, toErrorMessage } from './u.result.ts';
+import { checkWork, type Receipts, snapshotReading } from './u.receipt.ts';
 
 const MAX_EDGE = 4096;
 const MAX_PNG_BYTES = 4 * 1024 * 1024;
@@ -20,6 +23,7 @@ export async function inspectPdfPage(
   input: Pick<OcrRunInput, 'cwd' | 'policy' | 'command' | 'signal'> & {
     readonly params: InspectPdfPageParams;
     readonly acceptsImages: boolean;
+    readonly receipts?: Receipts;
   },
 ): Promise<ToolResult<InspectPdfPageDetails, TextBlock | ImageBlock>> {
   const { params, policy, signal } = input;
@@ -50,12 +54,41 @@ export async function inspectPdfPage(
     command: input.command ?? runDenoCommand,
     budgetName: 'PDF inspection',
   };
+  try {
+    if (params.receipt && !input.receipts) return fail('Page receipts are unavailable.');
+    const snapshot = params.receipt ? await snapshotReading(source, deadline, signal) : undefined;
+    const result = await renderPage(budget, page, snapshot ? '-' : source.resolved, snapshot?.bytes, { attach: true });
+    if (!result.ok) return fail(result.reason);
+    const { png, size } = result;
+    const content: (ImageBlock | TextBlock)[] = [{ type: 'image', mimeType: 'image/png', data: png.toBase64() }];
+    if (snapshot && input.receipts) {
+      const receipt = await input.receipts.issue(snapshot.digest, page, 'visual');
+      content.push(textBlock(`Receipt: ${receipt}`));
+    }
+    checkWork(deadline, signal);
+    return { content, details: { ok: true, page, ...size } };
+  } catch (error) {
+    return fail(toErrorMessage(error));
+  }
+}
+
+type Budget = { deadline: number; policy: OcrPolicy; signal?: AbortSignal; command: CommandRunner; budgetName: string };
+
+export async function renderPage(
+  budget: Budget, page: number, path: string, stdin?: Uint8Array,
+  options: { attach?: boolean; remainingBytes?: number } = {},
+) {
+  const maxBytes = Math.min(MAX_PNG_BYTES, options.remainingBytes ?? MAX_PNG_BYTES);
+  const { policy, deadline, signal } = budget;
+  const { pdfinfo, pdftoppm } = policy.executables;
+  const fail = (reason: string) => ({ ok: false as const, reason });
   const selection = ['-f', String(page), '-l', String(page)];
   const info = await runBudgetedCommand({
     ...budget,
     label: 'pdfinfo',
     cmd: pdfinfo,
-    args: [...selection, source.resolved],
+    args: [...selection, path],
+    stdin,
   });
   if (!info.ok) return fail(info.reason);
   const pages = parsePdfInfoPages(info.output.stdout);
@@ -77,26 +110,22 @@ export async function inspectPdfPage(
     ...budget,
     label: 'pdftoppm',
     cmd: pdftoppm,
-    args: [...selection, '-cropbox', '-scale-to', String(scale), '-singlefile', '-png', source.resolved],
-    binaryStdout: { maxBytes: MAX_PNG_BYTES },
+    args: [...selection, '-cropbox', '-scale-to', String(scale), '-singlefile', '-png', path],
+    stdin,
+    binaryStdout: { maxBytes },
   });
   if (!render.ok) return fail(render.reason);
   if (signal?.aborted) return fail('inspect_pdf_page was cancelled.');
   if (Date.now() >= deadline) return fail('PDF inspection exceeded its timeout budget.');
 
   const png = render.output.stdoutBytes;
-  if (!png || png.length > MAX_PNG_BYTES) return fail('Missing or oversized PNG output.');
-  if (4 * Math.ceil(png.length / 3) > MAX_ATTACHMENT_BYTES) {
+  if (!png || png.length > maxBytes) return fail('Missing or oversized PNG output.');
+  if (options.attach && 4 * Math.ceil(png.length / 3) > MAX_ATTACHMENT_BYTES) {
     return fail(`PNG would exceed the ${MAX_ATTACHMENT_BYTES}-byte attachment limit.`);
   }
   const size = pngSize(png);
   if (!size) return fail('Poppler did not deliver a complete, bounded PNG.');
-  const data = png.toBase64();
-  if (Date.now() >= deadline) return fail('PDF inspection exceeded its timeout budget.');
-  return {
-    content: [{ type: 'image', mimeType: 'image/png', data }],
-    details: { ok: true, page, ...size },
-  };
+  return { ok: true as const, png, size, pages };
 }
 
 function renderEdge(stdout: string, page: number, dpi: number) {

@@ -1,4 +1,5 @@
 import type {
+  CommandRunner,
   ExtensionApi,
   ImageBlock,
   InspectPdfPageDetails,
@@ -10,7 +11,9 @@ import type {
   OcrRunTestInput,
   TextBlock,
 } from './t.ts';
-import { captureCommand, runDenoCommand } from './u.command.ts';
+import { registerPublications } from './u.register.publish.ts';
+import { createReceipts } from './u.receipt.ts';
+import { runDenoCommand } from './u.command.ts';
 import { guardInput, parsePdfInfoPages, resolvePageRange } from './u.guard.ts';
 import { inspectPdfPage } from './u.inspect.ts';
 import { runOcrPdfWithCommand } from './u.run.ts';
@@ -20,7 +23,12 @@ declare const __OCR_POLICY__: OcrPolicy;
 const POLICY: OcrPolicy = __OCR_POLICY__;
 
 export default function ocr(pi: ExtensionApi) {
+  register(pi, runDenoCommand);
+}
+
+function register(pi: ExtensionApi, command: CommandRunner) {
   if (!POLICY.pdf.enabled) return;
+  const receipts = createReceipts();
 
   pi.registerTool<InspectPdfPageParams, InspectPdfPageDetails, ImageBlock | TextBlock>({
     name: 'inspect_pdf_page',
@@ -39,12 +47,15 @@ export default function ocr(pi: ExtensionApi) {
         params,
         cwd: ctx.cwd,
         acceptsImages: ctx.model?.input.includes('image') === true,
+        command,
+        receipts,
         policy: POLICY,
         signal,
       });
     },
   });
 
+  registerPublications(pi, POLICY, receipts, command);
   if (!POLICY.executables.tesseract) return;
   pi.registerTool<OcrPdfParams, OcrPdfDetails>({
     name: 'ocr_pdf',
@@ -66,7 +77,8 @@ export default function ocr(pi: ExtensionApi) {
         params,
         cwd: ctx.cwd,
         policy: POLICY,
-        command: runDenoCommand,
+        command,
+        receipts,
         signal,
       });
     },
@@ -83,6 +95,6 @@ export const __ocrPdfTest = {
     return runOcrPdfWithCommand({ ...input, policy: input.policy ?? POLICY } as OcrRunInput);
   },
   inspectPdfPage,
-  captureCommand,
+  register,
   runDenoCommand,
 } as const;

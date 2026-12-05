@@ -38,6 +38,7 @@ export type JsonSchema = {
   readonly required?: readonly string[];
   readonly properties?: Record<string, JsonSchema>;
   readonly minimum?: number;
+  readonly items?: JsonSchema;
   readonly description?: string;
 };
 
@@ -45,6 +46,7 @@ export type OcrPolicy = {
   readonly readRoots: readonly string[];
   readonly protectedRoots: readonly string[];
   readonly tmpRoot: string;
+  readonly publication?: { readonly writeRoots: readonly string[]; readonly copy: boolean; readonly protectedRoots: readonly string[] };
   readonly pdf: OcrPdfPolicy;
   readonly executables: OcrExecutables;
   readonly installCommand: OcrInstallCommand;
@@ -77,6 +79,7 @@ export type OcrPdfParams = {
   readonly pageStart?: number;
   readonly pageEnd?: number;
   readonly language?: string;
+  readonly receipt?: boolean;
 };
 
 export type OcrPdfSuccessDetails = {
@@ -115,6 +118,7 @@ export type ImageBlock = {
 };
 
 export type InspectPdfPageParams = {
+  readonly receipt?: boolean;
   readonly path: string;
   readonly page: number;
 };
@@ -140,6 +144,7 @@ export type CommandInput = {
   readonly maxStderrBytes: number;
   /** Capture raw stdout and stop the producer if it exceeds the cap. */
   readonly binaryStdout?: true;
+  readonly stdin?: Uint8Array;
   readonly signal?: AbortSignal;
 };
 
@@ -150,6 +155,8 @@ export type CommandOutput = {
   readonly stdoutBytes?: Uint8Array;
   /** Binary stdout read failed; no bytes are delivered. */
   readonly stdoutFailed?: boolean;
+  /** Independent process/pipe failures, with owner phase names. */
+  readonly captureFailure?: string;
   readonly timedOut?: boolean;
   readonly cancelled?: boolean;
   readonly failedToStart?: boolean;
