@@ -1,6 +1,6 @@
 {
   "name": "@sys/testing",
-  "version": "0.0.349",
+  "version": "0.0.350",
   "license": "MIT",
   "x-sys": {
     "ci": {
@@ -115,4 +115,3 @@
     }
   }
 }
-

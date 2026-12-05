@@ -1,4 +1,4 @@
-import { Vite } from 'jsr:@sys/driver-vite@0.0.486';
+import { Vite } from 'jsr:@sys/driver-vite@0.0.487';
 
 const workspace = `${import.meta.dirname ?? '.'}/deno.json`;
 

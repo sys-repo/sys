@@ -1,6 +1,6 @@
 {
   "name": "@sys/process",
-  "version": "0.0.327",
+  "version": "0.0.328",
   "license": "MIT",
   "tasks": {
     "test": "deno task test:unit && deno task test:process && deno task test:retention",
@@ -39,4 +39,3 @@
     "test-retention": {}
   }
 }
-

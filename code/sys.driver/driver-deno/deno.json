@@ -1,6 +1,6 @@
 {
   "name": "@sys/driver-deno",
-  "version": "0.0.413",
+  "version": "0.0.414",
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
@@ -46,4 +46,3 @@
     }
   }
 }
-

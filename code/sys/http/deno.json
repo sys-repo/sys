@@ -1,6 +1,6 @@
 {
   "name": "@sys/http",
-  "version": "0.0.339",
+  "version": "0.0.340",
   "license": "MIT",
   "tasks": {
     "dry": "deno publish --allow-dirty --dry-run",
@@ -74,4 +74,3 @@
     "file-bytes-entry": {}
   }
 }
-

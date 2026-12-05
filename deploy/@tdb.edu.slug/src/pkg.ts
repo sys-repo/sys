@@ -15,5 +15,5 @@ import type { Pkg } from '@sys/types';
  */
 export const pkg: Readonly<Pkg> = Object.freeze({
   name: '@tdb/edu-slug',
-  version: '0.0.192',
+  version: '0.0.193',
 });

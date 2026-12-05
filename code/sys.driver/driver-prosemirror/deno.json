@@ -1,6 +1,6 @@
 {
   "name": "@sys/driver-prosemirror",
-  "version": "0.0.286",
+  "version": "0.0.287",
   "license": "MIT",
   "tasks": {
     "dev": "deno run -A   ./-scripts/task.vite.ts --cmd=dev    --in=./src/index.html",
@@ -49,4 +49,3 @@
     }
   }
 }
-
