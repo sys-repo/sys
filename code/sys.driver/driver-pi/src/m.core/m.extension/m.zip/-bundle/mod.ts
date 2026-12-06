@@ -86,7 +86,7 @@ async function bundle(kind: t.Kind, mode: t.Mode): Promise<t.Artifact> {
       '-bundle',
       kind === 'read' ? 'artifact.json' : 'artifact.extract.json',
     );
-    const prepared = Json.stringify(artifact, 2);
+    const prepared = `${Json.stringify(artifact, 2)}\n`;
     if (mode === 'check') {
       if (await readText(target) !== prepared) {
         throw new Error(

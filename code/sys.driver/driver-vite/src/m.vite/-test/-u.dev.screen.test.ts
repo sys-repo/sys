@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import {
   c,
   Cli,
@@ -11,6 +12,7 @@ import {
   Time,
 } from '../../-test.ts';
 import { DevOutputLog } from '../u.dev/u.output.ts';
+import { READY_LAYOUT, readyRowBudget } from '../u.dev/u.screen.layout.ts';
 import { DevScreen } from '../u.dev/u.screen.ts';
 import { paths, pkg, processEvent } from './u.fixture.dev.ts';
 
@@ -109,7 +111,7 @@ describe('DevScreen', () => {
       const href = 'http://127.0.0.1:1234/';
       const expected = Cli.Fmt.ServiceUrl.format(
         { href: href as t.StringUrl },
-        { origin: 'highlight' },
+        { origin: 'highlight', ipv4Loopback: 'exact' },
       );
       const raw = DevScreen.toString({
         identity: pkg(),
@@ -119,8 +121,28 @@ describe('DevScreen', () => {
         ...frame(80),
       });
 
-      expect(raw).to.include(expected);
-      expect(stripAnsi(raw)).to.include(stripAnsi(expected));
+      expect(raw).to.include(`${c.cyan('⦿')}  ${expected}`);
+    });
+
+    it('preserves empty URL delimiters without restoring user info to the ready display', () => {
+      const render = (url: string) =>
+        stripAnsi(DevScreen.toString({
+          identity: pkg(),
+          paths: paths(),
+          url,
+          lines: [],
+          ...frame(80),
+        }));
+      const origin = 'http://127.0.0.1:1234';
+      for (const suffix of ['/?', '/#', '/?#', '/?#section', '/?q=x#']) {
+        const href = `${origin}${suffix}`;
+        expect(render(href).split('\n').map((row) => row.trim())).to.include(`⦿  ${href}`);
+      }
+
+      const withUserInfo = render('http://fixture-user:fixture-pass@127.0.0.1:1234/?#');
+      expect(withUserInfo).to.include(`${origin}/`);
+      expect(withUserInfo).not.to.include('fixture-');
+      expect(withUserInfo).not.to.include('⦿');
     });
 
     it('renders one compound identity across startup, ready, and width pressure', () => {
@@ -177,7 +199,7 @@ describe('DevScreen', () => {
       const outputLine = rows.find((line) => line.includes('output')) ?? '';
 
       expectRowsBounded(text, width);
-      expect(urlLine.trim()).to.eql('http://localhost:12345/');
+      expect(urlLine.trim()).to.eql('⦿  http://localhost:12345/');
       expect(inputLine).to.include('src/');
       expect(inputLine).to.include('…');
       expect(inputLine).to.include('.html');
@@ -223,6 +245,27 @@ describe('DevScreen', () => {
       expect(text).to.include(' err  warn');
     });
 
+    it('marks a clipped URL only when a source cell survives', () => {
+      const render = (width: number) =>
+        DevScreen.toString({
+          identity: pkg(),
+          paths: paths(),
+          url: 'http://localhost:1234/',
+          lines: [],
+          ...frame(width),
+        });
+      const omitted = render(5);
+      const clipped = render(6);
+      const omission = c.dim(c.gray('…'));
+
+      expect(render(4)).not.to.include('⦿');
+      expect(stripAnsi(omitted).split('\n')).to.include('    …');
+      expect(omitted).not.to.include('⦿');
+      expect(omitted.split('\n')).to.include(`    ${omission}`);
+      expect(stripAnsi(clipped).split('\n')).to.include(' ⦿  h…');
+      expect(clipped.split('\n')).to.include(` ${c.cyan('⦿')}  h${omission}`);
+    });
+
     it('keeps startup and ready output physically bounded in tiny viewports', () => {
       for (const width of [0, 1, 8]) {
         for (const height of [0, 1, 2, 3, 4, 5]) {
@@ -246,6 +289,71 @@ describe('DevScreen', () => {
   });
 
   describe('ready frame', () => {
+    it('moves the footer handoff when only the preferred tail changes', () => {
+      const budget = { room: 6, wanted: 12, footerRows: 2 };
+      expectBudget({ ...budget, preferredTailRows: 2 }, { logRows: 4, showFooter: true });
+      expectBudget({ ...budget, preferredTailRows: 7 }, { logRows: 6, showFooter: false });
+    });
+
+    it('budgets against actual demand and actual footer cost', () => {
+      const budget = { room: 4, wanted: 12, footerRows: 2, preferredTailRows: 3 };
+      expectBudget({ ...budget, wanted: 2 }, { logRows: 2, showFooter: true });
+      expectBudget({ ...budget, wanted: 0 }, { logRows: 0, showFooter: true });
+      expectBudget({ ...budget, footerRows: 0 }, { logRows: 4, showFooter: false });
+      expectBudget({ ...budget, room: 0 }, { logRows: 0, showFooter: false });
+    });
+
+    it('shrinks the tail before hiding shortcuts without bringing older rows back', () => {
+      const width = 80;
+      const { preferredTailRows } = READY_LAYOUT;
+      const logLines = DevScreen.logLines(preferredTailRows + 3);
+      const output = DevOutputLog.create({ maxLines: logLines });
+      for (let current = 1; current <= logLines; current++) {
+        output.push(processEvent('stdout', `line-${current}\n`));
+      }
+      const lines = output.lines();
+      const render = (height: number) => {
+        const text = stripAnsi(DevScreen.toString({
+          identity: pkg(),
+          paths: paths(),
+          url: 'http://localhost:1234/',
+          lines,
+          logLines,
+          ...frame(width, height),
+        }));
+        const rows = text.split('\n');
+        return {
+          text,
+          log: rows.flatMap((row) => row.match(/\bline-\d+$/) ?? []),
+          footer: rows.at(-1)?.includes('open: o') ?? false,
+          dividers: rows.filter((row) => row === '┄'.repeat(width)).length,
+        };
+      };
+
+      const heights = Array.from({ length: logLines + 20 }, (_, index) => index + 1);
+      const grown = heights.map(render);
+      const handoff = grown.findIndex((frame) => frame.footer);
+      const withFooter = grown[handoff];
+      const withoutFooter = grown[handoff - 1];
+      const wanted = lines.map((line) => line.text);
+      const protectedTail = wanted.slice(Math.max(0, wanted.length - preferredTailRows));
+      expect(withFooter.log).to.eql(protectedTail);
+      expect(withoutFooter.log).to.eql(protectedTail);
+      expect(withFooter.text).to.include('quit: q');
+      expect(withoutFooter.text).to.not.include('quit: q');
+      expect(withFooter.dividers).to.eql(withoutFooter.dividers + 1);
+
+      const shrunk = [...heights].reverse().map(render);
+      expect(shrunk).to.eql([...grown].reverse());
+      expect(shrunk.at(0)?.log).to.eql(wanted);
+      expect(shrunk.at(-1)?.log).to.eql([]);
+      let previous = wanted;
+      for (const { log } of shrunk) {
+        expect(log).to.eql(previous.slice(Math.max(0, previous.length - log.length)));
+        previous = log;
+      }
+    });
+
     it('renders metadata followed by the configured visible-log tail', () => {
       const output = DevOutputLog.create({ maxLines: 5 });
       output.push(processEvent('stdout', 'one\n'));
@@ -295,37 +403,25 @@ describe('DevScreen', () => {
 
     it('contracts and re-expands the visible tail without deleting retained output', () => {
       const output = DevOutputLog.create({ maxLines: 10 });
-      for (let index = 1; index <= 5; index++) {
-        output.push(processEvent('stdout', `line-${index}\n`));
+      for (const text of ['L1', 'L2', 'L3', 'L4', 'L5']) {
+        output.push(processEvent('stdout', `${text}\n`));
       }
-      const render = (height: number) =>
-        stripAnsi(DevScreen.toString({
+      const render = (height: number) => {
+        const text = stripAnsi(DevScreen.toString({
           identity: pkg(),
           paths: paths(),
           url: 'http://localhost:1234/',
           lines: output.lines(),
-          logLines: 5,
-          ...frame(40, height),
+          ...frame(15, height),
         }));
+        return text.match(/\bL\d\b/g) ?? [];
+      };
 
-      const short = render(10);
-      const medium = render(11);
-      const tall = render(13);
-
-      expect(short).to.not.include('line-5');
-      expect(medium).to.not.include('line-4');
-      expect(medium).to.include('line-5');
-      expect(tall).to.not.include('line-2');
-      expect(tall).to.include('line-3');
-      expect(tall).to.include('line-4');
-      expect(tall).to.include('line-5');
-      expect(output.lines().map((line) => line.text)).to.eql([
-        'line-1',
-        'line-2',
-        'line-3',
-        'line-4',
-        'line-5',
-      ]);
+      expect(render(13)).to.eql(['L3', 'L4', 'L5']);
+      expect(render(10)).to.eql([]);
+      expect(render(11)).to.eql(['L5']);
+      expect(render(13)).to.eql(['L3', 'L4', 'L5']);
+      expect(output.lines().map((line) => line.text)).to.eql(['L1', 'L2', 'L3', 'L4', 'L5']);
     });
 
     it('switches the complete metadata rail at the narrow-width boundary', () => {
@@ -362,6 +458,10 @@ describe('DevScreen', () => {
             expect(outputLine.indexOf('output')).to.eql(metadataColumn);
           }
 
+          expect(startup).not.to.include('⦿');
+          expect(readyLines).to.include(
+            `${' '.repeat(metadataColumn - 3)}⦿  http://localhost:1234/`,
+          );
           expect(logLine).to.eql(` ${sequence}  out  line-${sequence}`);
           expect(readyLines[0].indexOf('0.0.0')).to.eql(width - '0.0.0'.length);
         }
@@ -432,10 +532,10 @@ describe('DevScreen', () => {
       const missing = renderRow(60, false);
       const clippedRows = [renderRow(24, true, true), renderRow(24, true)];
 
-      expect(missing).to.not.include('\x1b]8;;');
+      expect(missing).to.not.include(TerminalLink.prefix);
       expect(missing).to.include(c.gray(customPaths.app.outDir));
       for (const row of clippedRows) {
-        const label = hyperlinkLabel(row, directoryUrl);
+        const label = TerminalLink.label(row, directoryUrl);
         expect(label).to.not.eql(undefined);
         expect(stripAnsi(label ?? '')).to.include('…');
         expect(label?.startsWith('\x1b[4m\x1b[90m')).to.eql(true);
@@ -532,10 +632,10 @@ describe('DevScreen', () => {
           ...frame(width, 40),
         });
         const row = raw.split('\n').find((line) => stripAnsi(line).includes('output')) ?? '';
-        const digest = hyperlinkLabel(row, manifestUrl);
+        const digest = TerminalLink.label(row, manifestUrl);
         if (!digest) continue;
 
-        const directory = hyperlinkLabel(row, directoryUrl);
+        const directory = TerminalLink.label(row, directoryUrl);
         expect(directory).to.not.eql(undefined);
         expect(stripAnsi(directory ?? '')).to.include('…');
         expect(directory?.startsWith('\x1b[4m\x1b[90m')).to.eql(true);
@@ -626,7 +726,8 @@ describe('DevScreen', () => {
         });
       const wide = render(120, 40);
       const wideLines = stripAnsi(wide).split('\n');
-      const compactLines = stripAnsi(render(25, 40)).split('\n');
+      const compact = render(25, 40);
+      const compactLines = stripAnsi(compact).split('\n');
       const omitted = stripAnsi(render(15, 40));
       const short = stripAnsi(render(120, 10));
       const output = DevOutputLog.create({ maxLines: 1 });
@@ -645,8 +746,12 @@ describe('DevScreen', () => {
         c.dim(c.gray(Cli.Fmt.hr({ width: 120, weight: 'dashed' }))),
       );
       expect(wideLines.at(-2)).to.eql('┄'.repeat(120));
-      expect(wide).to.include(c.dim(c.gray('open:')));
-      expect(wide).to.include(c.bold(c.white('q')));
+      for (const frame of [wide, compact]) {
+        const footer = frame.split('\n').at(-1);
+        expect(footer).to.include(c.dim(c.gray('open:')));
+        expect(footer).to.include(c.bold(c.cyan('o')));
+        expect(footer).to.include(c.bold(c.white('q')));
+      }
       expect(wideLines.at(-1)).to.include('open: o (browser)');
       expect(wideLines.at(-1)).to.include('quit: q');
       expect(compactLines.at(-1)).to.eql('open: o           quit: q');
@@ -804,20 +909,17 @@ function physicalRows(text: string) {
   return text ? text.split('\n').length + 1 : 0;
 }
 
+function expectBudget(
+  input: Parameters<typeof readyRowBudget>[0],
+  expected: ReturnType<typeof readyRowBudget>,
+) {
+  expect(readyRowBudget(input)).to.eql(expected);
+}
+
 function expectRowsBounded(text: string, width: number) {
   text.split('\n').forEach((line) => {
     expect(Cli.Fmt.Text.Width.measure(line) <= width).to.eql(true);
   });
-}
-
-function hyperlinkLabel(input: string, url: URL) {
-  const open = `\x1b]8;;${url.href}\x1b\\`;
-  const close = '\x1b]8;;\x1b\\';
-  const start = input.indexOf(open);
-  if (start < 0) return undefined;
-  const labelStart = start + open.length;
-  const end = input.indexOf(close, labelStart);
-  return end < 0 ? undefined : input.slice(labelStart, end);
 }
 
 function dist(): t.DistPkg {

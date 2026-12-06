@@ -1,4 +1,4 @@
-import { type t, describe, expect, expectTypeOf, it } from '../../-test.ts';
+import { describe, expect, expectTypeOf, it, type t } from '../../-test.ts';
 import { Timecode } from '../mod.ts';
 import { cmp } from './u.sort.ts';
 
@@ -90,6 +90,37 @@ describe('Timecode (core)', () => {
         expect(Timecode.is(s)).to.eql(true, s);
         expect(Timecode.parse(s)).to.eql(ms, s);
       }
+    });
+  });
+
+  describe('parseClock', () => {
+    it('parses authored clock fields and scales fractions of a second', () => {
+      const cases: Record<string, number> = {
+        '00:00': 0,
+        ' 1:02:03.4 ': 3_723_400,
+        '0:1.02': 1_020,
+        '99:59:59.999': 359_999_999,
+        '00:00.004': 4,
+      };
+      for (const [clock, ms] of Object.entries(cases)) {
+        expect(Timecode.parseClock(clock)).to.eql(ms, clock);
+      }
+      expect(Timecode.is('1:02:03.4')).to.eql(false);
+    });
+
+    it('returns undefined for invalid clocks rather than normalizing them', () => {
+      const invalid = [
+        '',
+        '00:60',
+        '60:00',
+        '100:00:00',
+        '-0:01',
+        '0: 1',
+        '0:1.',
+        '0:1.0000',
+        '1s',
+      ];
+      for (const clock of invalid) expect(Timecode.parseClock(clock)).to.eql(undefined, clock);
     });
   });
 

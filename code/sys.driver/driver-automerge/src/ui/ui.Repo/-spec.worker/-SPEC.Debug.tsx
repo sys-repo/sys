@@ -1,19 +1,18 @@
 import type React from 'react';
-import { spawnUiRepoWorker } from '../../-test.ui.ts';
+import { spawnUiRepoWorker, Spec } from '../../-test.ui.ts';
 import {
-  Button,
   Color,
   css,
   D,
   Delete,
+  Dev,
   Dispose,
   LocalStorage,
   Obj,
-  ObjectView,
   Rx,
   Signal,
   type t,
-} from '../common.ts';
+} from './common.ts';
 import { Repo } from '../mod.ts';
 
 type Storage = { debug?: boolean; theme?: t.CommonTheme };
@@ -32,7 +31,6 @@ export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
  * Signals:
  */
 export async function createDebugSignals() {
-  const life = Rx.lifecycle();
   const s = Signal.create;
 
   const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
@@ -45,14 +43,25 @@ export async function createDebugSignals() {
     theme: s(snap.theme),
   };
   const p = props;
-  const api = {
-    life,
-    props,
-    repo,
-    reset,
-    listen,
-    redraw,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      using effects = new DisposableStack();
+      effects.defer(Signal.effect(() => {
+        store.change((d) => {
+          d.theme = p.theme.value;
+          d.debug = p.debug.value;
+        });
+      }));
+
+      const events = repo.events();
+      // Unsubscribe before completing the event lease: debounce flushes on completion.
+      effects.defer(() => events.dispose());
+      const sub = events.$.pipe(Rx.debounceTime(100)).subscribe(redraw);
+      effects.defer(() => sub.unsubscribe());
+      const owned = effects.move();
+      return () => owned.dispose();
+    },
+  });
 
   function listen() {
     Signal.listen(props);
@@ -66,15 +75,7 @@ export async function createDebugSignals() {
     p.rev.value += 1;
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-    });
-  });
-
-  repo.events(life).$.pipe(Rx.debounceTime(100)).subscribe(redraw);
-  return api;
+  return { props, repo, reset, listen, attach };
 }
 
 const Styles = {
@@ -115,21 +116,21 @@ export const Debug: React.FC<DebugProps> = (props) => {
         <div>{`( Worker-Proxy )`}</div>
       </div>
 
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `debug: ${p.debug.value}`}
         onClick={() => Signal.toggle(p.debug)}
       />
-      <Button block label={() => `(reset)`} onClick={debug.reset} />
-      <ObjectView name='debug' data={Signal.toObject(p)} expand={0} style={{ marginTop: 20 }} />
-      <ObjectView
+      <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
+      <Dev.ObjectView name='debug' data={Signal.toObject(p)} expand={0} style={{ marginTop: 20 }} />
+      <Dev.ObjectView
         name='repo'
         data={Delete.funcs({ ...Dispose.omitDispose(debug.repo) })}
         style={{ marginTop: 10 }}

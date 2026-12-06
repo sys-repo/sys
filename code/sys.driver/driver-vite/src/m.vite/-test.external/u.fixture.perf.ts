@@ -22,7 +22,6 @@ export type PerfRun = {
   readonly phase: 'phase.04/checkpoint-a';
   readonly scenario: PerfScenario;
   readonly runs: number;
-  readonly deliveryIdentityNote: string;
   readonly samples: readonly PerfSample[];
 };
 
@@ -42,8 +41,6 @@ export const Perf = {
       phase: 'phase.04/checkpoint-a',
       scenario,
       runs,
-      deliveryIdentityNote:
-        'Delivery identity is now deterministic; published-boundary build remains red for separate reasons.',
       samples,
     };
   },
@@ -122,17 +119,17 @@ const perf = {
   },
 
   detailFromBuild(res: SerializedBuild) {
-    const stderr = perf.stripAnsi(res.cmd.output.text.stderr).trim();
-    const stdout = perf.stripAnsi(res.cmd.output.text.stdout).trim();
+    const stderr = perf.stripSgr(res.cmd.output.text.stderr).trim();
+    const stdout = perf.stripSgr(res.cmd.output.text.stdout).trim();
     return stderr || stdout || 'build failed';
   },
 
   detailFromError(error: unknown) {
     const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    return perf.stripAnsi(text);
+    return perf.stripSgr(text);
   },
 
-  stripAnsi(text: string) {
+  stripSgr(text: string) {
     return text.replace(/\u001b\[[0-9;]*m/g, '');
   },
 } as const;

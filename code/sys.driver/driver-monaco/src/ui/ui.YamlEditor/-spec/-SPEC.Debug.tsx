@@ -1,21 +1,10 @@
-import React from 'react';
+import type React from 'react';
 import { YamlObjectView } from '../../-dev/mod.ts';
 
-import { createUiRepo } from '../../-test.ui.ts';
-import {
-  type t,
-  Button,
-  Crdt,
-  css,
-  D,
-  LocalStorage,
-  Obj,
-  ObjectView,
-  Rx,
-  Signal,
-  STORAGE_KEY,
-  Str,
-} from '../common.ts';
+import { editorHosts } from '../../-spec.editorHosts.ts';
+import { observeDocumentPatches } from '../../-spec.observeDocumentPatches.ts';
+import { createUiRepo, Spec } from '../../-test.ui.ts';
+import { Crdt, css, D, Dev, LocalStorage, Obj, Signal, STORAGE_KEY, type t } from './common.ts';
 import { normalizeSourcePath } from '../u.ts';
 
 type P = t.YamlEditorProps;
@@ -54,7 +43,7 @@ const defaults: Storage = {
  * Types:
  */
 export type DebugProps = { debug: DebugSignals; style?: t.CssInput };
-export type DebugSignals = ReturnType<typeof createDebugSignals>;
+export type DebugSignals = ReturnType<ReturnType<typeof createDebugSignals>['host']>;
 
 /**
  * Signals:
@@ -64,11 +53,7 @@ export function createDebugSignals() {
   const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
   const snap = store.current;
 
-  const signals: P['signals'] = {
-    doc: s<t.CrdtRef>(),
-    yaml: s<t.EditorYaml.State | undefined>(),
-    editor: s<t.Monaco.Editor | undefined>(),
-  };
+  const doc = s<t.CrdtRef>();
 
   const props = {
     render: s(snap.render),
@@ -100,11 +85,38 @@ export function createDebugSignals() {
   };
 
   const p = props;
-  const api = {
+  const { attach } = Spec.attachments({
+    shared() {
+      using setup = new DisposableStack();
+      setup.defer(Signal.effect(() => store.change(writePreferences)));
+      setup.defer(observeDocumentPatches(doc));
+
+      const resources = setup.move();
+      return () => resources.dispose();
+    },
+  });
+
+  const host = editorHosts((bus$) => {
+    const signals = { doc, yaml: s<t.EditorYaml.State>(), editor: s<t.Monaco.Editor>() };
+    return {
+      props,
+      signals,
+      bus$,
+      listen() {
+        Signal.listen(props, true);
+        Signal.listen(signals);
+      },
+      reset() {
+        Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
+      },
+    };
+  });
+
+  return {
     props,
+    attach,
+    host,
     repo: createUiRepo(),
-    bus$: Rx.subject<t.EditorEvent.Shape>(),
-    signals,
     get path() {
       const storeYaml = p.storeParsedYaml.value;
       const path = normalizeSourcePath(p.path.value);
@@ -112,61 +124,34 @@ export function createDebugSignals() {
         ? { source: path, target: Obj.Path.appendSuffix(path, '.parsed') }
         : path;
     },
-    reset,
-    listen,
   };
 
-  function listen() {
-    Signal.listen(props);
-    Signal.listen(props.documentId);
-    Signal.listen(props.editor);
-    Signal.listen(props.footer);
-    Signal.listen(signals);
+  function writePreferences(draft: Storage) {
+    draft.debug = p.debug.value;
+    draft.render = p.render.value;
+    draft.storeParsedYaml = p.storeParsedYaml.value;
+
+    draft.path = p.path.value;
+    draft.diagnostics = p.diagnostics.value;
+    draft.theme = p.theme.value;
+
+    draft.editor ??= {};
+    draft.editor.margin = p.editor.margin.value;
+    draft.editor.minimap = p.editor.minimap.value;
+    draft.editor.spinning = p.editor.spinning.value;
+    draft.editor.enabled = p.editor.enabled.value;
+    draft.editor.debounce = p.editor.debounce.value;
+    draft.editor.wordWrap = p.editor.wordWrap.value;
+
+    draft.documentId ??= {};
+    draft.documentId.visible = p.documentId.visible.value;
+    draft.documentId.readOnly = p.documentId.readOnly.value;
+    draft.documentId.urlKey = p.documentId.urlKey.value;
+
+    draft.footer ??= {};
+    draft.footer.visible = p.footer.visible.value;
+    draft.footer.repo = p.footer.repo.value;
   }
-
-  function reset() {
-    Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
-  }
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.debug = p.debug.value;
-      d.render = p.render.value;
-      d.storeParsedYaml = p.storeParsedYaml.value;
-
-      d.path = p.path.value;
-      d.diagnostics = p.diagnostics.value;
-      d.theme = p.theme.value;
-
-      d.editor = d.editor ?? {};
-      d.editor.margin = p.editor.margin.value;
-      d.editor.minimap = p.editor.minimap.value;
-      d.editor.spinning = p.editor.spinning.value;
-      d.editor.enabled = p.editor.enabled.value;
-      d.editor.debounce = p.editor.debounce.value;
-      d.editor.wordWrap = p.editor.wordWrap.value;
-
-      d.documentId = d.documentId ?? {};
-      d.documentId.visible = p.documentId.visible.value;
-      d.documentId.readOnly = p.documentId.readOnly.value;
-      d.documentId.urlKey = p.documentId.urlKey.value;
-
-      d.footer = d.footer ?? {};
-      d.footer.visible = p.footer.visible.value;
-      d.footer.repo = p.footer.repo.value;
-    });
-  });
-
-  Signal.effect((e) => {
-    const doc = signals.doc?.value;
-    doc?.events(e.life).$.subscribe((e) => {
-      const p = e.patches.length;
-      const patches = `${p}-${Str.plural(p, 'patch', 'patches')}`;
-      console.info(`⚡️ Signal.effect(life):doc(${patches}):`, e);
-    });
-  });
-
-  return api;
 }
 
 const Styles = {
@@ -205,13 +190,13 @@ export const Debug: React.FC<DebugProps> = (props) => {
         <div>{`${D.name}`}</div>
         <div>{'YAML'}</div>
       </div>
-      <Button
+      <Dev.Button
         block
         label={() => `render: ${p.render.value}`}
         onClick={() => Signal.toggle(p.render)}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => {
           const v = p.storeParsedYaml.value;
@@ -221,12 +206,12 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => {
           const v = p.path.value;
@@ -236,62 +221,62 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `editor.margin: ${p.editor.margin.value ?? `<undefined>`}`}
         onClick={() => Signal.cycle(p.editor.margin, [0, 50, [100, 80], undefined])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `editor.minimap: ${p.editor.minimap.value ?? `<undefined>`}`}
         onClick={() => Signal.toggle(p.editor.minimap)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `editor.enabled: ${p.editor.enabled.value}`}
         onClick={() => Signal.toggle(p.editor.enabled)}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => `editor.debounce: ${p.editor.debounce.value}`}
         onClick={() => Signal.cycle(p.editor.debounce, [0, 40, 100, 1000])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `editor.spinning: ${p.editor.spinning.value}`}
         onClick={() => Signal.toggle(p.editor.spinning)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `editor.wordWrap: ${p.editor.wordWrap.value}`}
         onClick={() => Signal.toggle(p.editor.wordWrap)}
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `documentId.visible: ${p.documentId.visible.value ?? `<undefined>`}`}
         onClick={() => Signal.toggle(p.documentId.visible)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `documentId.readOnly: ${p.documentId.readOnly.value ?? `<undefined>`}`}
         onClick={() => Signal.toggle(p.documentId.readOnly)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `documentId.urlKey: ${p.documentId.urlKey.value ?? `<undefined>`}`}
         onClick={() => Signal.cycle(p.documentId.urlKey, ['foo', undefined])}
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `footer.visible: ${p.footer.visible.value ?? `<undefined>`}`}
         onClick={() => Signal.toggle(p.footer.visible)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `footer.repo: ${p.footer.repo.value ?? `<undefined>`}`}
         onClick={() => Signal.toggle(p.footer.repo)}
@@ -300,7 +285,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <hr />
       <div className={Styles.title.class}>{'Mutate'}</div>
 
-      <Button
+      <Dev.Button
         block
         label={() => `delete: "${sourcePath()?.join('/')}"`}
         onClick={() => {
@@ -311,17 +296,17 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `debug: ${p.debug.value}`}
         onClick={() => Signal.toggle(p.debug)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `diagnostics: ${p.diagnostics.value}`}
         onClick={() => Signal.cycle(p.diagnostics, [D.diagnostics, 'none'])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `(reset → reload)`}
         onClick={() => {
@@ -330,7 +315,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         }}
       />
 
-      <ObjectView name={'debug'} data={safeProps(debug)} expand={0} style={{ marginTop: 15 }} />
+      <Dev.ObjectView name='debug' data={Signal.toObject(p)} expand={0} style={{ marginTop: 15 }} />
       <YamlObjectView
         style={{ marginTop: 5 }}
         bus$={debug.bus$}
@@ -340,12 +325,3 @@ export const Debug: React.FC<DebugProps> = (props) => {
     </div>
   );
 };
-
-/**
- * Helpers:
- */
-function safeProps(debug: DebugSignals) {
-  const p = { ...debug.props };
-  delete (p as any).doc;
-  return Signal.toObject(p);
-}

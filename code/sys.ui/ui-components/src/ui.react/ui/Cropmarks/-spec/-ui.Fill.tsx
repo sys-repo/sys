@@ -1,13 +1,12 @@
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
 import React from 'react';
-import { Button } from '../../u.ts';
-import { type t, css } from '../common.ts';
+import { css, Dev, type t } from './common.ts';
 
 /**
  * Component:
  */
-export type DebugFillProps = { debug: DebugSignals; style?: t.CssInput };
+export type DebugFillProps = { debug: DebugSignals; style?: t.Style.Input };
 export const DebugFill: React.FC<DebugFillProps> = (props) => {
   const { debug } = props;
   const p = debug.props;
@@ -29,7 +28,7 @@ export const DebugFill: React.FC<DebugFillProps> = (props) => {
 
   return (
     <div className={css(styles.base, props.style).class}>
-      <Button
+      <Dev.Button
         block
         label={`size.margin: ${size.margin ?? '<undefined>'}`}
         onClick={() => {
@@ -52,17 +51,17 @@ export const DebugFill: React.FC<DebugFillProps> = (props) => {
           else if (isArr(m) && m.length === 2 && m[0] === 40 && m[1] === 0) next = undefined;
           else next = [40, 40, 40, 40]; // Fallback for any other shape.
 
-          p.size.value = { ...size, margin: next as t.CssMarginArray };
+          p.size.value = { ...size, margin: next as t.CssEdges.Margin.Array };
         }}
       />
 
-      <Button
+      <Dev.Button
         block
         label={`size.x: ${size.x ?? '<undefined>'}`}
         onClick={() => (p.size.value = { ...size, x: cycleBool(size.x) })}
       />
 
-      <Button
+      <Dev.Button
         block
         label={`size.y: ${size.y ?? '<undefined>'}`}
         onClick={() => (p.size.value = { ...size, y: cycleBool(size.y) })}

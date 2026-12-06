@@ -15,27 +15,27 @@ describe('CompositeHash.builder', () => {
   it('initial options → populate the builder', () => {
     const hash = CompositeHash.builder({
       initial: [
-        { key: 'foo', value: 1 },
-        { key: 'bar', value: 2 },
+        { key: 'foo', value: '1' },
+        { key: 'bar', value: '2' },
       ],
     });
     expect(hash.length).to.eql(2);
-    expect(hash.parts['foo']).to.eql(Hash.sha256(1));
-    expect(hash.parts['bar']).to.eql(Hash.sha256(2));
+    expect(hash.parts['foo']).to.eql(`${Hash.sha256('1')}:size=1`);
+    expect(hash.parts['bar']).to.eql(`${Hash.sha256('2')}:size=1`);
   });
 
   it('initial array shorthand → populate the builder', () => {
     const hash = CompositeHash.builder([
-      { key: 'foo', value: 1 },
-      { key: 'bar', value: 2 },
+      { key: 'foo', value: '1' },
+      { key: 'bar', value: '2' },
     ]);
     expect(hash.length).to.eql(2);
-    expect(hash.parts['foo']).to.eql(Hash.sha256(1));
-    expect(hash.parts['bar']).to.eql(Hash.sha256(2));
+    expect(hash.parts['foo']).to.eql(`${Hash.sha256('1')}:size=1`);
+    expect(hash.parts['bar']).to.eql(`${Hash.sha256('2')}:size=1`);
   });
 
   it('algo → exposes the default or selected hash function', () => {
-    const algo = () => '0x1234';
+    const algo = () => 'sha256-1234';
     const a = CompositeHash.builder();
     const b = CompositeHash.builder({ algo: 'sha1' });
     const c = CompositeHash.builder({ algo: 'sha256' });
@@ -54,11 +54,11 @@ describe('CompositeHash.builder', () => {
 
     hash.add('foo', 'a').add('foo', 'b').add('bar', 'c');
     expect(hash.length).to.eql(2);
-    expect(hash.parts).to.eql({ foo: b, bar: c });
+    expect(hash.parts).to.eql({ foo: `${b}:size=1`, bar: `${c}:size=1` });
 
     hash.remove('404').remove('foo');
     expect(hash.length).to.eql(1);
-    expect(hash.parts).to.eql({ bar: c });
+    expect(hash.parts).to.eql({ bar: `${c}:size=1` });
   });
 
   it('parts → returns a fresh snapshot per read', () => {
@@ -133,10 +133,70 @@ describe('CompositeHash.builder', () => {
     expect(hash.digest).to.eql(Hash.sha1([b, a].join('\n')));
   });
 
-  it('custom hash function → supplies the digest', () => {
-    const hash = CompositeHash.builder((_value) => 'apple');
+  it('text and its selected UTF-8 bytes → equal sized parts', () => {
+    const bytes = new Uint8Array([9, 0xc3, 0xa9, 0xe2, 0x9c, 0x93, 9]).subarray(1, 6);
+    const hash = CompositeHash.builder([{ key: '__proto__', value: 'é✓' }]).add('view', bytes);
+    const expected =
+      'sha256-1e77cb71920ad52885fab06465a5fcf2e5f98c0382aab36202689431b93b9fb3:size=5';
+    expect(Object.getOwnPropertyDescriptor(hash.parts, '__proto__')?.value).to.eql(expected);
+    expect(hash.parts.view).to.eql(expected);
+  });
+
+  it('custom hash function → receives selected bytes for parts and the LF-joined digest', () => {
+    const seen: Uint8Array[] = [];
+    const hash = CompositeHash.builder((value) => {
+      seen.push(value);
+      return 'sha256-0000';
+    });
     expect(hash.digest).to.eql('');
-    hash.add('foo', 'abc').add('bar', 'def');
-    expect(hash.digest).to.eql('apple');
+    hash.add('z', 'é').add('a', new Uint8Array([9, 97, 9]).subarray(1, 2));
+    expect(hash.parts).to.eql({ z: 'sha256-0000:size=2', a: 'sha256-0000:size=1' });
+    expect(hash.digest).to.eql('sha256-0000');
+    const expected = [
+      new Uint8Array([0xc3, 0xa9]),
+      new Uint8Array([97]),
+      new TextEncoder().encode('sha256-0000\nsha256-0000'),
+    ];
+    expect(seen).to.eql(expected);
+    expect(seen.map((value) => new Uint8Array(value.buffer))).to.eql(expected);
+  });
+
+  it('invalid callback tokens → refuse inserts, replacements and initial entries', () => {
+    let token = 'sha256-0000';
+    const algo = () => token;
+    const hash = CompositeHash.builder(algo).add('keep', 'before');
+    const before = hash.toObject();
+    for (const invalid of ['apple', '', 'sha256-0000:size=3']) {
+      token = invalid;
+      expect(() => hash.add('keep', 'after')).to.throw(TypeError, 'keep');
+      expect(() => hash.add('new', 'after')).to.throw(TypeError, 'new');
+      expect(() => CompositeHash.builder({ algo, initial: [{ key: 'initial', value: '' }] }))
+        .to.throw(TypeError, 'initial');
+      expect(hash.toObject()).to.eql(before);
+    }
+  });
+
+  it('invalid input → fails before calling a custom hash', () => {
+    let calls = 0;
+    const algo = () => {
+      calls += 1;
+      return 'sha256-0000';
+    };
+    const hash = CompositeHash.builder(algo);
+    // @ts-expect-error A size field cannot stand in for the selected bytes.
+    expect(() => hash.add('bad', { bytes: 3 })).to.throw(TypeError);
+    // @ts-expect-error Initial entries require the same input type.
+    expect(() => CompositeHash.builder({ algo, initial: [{ key: 'bad', value: undefined }] }))
+      .to.throw(TypeError);
+    expect([calls, hash.length, hash.digest]).to.eql([0, 0, '']);
+  });
+
+  it('digest → folds admitted tokens in key order and refuses a malformed part', async () => {
+    const parts = { z: 'sha256-0000:size=3', a: 'sha1-aBc' };
+    const preimage = new TextEncoder().encode('sha1-aBc\nsha256-0000');
+    const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', preimage)).toHex();
+    expect(CompositeHash.digest(parts)).to.eql(`sha256-${expected}`);
+    const invalid = { ...parts, z: 'sha256-XYZ:size=3' };
+    expect(() => CompositeHash.digest(invalid)).to.throw(TypeError, 'z');
   });
 });

@@ -1,2 +1,2 @@
 export * from '../common.ts';
-export { Is } from '../m.Hash/m.Is.ts';
+export { Is as HashIs } from '../m.Hash/m.Is.ts';

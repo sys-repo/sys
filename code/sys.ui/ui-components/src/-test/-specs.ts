@@ -10,6 +10,7 @@ export const ns = 'sys.ui.component';
  * Components:
  */
 export const SpecsComponents = {
+  [`${ns}: Admonition`]: () => import('../ui.react/ui/Admonition/-spec/-SPEC.tsx'),
   [`${ns}: ActionProbe`]: () => import('../ui.react/ui/ActionProbe/-spec/-SPEC.tsx'),
 
   [`${ns}: Button`]: () => import('../ui.react/ui/Button/-spec/-SPEC.tsx'),
@@ -20,9 +21,12 @@ export const SpecsComponents = {
   [`${ns}: Chip`]: () => import('../ui.react/ui/Chip/-spec/-SPEC.tsx'),
   [`${ns}: KeyValue`]: () => import('../ui.react/ui/KeyValue/-spec/-SPEC.tsx'),
   [`${ns}: KeyValue.Switches`]: () => import('../ui.react/ui/KeyValue.Switches/-spec/-SPEC.tsx'),
-  [`${ns}: ObjectView`]: () => import('../ui.react/ui/ObjectView/-SPEC.tsx'),
 
-  [`${ns}: Bullet`]: () => import('../ui.react/ui/Bullet/-SPEC.tsx'),
+  [`${ns}: ObjectView`]: () => import('../ui.react/ui/ObjectView/-SPEC.tsx'),
+  [`${ns}: EventsView`]: () => import('../ui.react/ui/EventsView/-spec/-SPEC.tsx'),
+  [`${ns}: PathView`]: () => import('../ui.react/ui/PathView/-spec/-SPEC.tsx'),
+
+  [`${ns}: Bullet`]: () => import('../ui.react/ui/Bullet/-spec/-SPEC.tsx'),
   [`${ns}: BulletList`]: () => import('../ui.react/ui/BulletList/-spec/-SPEC.tsx'),
   [`${ns}: Cropmarks`]: () => import('../ui.react/ui/Cropmarks/-spec/-SPEC.tsx'),
   [`${ns}: ErrorBoundary`]: () => import('../ui.react/ui/ErrorBoundary/-spec/-SPEC.tsx'),
@@ -31,14 +35,16 @@ export const SpecsComponents = {
   [`${ns}: Icon.Swatches`]: () => import('../ui.react/ui/Icon.Swatches/-spec/-SPEC.tsx'),
   [`${ns}: IFrame`]: () => import('../ui.react/ui/IFrame/-SPEC.tsx'),
   [`${ns}: Image.Svg`]: () => import('../ui.react/ui/Image.Svg/-SPEC.tsx'),
-  [`${ns}: PathView`]: () => import('../ui.react/ui/PathView/-spec/-SPEC.tsx'),
   [`${ns}: Preload`]: () => import('../ui.react/ui/Preload/-SPEC.tsx'),
   [`${ns}: Sheet`]: () => import('../ui.react/ui/Sheet/-spec/-SPEC.tsx'),
   [`${ns}: Slider`]: () => import('../ui.react/ui/Slider/-spec/-SPEC.tsx'),
-  [`${ns}: Spinners.Bar`]: () => import('../ui.react/ui/Spinners.Bar/-SPEC.tsx'),
   [`${ns}: Splash`]: () => import('../ui.react/ui/Splash/-spec/-SPEC.tsx'),
 
+  [`${ns}: Spinners.Bar`]: () => import('../ui.react/ui/Spinners.Bar/-spec/-SPEC.tsx'),
+  [`${ns}: Spinners.Circular`]: () => import('../ui.react/ui/Spinners.Circular/-spec/-SPEC.tsx'),
+
   [`${ns}: Text.Input`]: () => import('../ui.react/ui/Text.Input/-spec/-SPEC.tsx'),
+  [`${ns}: Text.Label`]: () => import('../ui.react/ui/Text.Label/-spec/-SPEC.tsx'),
   [`${ns}: Text.Ellipsize`]: () => import('../ui.react/ui/Text.Ellipsize/-spec/-SPEC.tsx'),
 
   [`${ns}: Prose.Measure`]: () => import('../ui.react/ui/Prose.Measure/-spec/-SPEC.tsx'),

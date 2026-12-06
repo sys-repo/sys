@@ -1,6 +1,9 @@
 import { describe, expect, it } from '../../../-test.ts';
 import { Fs } from '../common.ts';
 import { resolveExtensions, type ResolveExtensionsInput } from '../u/u.resolve.extensions.ts';
+import { Ocr } from '../../../m.core/m.extension/m.ocr/mod.ts';
+import { importGenerated, ocrExecutables } from '../../../m.core/m.extension/m.ocr/-test/u.fixture.generated.ts';
+import type { ImageBlock, RegisteredTool, TextBlock } from '../../../m.core/m.extension/m.ocr/tmpl/t.ts';
 import { Sandbox } from '../../../m.core/m.extension/m.sandbox/mod.ts';
 
 describe('@sys/driver-pi/cli/Profiles/extension resolution', () => {
@@ -118,6 +121,46 @@ describe('@sys/driver-pi/cli/Profiles/extension resolution', () => {
       await Fs.remove(cwd);
       await Fs.remove(exactRoot);
       await Fs.remove(directoryRoot);
+    }
+  });
+
+  it('external exact-file grants do not authorize parent-directory PDF snapshots or exports', async () => {
+    const cwd = (await Fs.makeTempDir()).absolute;
+    const external = (await Fs.makeTempDir()).absolute;
+    const path = Fs.join(external, 'scan.pdf');
+    try {
+      await Fs.write(path, '%PDF fixture', { throw: true });
+      const roots = { invoked: cwd, git: cwd };
+      const sandboxFs = Sandbox.Fs.resolvePolicy({ cwd: roots, read: [path], write: [path] });
+      const ocr = {
+        cwd: roots, read: [path], executables: ocrExecutables(),
+        policy: Ocr.Resolve.policy({ pdf: { enabled: true } }),
+      };
+      const resolved = await resolveExtensions({ cwd, enabled: true, zip: { enabled: false }, sandboxFs, ocr });
+      const mod = await importGenerated(resolved.args.find((arg) => arg.endsWith('/ocr/mod.ts'))!);
+      type Tool = RegisteredTool<unknown, unknown, TextBlock | ImageBlock>;
+      const tools = new Map<string, Tool>();
+      const commands: string[] = [];
+      mod.__ocrPdfTest.register({ registerTool: (tool) => tools.set(tool.name, tool as Tool) }, async (cmd) => {
+        commands.push(...cmd.args);
+        return { code: 1, stdout: '', stderr: 'metadata probe' };
+      });
+      const call = (name: string, params: unknown) => tools.get(name)!.execute(
+        'id', params, undefined, undefined, { cwd, model: { input: ['image'] } },
+      );
+      await call('inspect_pdf_page', { path, page: 1 });
+      expect(commands).to.include(path);
+      commands.length = 0;
+      const receipt = await call('inspect_pdf_page', { path, page: 1, receipt: true });
+      expect(receipt.isError).to.eql(true);
+      const save = await call('export_pdf_page_png', { path, page: 1, directory: external });
+      expect(save.isError).to.eql(true);
+      expect(save.content[0]).to.include({ text: 'Destination requires a configured writable directory.' });
+      expect(commands).to.eql([]);
+      expect(await Fs.exists(Fs.join(external, '0001.png'))).to.eql(false);
+    } finally {
+      await Fs.remove(external);
+      await Fs.remove(cwd);
     }
   });
 

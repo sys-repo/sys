@@ -1,6 +1,5 @@
-import { c, describe, expect, Fs, Hash, it, Pkg, SAMPLE, slug } from '../../../-test.ts';
+import { c, describe, expect, Fs, it, Pkg, SAMPLE, slug } from '../../../-test.ts';
 import { Jsr } from '../../mod.ts';
-import { Fetch } from '../common.ts';
 import { Manifest } from '../mod.ts';
 
 describe('Jsr.Manifest (integration test)', () => {
@@ -80,8 +79,6 @@ describe('Jsr.Manifest (integration test)', () => {
   });
 
   describe('manifest.pull', () => {
-    const baseUrl = Fetch.Url.Pkg.file(SAMPLE.pkg.name, SAMPLE.pkg.version, '');
-
     it('pull locally (in-memory only)', async () => {
       const manifest = Manifest.create(SAMPLE.pkg, SAMPLE.def);
       const res = await manifest.pull();
@@ -96,9 +93,7 @@ describe('Jsr.Manifest (integration test)', () => {
         expect(file.error).to.eql(undefined);
         expect(file.checksum?.valid).to.eql(true);
 
-        const url = file.ok ? file.finalUrl : file.url;
-        const path = url.slice(baseUrl.length - 1) as keyof typeof SAMPLE.def;
-        const def = SAMPLE.def[path];
+        const def = SAMPLE.def[file.path as keyof typeof SAMPLE.def];
         expect(file.checksum?.received).to.eql(def.checksum);
         expect(file.checksum?.expected).to.eql(def.checksum);
       }
@@ -111,15 +106,18 @@ describe('Jsr.Manifest (integration test)', () => {
       const manifest = Manifest.create(SAMPLE.pkg, SAMPLE.def);
       const res = await manifest.pull(sample.dir);
 
-      expect(res.written?.total.files).to.eql(Object.keys(SAMPLE.def).length);
-      expect(res.written?.absolute).to.eql(Fs.join(sample.dir, Pkg.toString(SAMPLE.pkg)));
-      expect(res.written?.relative).to.eql(Pkg.toString(SAMPLE.pkg));
+      const { written } = res;
+      if (!written) throw new Error('Expected manifest write results');
+      expect(res.ok).to.eql(true);
+      expect(written.total.files).to.eql(Object.keys(SAMPLE.def).length);
+      expect(written.absolute).to.eql(Fs.join(sample.dir, Pkg.toString(SAMPLE.pkg)));
+      expect(written.relative).to.eql(Pkg.toString(SAMPLE.pkg));
 
       for (const file of res.files) {
-        const url = file.ok ? file.finalUrl : file.url;
-        const path = Fs.join(res.written?.absolute || '', url.slice(baseUrl.length));
-        const data = (await Fs.read(path)).data;
-        expect(Hash.sha256(data)).to.eql(file.checksum?.expected);
+        const path = Fs.join(written.absolute, file.path.slice(1));
+        const bytes = await Deno.readFile(path);
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
+        expect(`sha256-${digest}`).to.eql(file.checksum?.expected);
       }
     });
 
@@ -140,7 +138,7 @@ describe('Jsr.Manifest (integration test)', () => {
       const path = '/src/pkg.ts';
       const def = {
         ...SAMPLE.def,
-        [path]: { ...SAMPLE.def[path], checksum: 'sha256-FAIL' },
+        [path]: { ...SAMPLE.def[path], checksum: `sha256-${'0'.repeat(64)}` },
       };
 
       const manifest = Manifest.create(SAMPLE.pkg, def);

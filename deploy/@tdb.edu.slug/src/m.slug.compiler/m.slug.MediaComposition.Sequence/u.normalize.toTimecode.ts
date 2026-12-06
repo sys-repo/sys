@@ -1,4 +1,4 @@
-import type { t } from './common.ts';
+import { type t, Timecode } from './common.ts';
 
 export const toTimecode: t.SlugSequenceNormalizeLib['toTimecode'] = (
   sequence: t.SequenceItem[],
@@ -116,7 +116,7 @@ function pushBeatsFromTimestamps(args: {
   const { srcRef, timestamps, out } = args;
 
   for (const [timecode, entry] of Object.entries(timestamps)) {
-    const ms = parseTimecodeToMs(timecode);
+    const ms = Timecode.parseClock(timecode);
     if (ms == null) continue; // Guard: silently drop malformed keys.
 
     const pause = entry.pause ? parsePauseToMs(entry.pause) : undefined;
@@ -126,17 +126,17 @@ function pushBeatsFromTimestamps(args: {
       image: entry.image,
       text: entry.text
         ? {
-            headline: entry.text.headline,
-            tagline: entry.text.tagline,
-            body: entry.text.body,
-          }
+          headline: entry.text.headline,
+          tagline: entry.text.tagline,
+          body: entry.text.body,
+        }
         : undefined,
     };
 
     out.push({
       src: {
         ref: srcRef as t.StringRef,
-        time: ms as t.Msecs,
+        time: ms,
       },
       pause,
       payload,
@@ -157,37 +157,4 @@ function parsePauseToMs(input: string): t.Msecs | undefined {
   const seconds = Number(m[1]);
   if (!Number.isFinite(seconds) || seconds < 0) return undefined;
   return (seconds * 1000) as t.Msecs;
-}
-
-/**
- * Minimal WebVTT-like timecode parser, mirroring the composite layer:
- *
- *   "HH:MM:SS(.mmm)" or "MM:SS(.mmm)" → milliseconds
- *
- * Returns `undefined` for invalid forms.
- */
-function parseTimecodeToMs(input: string): number | undefined {
-  const s = input.trim();
-  const m = /^(\d{1,2}:)?([0-5]?\d):([0-5]?\d)(\.\d{1,3})?$/.exec(s);
-  if (!m) return undefined;
-
-  const hasHours = !!m[1];
-  const h = hasHours ? Number(m[1].slice(0, -1)) : 0;
-  const min = Number(m[2]);
-  const sec = Number(m[3]);
-  const frac = m[4] ? Number(m[4].slice(1).padEnd(3, '0')) : 0;
-
-  if (
-    !Number.isFinite(h) ||
-    !Number.isFinite(min) ||
-    !Number.isFinite(sec) ||
-    !Number.isFinite(frac)
-  ) {
-    return undefined;
-  }
-  if (min > 59 || sec > 59 || h < 0 || min < 0 || sec < 0 || frac < 0) {
-    return undefined;
-  }
-
-  return h * 3600000 + min * 60000 + sec * 1000 + frac;
 }

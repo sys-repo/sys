@@ -16,8 +16,7 @@ describe('Tmpl.Log', () => {
     expect(out1.toLowerCase()).to.include('no items');
 
     const out2 = Log.table([], { indent: 2 });
-    // 2-space indent should prefix the message (allowing for ANSI)
-    expect(out2.replace(/\x1b\[[0-9;]*m/g, '')).to.match(/^\s{2}/);
+    expect(stripAnsi(out2)).to.match(/^ {2}\S/);
   });
 
   it('normalizes FileMap ops (baseDir + trimPathLeft)', () => {

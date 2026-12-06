@@ -1,6 +1,6 @@
 {
   "name": "@sys/esm",
-  "version": "0.0.100",
+  "version": "0.0.106",
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
@@ -29,4 +29,3 @@
     }
   }
 }
-

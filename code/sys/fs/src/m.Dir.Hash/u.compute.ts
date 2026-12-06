@@ -1,4 +1,4 @@
-import { type t, CompositeHash, Err, Fs } from './common.ts';
+import { CompositeHash, Err, Fs, Path, type t } from './common.ts';
 
 /**
  * Compute a `CompositeHash` for the given directory.
@@ -6,30 +6,31 @@ import { type t, CompositeHash, Err, Fs } from './common.ts';
 export const compute: t.Dir.Hash.Compute.Method = async (dir, options = {}) => {
   dir = Fs.resolve(dir);
   const { filter, onProgress } = wrangle.computeOptions(options);
-  const errors = Err.errors();
   const exists = await Fs.exists(dir);
-  const builder = CompositeHash.builder();
+  const fail = (message: string, cause?: t.StdError): t.Dir.Hash.Result => ({
+    exists,
+    dir,
+    hash: CompositeHash.toComposite(),
+    error: Err.std(message, { cause }),
+  });
+  if (!exists) return fail('Directory does not exist.');
+  if (!await Fs.Is.dir(dir)) return fail('Path is not a directory.');
 
-  if (!exists) {
-    errors.push(Err.std('Directory does not exist.'));
-  } else {
-    const isDir = await Fs.Is.dir(dir);
-    if (!isDir) {
-      errors.push(Err.std('Path is not a directory.'));
-    } else {
-      const paths = (await Fs.glob(dir).find('**'))
-        .filter((m) => m.isFile)
-        .filter((m) => (filter ? filter(m.path) : true))
-        .map((m) => m.path.substring(dir.length + 1));
-      for (const [index, path] of paths.entries()) {
-        if (onProgress) await onProgress({ dir, path, current: index + 1, total: paths.length });
-        const file = await Fs.read(Fs.join(dir, path));
-        if (file.exists) builder.add(path, file.data);
-      }
+  const paths = (await Fs.glob(dir).find('**'))
+    .filter((m) => m.isFile)
+    .filter((m) => (filter ? filter(m.path) : true));
+  const builder = CompositeHash.builder();
+  for (const [index, entry] of paths.entries()) {
+    const path = Path.relative(dir, entry.path);
+    if (onProgress) await onProgress({ dir, path, current: index + 1, total: paths.length });
+    const file = await Fs.read(entry.path);
+    if (!file.ok || file.data === undefined) {
+      return fail(`Cannot read selected file: ${path}`, file.error);
     }
+    builder.add(path, file.data);
   }
 
-  return { exists, dir, hash: builder.toObject(), error: errors.toError() };
+  return { exists, dir, hash: builder.toObject(), error: undefined };
 };
 
 /**

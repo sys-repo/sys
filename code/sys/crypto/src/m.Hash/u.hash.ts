@@ -2,42 +2,20 @@ import { sha1 as toSha1 } from '@noble/hashes/legacy.js';
 import { sha256 as toSha256 } from '@noble/hashes/sha2.js';
 import { encodeBase64 } from '@std/encoding';
 
-import { Is, Json, type t } from './common.ts';
+import type { t } from './common.ts';
+import { selectBytes } from './u.input.ts';
 
 /**
- * Generate a self-describing `SHA1` hash of the given input.
+ * Hash UTF-8 text or a selected byte range with SHA-1.
  */
-export const sha1: t.Hash.Lib['sha1'] = (input, options = {}) => {
-  const { prefix = true } = options;
-  const bytes = toBytes(input, options);
-  const hash = encodeDigest(toSha1(bytes), options.encoding);
-  return hash && prefix ? `sha1-${hash}` : hash;
-};
+export const sha1: t.Hash.Lib['sha1'] = (input, { encoding, prefix } = {}) =>
+  hashBytes('sha1', selectBytes(input), encoding, prefix);
 
 /**
- * Generate a self-describing `SHA256` hash of the given input.
+ * Hash UTF-8 text or a selected byte range with SHA-256.
  */
-export const sha256: t.Hash.Lib['sha256'] = (input, options = {}) => {
-  const { prefix = true } = options;
-  const bytes = toBytes(input, options);
-  const hash = encodeDigest(toSha256(bytes), options.encoding);
-  return hash && prefix ? `sha256-${hash}` : hash;
-};
-
-export const toBytes: t.Hash.Lib['toBytes'] = (input, options = {}) => {
-  if (input instanceof Uint8Array) return input;
-  if (Is.arrayBufferLike(input)) return new Uint8Array(input);
-
-  let text;
-  if (typeof options.asString === 'function') {
-    text = options.asString(input);
-  } else if (typeof input === 'object' && input !== null) {
-    text = Json.stringify(input, 0);
-  } else {
-    text = String(input);
-  }
-  return new TextEncoder().encode(text);
-};
+export const sha256: t.Hash.Lib['sha256'] = (input, { encoding, prefix } = {}) =>
+  hashBytes('sha256', selectBytes(input), encoding, prefix);
 
 export const toHex: t.Hash.Lib['toHex'] = (bytes) => {
   let output = '';
@@ -48,7 +26,14 @@ export const toHex: t.Hash.Lib['toHex'] = (bytes) => {
   return output;
 };
 
-/** Encode raw digest bytes; input conversion and algorithm prefixes belong to the caller. */
-function encodeDigest(bytes: Uint8Array, encoding: t.Hash.Options['encoding'] = 'hex'): string {
-  return encoding === 'base64' ? encodeBase64(bytes) : toHex(bytes);
+/** Hash an already admitted range and encode its raw digest bytes. */
+export function hashBytes(
+  algorithm: 'sha1' | 'sha256',
+  bytes: Uint8Array<ArrayBuffer>,
+  encoding: t.Hash.Options['encoding'] = 'hex',
+  prefix = true,
+): string {
+  const digest = algorithm === 'sha1' ? toSha1(bytes) : toSha256(bytes);
+  const text = encoding === 'base64' ? encodeBase64(digest) : toHex(digest);
+  return prefix ? `${algorithm}-${text}` : text;
 }

@@ -5,8 +5,8 @@ export type FooProps = {
   label?: t.ReactNode;
   debug?: boolean;
   theme?: t.CommonTheme;
-  style?: t.CssInput;
-  padding?: t.CssEdgesInput;
+  style?: t.Style.Input;
+  padding?: t.CssEdges.Input;
 };
 
 export const Foo: React.FC<FooProps> = (props) => {

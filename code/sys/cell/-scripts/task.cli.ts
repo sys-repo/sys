@@ -1,27 +1,29 @@
 import { CellCli } from '../src/m.cli/mod.ts';
+import { parseArgs } from '../src/m.cli/u/u.args.ts';
+import { setExitCode } from '../src/m.cli/u/u.exit.ts';
 
 const Sample = {
   stripe: './-sample/cell.stripe',
   deploy: './-sample/cell.deploy',
-  vite: './-sample/cell.vite',
   init: './-sample/foo',
 } as const;
 
-const argv = devArgs(Deno.args);
-const res = await CellCli.run({ argv });
-if (res.kind === 'error' || res.kind === 'kill') Deno.exitCode = res.code;
+if (import.meta.main) {
+  const res = await CellCli.run({ argv: devArgs(Deno.args) });
+  setExitCode(res.kind === 'error' || res.kind === 'kill' ? res.code : Deno.exitCode);
+}
 
-/**
- * Helpers:
- */
-function devArgs(args: readonly string[]): readonly string[] {
+/** Apply repository sample defaults without redirecting explicit targets or service modes. */
+export function devArgs(argv: readonly string[]): readonly string[] {
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
   const [command] = args;
   if (!command) return args;
   if (hasHelp(args)) return args;
 
   if (command === 'info') return withDefaultDir(args, Sample.stripe);
-  if (command === 'start') return withDefaultDir(args, serviceSample(args));
-  if (command === 'kill') return withDefaultDir(args, serviceSample(args));
+  if (command === 'start' || command === 'kill') {
+    return parseArgs(args).mode === undefined ? withDefaultDir(args, Sample.stripe) : args;
+  }
   if (command === 'migrate') return withDefaultDir(args, Sample.stripe, ['--dry-run']);
   if (command === 'init') return withDefaultDir(args, Sample.init, ['--dry-run']);
   if (command === 'task') return taskArgs(args);
@@ -32,10 +34,6 @@ function devArgs(args: readonly string[]): readonly string[] {
 function taskArgs(args: readonly string[]): readonly string[] {
   if (args.length === 1) return ['task', 'sample:deploy', Sample.deploy, '--plan'];
   return hasPositionalDir(args, 2) ? args : [...args, Sample.deploy];
-}
-
-function serviceSample(args: readonly string[]) {
-  return flagValue(args, '--mode') === 'dev' ? Sample.vite : Sample.stripe;
 }
 
 function withDefaultDir(
@@ -50,33 +48,10 @@ function hasHelp(args: readonly string[]) {
   return args.includes('-h') || args.includes('--help');
 }
 
-function flagValue(args: readonly string[], flag: string) {
-  const index = args.indexOf(flag);
-  if (index < 0) return undefined;
-  const value = args[index + 1];
-  return value && !value.startsWith('-') ? value : undefined;
-}
-
 function missingFlags(args: readonly string[], flags: readonly string[]) {
   return flags.filter((flag) => !args.includes(flag));
 }
 
 function hasPositionalDir(args: readonly string[], index: number) {
-  return positional(args).length > index;
-}
-
-function positional(args: readonly string[]) {
-  const result: string[] = [];
-  for (let i = 0; i < args.length; i += 1) {
-    const value = args[i];
-    if (value.startsWith('--')) {
-      const takesValue = value === '--format' || value === '--mode' || value === '--reporter';
-      const next = args[i + 1];
-      if (takesValue && next && !next.startsWith('-')) i += 1;
-      continue;
-    }
-    if (value.startsWith('-')) continue;
-    result.push(value);
-  }
-  return result;
+  return parseArgs(args)._.length > index;
 }

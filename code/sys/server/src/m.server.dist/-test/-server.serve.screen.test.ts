@@ -1,4 +1,5 @@
 import { c, Cli } from '@sys/cli';
+import { TerminalLink } from '@sys/cli/testing';
 import { HashFmt } from '@sys/crypto/fmt';
 import { describe, expect, Fs, it, type t } from '../../-test.ts';
 import { type Fixture, setup, teardown } from '../../-test/u.fixture.dist.ts';
@@ -639,8 +640,8 @@ describe('DistServeScreen', () => {
       const dir = '/workspace/packages/sys-tools/src/cli-serve/server-screen/' as t.StringDir;
       const constrainedWidth = 60;
       const constrained = rowAt(constrainedWidth, dir);
-      const directory = hyperlinkLabel(constrained, staticHref);
-      const digest = hyperlinkLabel(constrained, manifestHref);
+      const directory = TerminalLink.label(constrained, staticHref);
+      const digest = TerminalLink.label(constrained, manifestHref);
       const compactDigest = digestLabels.at(-1) ?? '';
 
       const directoryText = text(directory ?? '');
@@ -659,8 +660,8 @@ describe('DistServeScreen', () => {
       const transitions: number[] = [];
       for (let width = 140; width >= 24; width--) {
         const row = rowAt(width, dir);
-        const linkedDirectory = hyperlinkLabel(row, staticHref);
-        const linkedDigest = hyperlinkLabel(row, manifestHref);
+        const linkedDirectory = TerminalLink.label(row, staticHref);
+        const linkedDigest = TerminalLink.label(row, manifestHref);
         const rank = digestRank(text(linkedDigest ?? ''));
 
         if (transitions.at(-1) !== rank) transitions.push(rank);
@@ -679,8 +680,8 @@ describe('DistServeScreen', () => {
         let previous: { digestRank: number; pathWidth: number } | undefined;
         for (let width = 79; width <= 85; width++) {
           const row = rowAt(width, handoffDir);
-          const linkedDirectory = hyperlinkLabel(row, staticHref);
-          const linkedDigest = hyperlinkLabel(row, manifestHref);
+          const linkedDirectory = TerminalLink.label(row, staticHref);
+          const linkedDigest = TerminalLink.label(row, manifestHref);
           const current = {
             digestRank: digestRank(text(linkedDigest ?? '')),
             pathWidth: Cli.Fmt.Text.Width.measure(linkedDirectory ?? ''),
@@ -701,7 +702,7 @@ describe('DistServeScreen', () => {
       const unicodeDir = `/workspace/界面/🧪/é/${'segment/'.repeat(8)}` as t.StringDir;
       const unicode = rowAt(40, unicodeDir);
       expect(text(unicode)).to.include(`← ${compactDigest}`);
-      expect(hyperlinkLabel(unicode, manifestHref)).to.not.eql(undefined);
+      expect(TerminalLink.label(unicode, manifestHref)).to.not.eql(undefined);
       expect(Cli.Fmt.Text.Width.measure(unicode)).to.be.at.most(40 - rightGutter);
 
       expect(text(rowAt(22, dir))).to.not.include('←');
@@ -787,14 +788,4 @@ function localFrame(fixture: Fixture) {
 
 function text(input: string) {
   return Cli.stripAnsi(input);
-}
-
-function hyperlinkLabel(input: string, url: URL) {
-  const open = `\x1b]8;;${url.href}\x1b\\`;
-  const close = '\x1b]8;;\x1b\\';
-  const start = input.indexOf(open);
-  if (start < 0) return undefined;
-  const labelStart = start + open.length;
-  const end = input.indexOf(close, labelStart);
-  return end < 0 ? undefined : input.slice(labelStart, end);
 }

@@ -1,79 +1,74 @@
 import { describe, expect, it } from '../../-test.ts';
 import { Hash } from '../mod.ts';
 
-describe('Hash.toBytes', () => {
-  const cases = [
-    { name: 'empty text', input: '', text: '' },
-    { name: 'text', input: 'hello', text: 'hello' },
-    { name: 'number', input: 123, text: '123' },
-    { name: 'undefined', input: undefined, text: 'undefined' },
-    { name: 'null', input: null, text: 'null' },
-    { name: 'true', input: true, text: 'true' },
-    { name: 'false', input: false, text: 'false' },
-    { name: 'bigint', input: 9999n, text: '9999' },
-    { name: 'symbol', input: Symbol('foo'), text: 'Symbol(foo)' },
-    { name: 'empty object', input: {}, text: '{}' },
-    { name: 'string property', input: { msg: 'abc' }, text: '{"msg":"abc"}' },
-    { name: 'number property', input: { foo: 123 }, text: '{"foo":123}' },
-    { name: 'empty array', input: [], text: '[]' },
-    { name: 'nested object', input: [1, { item: 2 }], text: '[1,{"item":2}]' },
-  ];
-  for (const { name, input, text } of cases) {
-    it(`${name} → exact UTF-8 bytes`, () => {
-      const expected = new TextEncoder().encode(text);
-      expect(Hash.toBytes(input)).to.eql(expected);
+describe('Hash byte admission', () => {
+  for (const algorithm of ['sha1', 'sha256'] as const) {
+    const hash = Hash[algorithm];
+
+    it(`${algorithm}: refuses implicit conversions and forged views`, () => {
+      const bytes = new Uint8Array([1, 2]);
+      const values = {
+        undefined,
+        null: null,
+        number: 42,
+        array: [1, 2],
+        record: { bytes: 2 },
+        'raw buffer': bytes.buffer,
+        'DataView': new DataView(bytes.buffer),
+        'other typed array': new Uint8ClampedArray(bytes.buffer),
+        'impostor': Object.create(Uint8Array.prototype),
+        'proxy': new Proxy(bytes, {}),
+      };
+      for (const [name, input] of Object.entries(values)) {
+        expect(() => Reflect.apply(hash, undefined, [input]), name).to.throw(
+          TypeError,
+          'Expected a string or Uint8Array',
+        );
+      }
+    });
+
+    it(`${algorithm}: callers must choose text or a byte view`, () => {
+      // @ts-expect-error A structured value has no default representation.
+      expect(() => hash({ item: 'abc' })).to.throw(TypeError);
+      // @ts-expect-error A raw buffer does not select a byte range.
+      expect(() => hash(new ArrayBuffer(0))).to.throw(TypeError);
+      // @ts-expect-error Absent data is not an empty input.
+      expect(() => hash(undefined)).to.throw(TypeError);
+    });
+
+    it(`${algorithm}: refuses shared, resizable and detached backing`, () => {
+      const buffer = new ArrayBuffer(0);
+      const detached = new Uint8Array(buffer);
+      structuredClone(buffer, { transfer: [buffer] });
+      const shared = new Uint8Array(new SharedArrayBuffer(3));
+      const resizable = new Uint8Array(new ArrayBuffer(3, { maxByteLength: 6 }));
+      for (const bytes of [shared, resizable, detached]) {
+        expect(() => hash(bytes)).to.throw(TypeError, 'Expected a fixed, attached ArrayBuffer');
+      }
+    });
+
+    it(`${algorithm}: uses the intrinsic byte range, not shadowed view metadata`, () => {
+      const bytes = new Uint8Array([9, 97, 98, 99, 9]).subarray(1, 4);
+      const fail = () => {
+        throw new Error('Read caller-controlled byte metadata');
+      };
+      Object.defineProperties(bytes, {
+        buffer: { get: fail },
+        length: { get: fail },
+        byteOffset: { get: fail },
+        byteLength: { get: fail },
+      });
+      expect(hash(bytes)).to.eql(hash('abc'));
+    });
+
+    it(`${algorithm}: lone surrogates encode as replacement bytes without normalization`, async () => {
+      const sha = algorithm === 'sha1' ? 'SHA-1' : 'SHA-256';
+      const bytes = new Uint8Array([0xef, 0xbf, 0xbd, 0x65, 0xcc, 0x81]);
+      const expected = await crypto.subtle.digest(sha, bytes);
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(expected)));
+      expect(hash('\ud800e\u0301', { encoding: 'base64' })).to.eql(`${algorithm}-${base64}`);
     });
   }
-
-  it('functions → their runtime text representation', () => {
-    // Function source whitespace belongs to the emitter, not Hash's contract.
-    const input = () => null;
-    const expected = new TextEncoder().encode(String(input));
-    expect(Hash.toBytes(input)).to.eql(expected);
-  });
-
-  it('Unicode → UTF-8, not code units', () => {
-    const expected = new Uint8Array([0xc3, 0xa9, 0xe2, 0x9c, 0x93]);
-    expect(Hash.toBytes('é✓')).to.eql(expected);
-  });
-
-  it('circular objects → compact JSON with the circular marker', () => {
-    const input: { foo: number; ref?: unknown } = { foo: 123 };
-    input.ref = input;
-    const objectText = '{"foo":123,"ref":"[Circular]"}';
-    const arrayText = '[1,{"foo":123,"ref":"[Circular]"}]';
-
-    expect(Hash.toBytes(input)).to.eql(new TextEncoder().encode(objectText));
-    expect(Hash.toBytes([1, input])).to.eql(new TextEncoder().encode(arrayText));
-  });
-
-  it('asString receives the original non-binary input and overrides JSON conversion', () => {
-    const input = { msg: 'not the digest input' };
-    const received: unknown[] = [];
-    const actual = Hash.toBytes(input, {
-      asString(value) {
-        received.push(value);
-        return 'é✓';
-      },
-    });
-
-    expect(received.length).to.eql(1);
-    expect(received[0]).to.equal(input);
-    expect(actual).to.eql(new Uint8Array([0xc3, 0xa9, 0xe2, 0x9c, 0x93]));
-  });
-
-  it('binary inputs bypass asString and preserve the selected byte range', () => {
-    const input = new Uint8Array([0, 255, 128, 1, 2, 3]);
-    const expected = new Uint8Array([0, 255, 128, 1, 2, 3]);
-    const view = new Uint8Array([9, 0, 255, 128, 1, 2, 3, 9]).subarray(1, 7);
-    const asString = () => {
-      throw new Error('Binary input must not invoke asString');
-    };
-
-    expect(Hash.toBytes(input, { asString })).to.eql(expected);
-    expect(Hash.toBytes(input.buffer, { asString })).to.eql(expected);
-    expect(Hash.toBytes(view, { asString })).to.eql(expected);
-  });
 });
 
 describe('Hash.toHex', () => {

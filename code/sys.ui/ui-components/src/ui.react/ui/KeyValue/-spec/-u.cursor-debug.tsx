@@ -1,6 +1,5 @@
 import React from 'react';
-import { Button } from '../../u.ts';
-import { type t } from './common.ts';
+import { Dev, type t } from './common.ts';
 import { CursorHelp, type CursorHelpProps } from './-ui.CursorHelp.tsx';
 
 export type CursorEnabledSignal = { value: boolean };
@@ -28,10 +27,6 @@ export const CursorDebug = {
     return input === false ? false : 'flash';
   },
 
-  hasArrival(input: unknown): input is t.KeyValue.Cursor.ArrivalMode {
-    return input === 'flash';
-  },
-
   cycleArrival(args: ArrivalButtonProps) {
     const index = arrivalOptions.indexOf(CursorDebug.toArrival(args.arrival.value));
     const nextIndex = (index + 1) % arrivalOptions.length;
@@ -46,7 +41,7 @@ export const CursorDebug = {
 
   ToggleButton(props: ToggleButtonProps) {
     return (
-      <Button
+      <Dev.Button
         block
         label={() => `cursor.enabled: ${props.enabled.value}`}
         onClick={() => CursorDebug.toggle(props)}
@@ -56,7 +51,7 @@ export const CursorDebug = {
 
   ArrivalButton(props: ArrivalButtonProps) {
     return (
-      <Button
+      <Dev.Button
         block
         label={() => `cursor.arrival: ${CursorDebug.toArrival(props.arrival.value) || 'false'}`}
         onClick={() => CursorDebug.cycleArrival(props)}

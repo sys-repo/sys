@@ -7,28 +7,36 @@ import { projectWithIo } from '../u/u.project.ts';
 import { binary, fixture } from './-u.project.fixture.ts';
 
 describe('Pkg.Dist.project', () => {
-  it('copies the selected files unchanged and returns their frozen content pins', async () => {
+  it('selected files → unchanged payloads, exact manifest bytes, and frozen content pins', async () => {
     await using f = await fixture();
     const result = await Pkg.Dist.project(f.args);
-    expect(result.kind).to.eql('projected');
-    if (result.kind !== 'projected') return;
+    if (result.kind !== 'projected') throw new Error(`Projection failed: ${result.reason}`);
     expect(Object.keys(result.pins)).to.eql(['a', 'z']);
     expect(Object.isFrozen(result.pins.a)).to.eql(true);
     expect(Object.isFrozen(result)).to.eql(true);
     expect((await Fs.read(Fs.join(f.root, 'two/assets/data.bin'))).data).to.eql(binary);
     for (const name of ['a', 'z'] as const) {
+      const dir = Fs.join(f.root, f.args.outputs[name]);
       const checked = await Pkg.Dist.Pinned.verify({
-        dir: Fs.join(f.root, f.args.outputs[name]),
+        dir,
         pin: result.pins[name],
         limits: f.args.limits,
       });
-      expect(checked.kind).to.eql('verified');
-      if (checked.kind === 'verified') {
-        expect(checked.evidence.content.digest).to.eql(result.pins[name].digest);
-        expect(Object.keys(checked.evidence.content.parts)).to.eql(
-          name === 'a' ? ['index.html'] : ['assets/data.bin'],
-        );
+      if (checked.kind !== 'verified') {
+        throw new Error(`Output verification failed: ${checked.kind}`);
       }
+      expect(checked.evidence.content.digest).to.eql(result.pins[name].digest);
+      expect(Object.keys(checked.evidence.content.parts)).to.eql(
+        name === 'a' ? ['index.html'] : ['assets/data.bin'],
+      );
+      const path = Fs.join(dir, 'dist.json');
+      const read = await Fs.read(path);
+      if (!read.ok || !read.data) throw new Error(`Cannot read ${path}`, { cause: read.error });
+      const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(read.data));
+      const checksum = `sha256-${new Uint8Array(digest).toHex()}`;
+      expect(checked.evidence.manifestChecksum).to.eql(checksum);
+      expect(checked.evidence.manifestBytes).to.eql(read.data.byteLength);
+      expect(new TextDecoder().decode(read.data.slice(-3))).to.eql('\n}\n');
     }
   });
 
@@ -133,7 +141,7 @@ describe('Pkg.Dist.project', () => {
     });
   }
 
-  it('content-equal stage document replacement → refusal, not permission to publish it', async () => {
+  it('extra LF in the stage manifest → refusal despite an unchanged inventory pin', async () => {
     await using f = await fixture();
     let replaced = false;
     const result = await projectWithIo(f.args, {
@@ -141,13 +149,10 @@ describe('Pkg.Dist.project', () => {
       async realPath(path) {
         if (!replaced && path.includes('/.sys.rooted/stages/')) {
           const document = Fs.join(path, 'dist.json');
-          const loaded = await Fs.readJson<t.DistPkg>(document);
-          if (loaded.data) {
+          const read = await Fs.read(document);
+          if (read.ok && read.data) {
             replaced = true;
-            await Fs.writeJson(document, {
-              ...loaded.data,
-              pkg: { name: 'replacement', version: '2' },
-            }, { throw: true });
+            await Fs.write(document, new Uint8Array([...read.data, 0x0a]), { throw: true });
           }
         }
         return await DEFAULT_IO.realPath(path);
@@ -159,6 +164,20 @@ describe('Pkg.Dist.project', () => {
       phase: 'output',
       output: 'a',
       reason: 'changed',
+      remaining: [],
+    });
+    expect(await Fs.exists(Fs.join(f.root, 'one'))).to.eql(false);
+  });
+
+  it('projected manifest exceeds the caller byte cap → no output promoted', async () => {
+    await using f = await fixture();
+    f.args.pkg = { name: 'é'.repeat(1000), version: '1.0.0' };
+    f.args.limits.manifestBytes = 2000;
+    expect(await Pkg.Dist.project(f.args)).to.eql({
+      kind: 'failed',
+      phase: 'output',
+      output: 'a',
+      reason: 'limit-exceeded',
       remaining: [],
     });
     expect(await Fs.exists(Fs.join(f.root, 'one'))).to.eql(false);

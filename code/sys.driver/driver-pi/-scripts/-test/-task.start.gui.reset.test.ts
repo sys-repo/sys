@@ -50,7 +50,6 @@ describe('driver-pi/scripts/task.start.gui.reset', () => {
       'deno run -P=clean ./-scripts/task.start.gui.reset.ts',
     );
     expect(permissions.clean).to.eql({ read: true, write: true, env: true });
-    expect(tasks.test).to.contain('deno task test:reset:process');
     expect(tasks['test:reset:process']).to.eql(
       'deno test --frozen --cached-only --no-prompt -P=test-reset-process --trace-leaks ./-scripts/-test.external/-task.start.gui.reset.process-proof.ts',
     );

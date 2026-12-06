@@ -1,6 +1,6 @@
 import { DistServer } from '@sys/server/dist/server';
 import { describe, expect, expectError, it, Testing } from '../../-test.ts';
-import { Fs, Hash, Is, Net, Obj, Path, Pkg, Str } from '../../common.ts';
+import { Fs, Is, Net, Obj, Path, Pkg, Str } from '../../common.ts';
 import type { t } from '../common.ts';
 import { Deploy } from '../mod.ts';
 import { DIST_VERIFY_LIMITS } from '../u.staging/u.verifyStagedDist.ts';
@@ -41,7 +41,14 @@ async function assertServingParity(cwd: string): Promise<void> {
     await expectError(() => assertPortReleased(port));
     assertEvidenceParity(staged.verification, started.verification);
     await assertCheckedResponse(origin, '/', content.parts['index.html']);
-    await assertCheckedResponse(origin, '/dist.json', manifestChecksum);
+    const served = await assertCheckedResponse(origin, '/dist.json', manifestChecksum);
+    const path = Fs.join(staged.stagingRoot, 'dist.json');
+    const read = await Fs.read(path);
+    if (!read.ok || !read.data) throw new Error(`Cannot read ${path}`, { cause: read.error });
+    expect(served).to.eql(read.data);
+    const text = new TextDecoder().decode(served);
+    expect(text.startsWith('{\n  "type": ')).to.eql(true);
+    expect(text.slice(-3)).to.eql('\n}\n');
     await assertRefusedResponse(origin, '/unknown');
   } finally {
     await started.close('test.complete');
@@ -99,13 +106,15 @@ async function assertCheckedResponse(
   origin: t.StringUrl,
   path: string,
   checksum: string | undefined,
-): Promise<void> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const expected = Pkg.Dist.Part.hash(checksum);
   if (!Is.str(expected)) throw new Error(`Missing staged checksum for preview path: ${path}`);
   const response = await fetch(`${origin}${path}`);
   expect(response.status).to.eql(200);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  expect(Hash.sha256(bytes)).to.eql(expected);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  expect(`sha256-${new Uint8Array(digest).toHex()}`).to.eql(expected);
+  return bytes;
 }
 
 async function assertRefusedResponse(origin: t.StringUrl, path: string): Promise<void> {

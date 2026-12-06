@@ -1,282 +1,197 @@
-import { describe, expect, it, MonacoFake, Rx, Schedule, type t } from '../../../-test.ts';
+import { describe, expect, it, MonacoFake, Rx, Schedule, Str, type t } from '../../../-test.ts';
 import { Bus } from '../common.ts';
 import { EditorYaml } from '../mod.ts';
 
-describe('Monaco.Yaml', () => {
-  describe('Yaml.Path', () => {
-    describe('lifecycle', () => {
-      it('dispose: via method', () => {
-        const editor = MonacoFake.editor('');
-        const ob = EditorYaml.Path.observe({ editor });
-        expect(ob.disposed).to.eql(false);
-        ob.dispose();
-        expect(ob.disposed).to.eql(true);
-      });
+const { observe } = EditorYaml.Path;
 
-      it('dispose: via dispose$', () => {
-        const life = Rx.lifecycle();
-        const editor = MonacoFake.editor('');
-        const ob = EditorYaml.Path.observe({ editor }, life.dispose$);
-        expect(ob.disposed).to.eql(false);
-        life.dispose();
-        expect(ob.disposed).to.eql(true);
-      });
+describe('Monaco.Yaml.Path', () => {
+  describe('lifecycle', () => {
+    it('disposing an observer completes its stream', () => {
+      using observer = observe({ editor: MonacoFake.editor('') });
+      let completed = false;
+      observer.$.subscribe({ complete: () => (completed = true) });
+
+      expect(observer.disposed).to.equal(false);
+      expect(completed).to.equal(false);
+      observer.dispose();
+      expect(observer.disposed).to.equal(true);
+      expect(completed).to.equal(true);
     });
 
-    describe('caret movement', () => {
-      it('emits the expected path when the caret moves', async () => {
-        const yaml = `
-      foo: 👋
-      bar:
-        msg: hello
-        count: 123
-      `.slice(1);
-        const model = MonacoFake.model(yaml, { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
-        const ob = EditorYaml.Path.observe({ editor });
+    it('disposing the supplied lifetime retires the observer', () => {
+      using life = Rx.lifecycle();
+      using observer = observe({ editor: MonacoFake.editor('') }, life.dispose$);
+      expect(observer.disposed).to.equal(false);
+      life.dispose();
+      expect(observer.disposed).to.equal(true);
+    });
+  });
 
-        const fired: t.EditorEvent.Yaml.Cursor[] = [];
-        const sub = ob.$.subscribe((e) => fired.push(e));
-        try {
-          // Caret inside the "👋" scalar.
-          editor.setPosition({ lineNumber: 1, column: 6 }); // "👋"
-          expect(ob.current?.path).to.eql(['foo']);
+  describe('caret movement', () => {
+    it('publishes the caret path and resolves against edits to the model', async () => {
+      const yaml = Str.dedent(`
+        foo: 👋
+        bar:
+          msg: hello
+          count: 123
+      `);
+      const { model, editor } = yamlEditor(yaml);
+      using observer = observe({ editor });
+      const events = record(observer.$, observer.dispose$);
 
-          await Schedule.macro();
-          expect(fired.at(-1)?.path).to.eql(['foo']);
-          expect(fired.at(-1)?.position).to.eql({ lineNumber: 1, column: 6 });
-          expect(fired.at(-1)?.offset).to.eql(6);
+      editor.setPosition({ lineNumber: 1, column: 6 }); // Start of the emoji.
+      expect(observer.current.path).to.eql(['foo']);
 
-          // Caret on "m" of "msg".
-          editor.setPosition({ lineNumber: 3, column: 5 }); // Two-space indent + "m".
-          expect(ob.current?.path).to.eql(['bar', 'msg']);
-
-          // Caret on "c" of "count".
-          editor.setPosition({ lineNumber: 4, column: 5 });
-          expect(ob.current?.path).to.eql(['bar', 'count']);
-
-          // Mutate buffer → re-parse; caret in new root key "baz".
-          model.setValue(`${yaml}baz: 42`);
-          editor.setPosition({ lineNumber: 5, column: 3 }); // "b" in "baz".
-          expect(ob.current?.path).to.eql(['baz']);
-        } finally {
-          sub.unsubscribe();
-          ob.dispose();
-        }
+      // The position stays in the indentation; the offset resolves to the key.
+      const position = { lineNumber: 3, column: 1 };
+      editor.setPosition(position);
+      expect(observer.current.path).to.eql(['bar', 'msg']);
+      await Schedule.macro();
+      expect(events.at(-1)).to.deep.include({
+        path: ['bar', 'msg'],
+        position,
+        offset: yaml.indexOf('msg:'),
       });
 
-      it('only tracks YAML (reset on other languages)', async () => {
-        const yaml = `foo: 👋`;
-        const model = MonacoFake.model(yaml, { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
-        const ob = EditorYaml.Path.observe({ editor });
+      editor.setPosition({ lineNumber: 4, column: 3 });
+      expect(observer.current.path).to.eql(['bar', 'count']);
 
-        const fired: t.EditorEvent.Yaml.Cursor[] = [];
-        const sub = ob.$.subscribe((e) => fired.push(e));
-        try {
-          editor.setPosition({ lineNumber: 1, column: 6 });
-
-          await Schedule.macro();
-          expect(ob.current?.path).to.eql(['foo']);
-          expect(fired.length).to.eql(2);
-
-          model.__setLanguageId('typescript');
-          expect(ob.current.path).to.eql([]);
-
-          await Schedule.macro();
-          expect(fired.length).to.eql(3);
-          expect(fired.at(-1)?.path).to.eql([]);
-          expect(fired.at(-1)?.position).to.eql(undefined);
-          expect(fired.at(-1)?.offset).to.eql(undefined);
-        } finally {
-          sub.unsubscribe();
-          ob.dispose();
-        }
-      });
-
-      describe('caret bias edge-cases', () => {
-        it('resolves the correct root key when the file starts with a blank line', () => {
-          const yaml = `\nfoo: 123\nbar:\n  baz: 456\n  zoo:\n    - one`;
-          const model = MonacoFake.model(yaml, { language: 'yaml' });
-          const editor = MonacoFake.editor(model);
-          const ob = EditorYaml.Path.observe({ editor });
-          try {
-            // Caret on the “f” of the root key “foo:” (line-2, col-1 because of leading blank line).
-            editor.setPosition({ lineNumber: 2, column: 1 });
-            expect(ob.current?.path).to.eql(['foo']);
-
-            // Caret on the “b” of the root key “bar:” (line-3, col-1).
-            editor.setPosition({ lineNumber: 3, column: 1 });
-            expect(ob.current?.path).to.eql(['bar']);
-          } finally {
-            ob.dispose();
-          }
-        });
-
-        it('does not include the first child when caret is on a root key after a blank line', () => {
-          const yaml =
-            `.foo:\n  dev: true\n\nvideo:\n  src: https://example.com/video.mp4\n  crop: [11.5, -10]\n  width: 600`;
-          const model = MonacoFake.model(yaml, { language: 'yaml' });
-          const editor = MonacoFake.editor(model);
-          const ob = EditorYaml.Path.observe({ editor });
-          try {
-            // Caret on “v” of “video:” (line-4, col-1).
-            editor.setPosition({ lineNumber: 4, column: 1 });
-            expect(ob.current?.path).to.eql(['video']);
-
-            // Move caret into the “s” of “src” (line-5, two-space indent + “s”).
-            editor.setPosition({ lineNumber: 5, column: 3 });
-            expect(ob.current?.path).to.eql(['video', 'src']);
-          } finally {
-            ob.dispose();
-          }
-        });
-      });
+      model.setValue(`${yaml}\nbaz: 42`);
+      editor.setPosition({ lineNumber: 5, column: 3 });
+      expect(observer.current.path).to.eql(['baz']);
     });
 
-    describe('singleton registry', () => {
-      it('reuses the same producer for the same editorId', async () => {
-        const model = MonacoFake.model('foo: 1', { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
+    it('clears the YAML cursor when the model changes language', async () => {
+      const { model, editor } = yamlEditor('foo: 👋');
+      using observer = observe({ editor });
+      const events = record(observer.$, observer.dispose$);
 
-        const ob1 = EditorYaml.Path.observe({ editor });
-        const ob2 = EditorYaml.Path.observe({ editor });
-        const fired1: t.EditorEvent.Yaml.Cursor[] = [];
-        const fired2: t.EditorEvent.Yaml.Cursor[] = [];
-        const sub1 = ob1.$.pipe(Rx.skip(1)).subscribe((e) => fired1.push(e));
-        const sub2 = ob2.$.pipe(Rx.skip(1)).subscribe((e) => fired2.push(e));
-        try {
-          // Both views see the same current snapshot (producer is shared)
-          expect(ob1.current).to.eql(ob2.current);
+      editor.setPosition({ lineNumber: 1, column: 6 });
+      await Schedule.macro();
+      expect(observer.current.path).to.eql(['foo']);
+      expect(events).to.have.length(2); // Initial snapshot and caret move.
 
-          editor.setPosition({ lineNumber: 1, column: 6 });
-
-          await Schedule.macro();
-          expect(fired1.length).to.eql(1);
-          expect(fired2.length).to.eql(1);
-          expect(fired1[0]).to.eql(fired2[0]);
-        } finally {
-          sub1.unsubscribe();
-          sub2.unsubscribe();
-          ob1.dispose();
-          ob2.dispose();
-        }
-      });
-
-      it('increments/decrements refCount; disposes only when last consumer ends', async () => {
-        const model = MonacoFake.model('foo: bar', { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
-
-        const ob1 = EditorYaml.Path.observe({ editor });
-        const ob2 = EditorYaml.Path.observe({ editor });
-        const fired: t.EditorEvent.Yaml.Cursor[] = [];
-        let ob3: ReturnType<typeof EditorYaml.Path.observe> | undefined;
-        let sub: ReturnType<typeof ob2.$.subscribe> | undefined;
-        let sub3: ReturnType<typeof ob2.$.subscribe> | undefined;
-        try {
-          // Dispose first consumer: producer remains alive
-          ob1.dispose();
-          expect(ob1.disposed).to.eql(true);
-          expect(ob2.disposed).to.eql(false);
-
-          sub = ob2.$.pipe(Rx.skip(1)).subscribe((e) => fired.push(e));
-
-          expect(editor.getPosition()).to.eql({ lineNumber: 1, column: 1 }); // NB: sanity check
-          editor.setPosition({ lineNumber: 1, column: 6 });
-          expect(editor.getPosition()).to.eql({ lineNumber: 1, column: 6 }); // NB: sanity check
-
-          await Schedule.macro();
-          expect(fired.length).to.eql(1);
-
-          // Disposing last consumer tears down the producer:
-          ob2.dispose();
-          expect(ob2.disposed).to.eql(true);
-
-          // New observe creates a fresh producer again:
-          ob3 = EditorYaml.Path.observe({ editor });
-          const again: t.EditorEvent.Yaml.Cursor[] = [];
-          sub3 = ob3.$.pipe(Rx.skip(1)).subscribe((e) => again.push(e));
-
-          editor.setPosition({ lineNumber: 1, column: 7 });
-          await Schedule.macro();
-          expect(again.length).to.eql(1);
-        } finally {
-          sub?.unsubscribe();
-          sub3?.unsubscribe();
-          ob3?.dispose();
-          ob2.dispose();
-          ob1.dispose();
-        }
-      });
-
-      it('disposes producer once refCount reaches zero (stream completes)', async () => {
-        const model = MonacoFake.model('baz: 42', { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
-
-        const ob = EditorYaml.Path.observe({ editor });
-
-        const fired: t.EditorEvent.Yaml.Cursor[] = [];
-        let completed = false;
-
-        // Ignore initial snapshot; only count the next emission
-        const sub = ob.$.pipe(Rx.skip(1)).subscribe({
-          next: (e) => fired.push(e),
-          complete: () => (completed = true),
-        });
-        try {
-          editor.setPosition({ lineNumber: 1, column: 6 });
-          await Schedule.macro();
-          expect(fired.length).to.eql(1);
-
-          // Disposing the last consumer should complete the stream
-          ob.dispose();
-          if (!completed) await Schedule.macro();
-          expect(completed).to.eql(true);
-        } finally {
-          sub.unsubscribe();
-          ob.dispose();
-        }
-      });
+      model.__setLanguageId('typescript');
+      expect(observer.current.path).to.eql([]);
+      await Schedule.macro();
+      expect(events).to.have.length(3);
+      const cleared = events.at(-1);
+      expect(cleared?.path).to.eql([]);
+      expect(cleared?.position).to.be.undefined;
+      expect(cleared?.offset).to.be.undefined;
     });
 
-    describe('ping/pong: "cursor"', () => {
-      it('responds to "editor:ping" with editor:yaml:cursor + editor:pong', async () => {
-        const life = Rx.lifecycle();
-        const bus$ = Bus.make();
-        const model = MonacoFake.model('foo: bar', { language: 'yaml' });
-        const editor = MonacoFake.editor(model);
+    it('delivers fresh paths only to live observers, including after reopening', async () => {
+      const { editor } = yamlEditor(Str.dedent(`
+        title: A
+        body: B
+        footer: C
+      `));
+      using testLife = Rx.lifecycle();
+      const watch = () => watchMoves(editor, testLife.dispose$);
+      const first = watch();
+      const survivor = watch();
+      await moveToLine(editor, 2);
+      first.observer.dispose();
+      await moveToLine(editor, 3);
+      survivor.observer.dispose();
+      const reopened = watch();
+      await moveToLine(editor, 1);
 
-        // Start observing (this creates the cursor producer)
-        EditorYaml.Path.observe({ editor, bus$ }, life.dispose$);
+      expect(first.paths).to.eql([['body']]);
+      expect(survivor.paths).to.eql([['body'], ['footer']]);
+      expect(reopened.paths).to.eql([['title']]);
+    });
 
-        const events: t.EditorEvent.Shape[] = [];
-        const sub = bus$.pipe(Rx.takeUntil(life.dispose$)).subscribe((e) => events.push(e));
-        try {
-          const nonce = 'nonce-123';
-          bus$.next(
-            {
-              kind: 'editor:ping',
-              request: ['cursor'],
-              nonce,
-            } satisfies t.EditorEvent.Ping.Request,
-          );
+    it('selects root keys after a leading blank line', () => {
+      // The leading newline is part of this case.
+      const { editor } = yamlEditor('\nfoo: 123\nbar:\n  baz: 456');
+      using observer = observe({ editor });
+      editor.setPosition({ lineNumber: 2, column: 1 });
+      expect(observer.current.path).to.eql(['foo']);
+      editor.setPosition({ lineNumber: 3, column: 1 });
+      expect(observer.current.path).to.eql(['bar']);
+    });
 
-          await Schedule.macro();
-          const cursor = events.find((e) =>
-            e.kind === 'editor:yaml:cursor'
-          ) as t.EditorEvent.Yaml.Cursor;
-          const pong = events.find((e) => e.kind === 'editor:pong') as t.EditorEvent.Ping.Response;
+    it('selects a root key before descending to its first child', () => {
+      const { editor } = yamlEditor(Str.dedent(`
+        .foo:
+          dev: true
 
-          expect(cursor).to.exist;
-          expect(pong).to.exist;
-          expect(pong.nonce).to.equal(nonce);
-          expect(pong.states).to.eql(['cursor']);
-          expect(pong.at).to.be.a('number');
-        } finally {
-          sub.unsubscribe();
-          life.dispose();
-        }
-      });
+        video:
+          src: https://example.com/video.mp4
+      `));
+      using observer = observe({ editor });
+      editor.setPosition({ lineNumber: 4, column: 1 });
+      expect(observer.current.path).to.eql(['video']);
+      editor.setPosition({ lineNumber: 5, column: 3 });
+      expect(observer.current.path).to.eql(['video', 'src']);
+    });
+  });
+
+  describe('cursor ping', () => {
+    it('answers once while observed, stops at last release, and resumes on reopen', async () => {
+      const { editor } = yamlEditor('foo: bar');
+      const bus$ = Bus.make();
+      using life = Rx.lifecycle();
+      const open = () => observe({ editor, bus$ }, life.dispose$);
+      const first = open();
+      const second = open();
+
+      expect((await pingCursor(bus$)).replies).to.have.length(1);
+      first.dispose();
+      expect((await pingCursor(bus$)).replies).to.have.length(1);
+      second.dispose();
+      expect((await pingCursor(bus$)).replies).to.be.empty;
+      open();
+      expect((await pingCursor(bus$)).replies).to.have.length(1);
+    });
+
+    it('publishes the current cursor and acknowledges the requested state', async () => {
+      const { editor } = yamlEditor('foo: bar');
+      const bus$ = Bus.make();
+      using life = Rx.lifecycle();
+      observe({ editor, bus$ }, life.dispose$);
+
+      const { cursor, replies } = await pingCursor(bus$);
+      expect(cursor?.editorId).to.equal(editor.getId());
+      expect(cursor?.path).to.eql(['foo']);
+      expect(replies[0]?.states).to.eql(['cursor']);
+      expect(replies[0]?.at).to.be.a('number');
     });
   });
 });
+
+function yamlEditor(text: string) {
+  const model = MonacoFake.model(text, { language: 'yaml' });
+  return { model, editor: MonacoFake.editor(model) };
+}
+
+function record<T>(source$: t.Observable<T>, until: t.DisposeObservable) {
+  const events: T[] = [];
+  source$.pipe(Rx.takeUntil(until)).subscribe((event) => events.push(event));
+  return events;
+}
+
+function watchMoves(editor: t.Monaco.Editor, testEnd: t.DisposeObservable) {
+  const observer = observe({ editor }, testEnd);
+  // Keep recording through observer.dispose(): silence must come from the observer, not the test.
+  const paths = record(observer.$.pipe(Rx.map((e) => e.path)), testEnd);
+  paths.length = 0; // Discard the snapshot at subscription; only subsequent moves count.
+  return { observer, paths };
+}
+
+async function moveToLine(editor: t.Monaco.Editor, lineNumber: number) {
+  editor.setPosition({ lineNumber, column: 1 });
+  await Schedule.macro();
+}
+
+async function pingCursor(bus$: t.EditorBus.Subject) {
+  using life = Rx.lifecycle();
+  const events = record(bus$, life.dispose$);
+  const { nonce } = Bus.ping(bus$, ['cursor']);
+  await Schedule.macro();
+  const cursor = events.find((e) => e.kind === 'editor:yaml:cursor');
+  const replies = events.filter((e) => e.kind === 'editor:pong').filter((e) => e.nonce === nonce);
+  return { cursor, replies };
+}

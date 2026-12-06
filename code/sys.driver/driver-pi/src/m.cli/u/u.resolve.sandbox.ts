@@ -1,56 +1,52 @@
 import { Arr, type t } from '../common.ts';
 import { PiEnv } from './u.env.ts';
-import { resolveRead } from './u.resolve.read.ts';
-import { resolveWrite } from './u.resolve.write.ts';
-import { PiArgs } from './u.args.ts';
+import { type PermissionScope, resolvePermissionScope } from './u.args.ts';
 import {
   isAncestorDiscoveryRead,
   toAncestorDiscoveryReadScope,
 } from './u.ancestor.discovery.read.ts';
-import { resolveTempArtifactRoots, runtimeRoot } from './u.runtime.ts';
+import { runtimeRoot } from './u.runtime.ts';
 
 const SHELLS = new Set(['/bin/bash', '/bin/sh', '/bin/zsh']);
 
-export async function resolveSandboxSummary(args: {
+export async function resolveSandbox(args: {
   cwd: t.PiCli.Cwd;
   read?: readonly t.StringPath[];
   write?: readonly t.StringPath[];
   allowAll?: boolean;
   context?: t.PiCli.SandboxSummary['context'];
-}): Promise<t.PiCli.SandboxSummary> {
+}): Promise<{ scope: PermissionScope; summary: t.PiCli.SandboxSummary }> {
   const root = runtimeRoot(args.cwd);
-  const denoDir = PiArgs.toDenoDir(root);
-  const tempArtifactRoots = await resolveTempArtifactRoots();
-  const read = await resolveRead(root, denoDir, [
-    ...(args.read ?? []),
-    ...toAncestorDiscoveryReadScope(args.cwd),
-  ]);
-  const write = await resolveWrite(root, args.write ?? []);
-
-  const context = toContext(args.context);
-
+  const scope = await resolvePermissionScope({
+    root,
+    read: [...(args.read ?? []), ...toAncestorDiscoveryReadScope(args.cwd)],
+    write: args.write,
+    allowAll: args.allowAll,
+  });
   return {
-    permissions: args.allowAll === true ? 'allow-all' : 'scoped',
-    cwd: args.cwd,
-    read: toReadScope(args.cwd, root, read, tempArtifactRoots),
-    write: toWriteScope(root, write, tempArtifactRoots),
-    context,
+    scope,
+    summary: {
+      permissions: scope.allowAll ? 'allow-all' : 'scoped',
+      cwd: args.cwd,
+      read: toReadScope(args.cwd, root, scope),
+      write: toWriteScope(root, scope.write, scope.tempArtifactRoots),
+      context: toContext(args.context),
+    },
   };
 }
 
 function toReadScope(
   cwd: t.PiCli.Cwd,
   root: t.StringDir,
-  paths: readonly t.StringPath[],
-  tempArtifactRoots: readonly t.StringPath[],
+  scope: PermissionScope,
 ): t.PiCli.SandboxSummary.Scope {
   const groups = new Set<string>(['cwd']);
   const detail: t.StringPath[] = [];
 
-  for (const path of Arr.uniq(paths)) {
+  for (const path of scope.read) {
     if (path === root) continue;
 
-    if (isRuntimeRead(root, path, tempArtifactRoots) || isAncestorDiscoveryRead(cwd, path)) {
+    if (isRuntimeRead(scope, path) || isAncestorDiscoveryRead(cwd, path)) {
       groups.add('runtime');
       detail.push(path);
       continue;
@@ -93,16 +89,12 @@ function toWriteScope(
   };
 }
 
-function isRuntimeRead(
-  cwd: t.StringDir,
-  path: t.StringPath,
-  tempArtifactRoots: readonly t.StringPath[],
-) {
+function isRuntimeRead(scope: PermissionScope, path: t.StringPath) {
   return (
-    path === PiArgs.toDenoDir(cwd) ||
+    path === scope.ffi ||
     path === PiEnv.toShellPath() ||
     SHELLS.has(path) ||
-    isTempArtifactPath(path, tempArtifactRoots)
+    isTempArtifactPath(path, scope.tempArtifactRoots)
   );
 }
 

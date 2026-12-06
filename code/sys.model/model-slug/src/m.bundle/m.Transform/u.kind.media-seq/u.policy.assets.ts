@@ -225,21 +225,26 @@ async function toAssetManifestEntry(args: {
     duration = await durationProbe({ docid, asset: item });
   }
 
-  const bytes = item.stats?.bytes ?? (item.bytes ? item.bytes.byteLength : undefined);
+  const reportedBytes = item.stats?.bytes;
+  const bytes = reportedBytes === undefined ? item.bytes?.byteLength : reportedBytes;
+  const stats = {
+    ...(bytes === undefined ? {} : { bytes }),
+    ...(duration === undefined ? {} : { duration }),
+  };
 
-  const value: t.SlugAsset = {
+  const asset: t.SlugAsset = {
     kind: item.kind,
     logicalPath: logicalPath as t.StringPath,
     hash,
     filename,
     href,
     ...(shard ? { shard } : {}),
-    stats: { bytes, duration },
+    stats,
   };
   return {
     ok: true,
     value: {
-      asset: value,
+      asset,
       hint: {
         kind: item.kind,
         logicalPath: logicalPath as t.StringPath,

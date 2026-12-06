@@ -30,6 +30,12 @@ export declare namespace CliFormat {
     /** Horizontal rule display formatting. */
     hr: Hr.Fn;
 
+    /**
+     * Link an exact version of a JSR package when requested, without checking publication.
+     * Underlining follows ANSI styling. Ineligible versions stay plain; unsafe text becomes `invalid version`.
+     */
+    readonly jsrVersion: (release: Readonly<t.Pkg>, options: { link: boolean }) => string;
+
     /** OSC 8 terminal hyperlink formatting. */
     hyperlink: Hyperlink.Fn;
 
@@ -156,16 +162,27 @@ export declare namespace CliFormat {
       status?: t.Service.Status;
       presentation?: Presentation;
       keyboard?: Keyboard;
-      urlDisplay?: ServiceUrl.Parts.Options;
+      urlDisplay?: ServiceUrl.Parts.Options & {
+        /** Mark a link-eligible URL row in the column gap, when it fits. Receives the serialized href. */
+        readonly mark?: (href: t.StringUrl) => boolean;
+      };
     };
 
-    /** Terminal width and automatic URL links; links in custom detail values are unchanged. */
+    /** Service layout limits and automatic URL links; links in custom detail values are unchanged. */
     export type Options = {
       /**
        * Override terminal width in cells. Rounded down; non-finite values or results outside
        * 1..65,535 render nothing.
        */
       width?: number;
+      /**
+       * Limit physical output rows, retaining service titles before URLs and other details.
+       * Omit for full output. Fractions round down; negative or non-finite limits show no rows.
+       * For a nonempty fit, a callback can choose the limit from the fitted row count once,
+       * before decorative rules are added.
+       * Hidden rows still undergo normal formatting and validation.
+       */
+      maxRows?: number | ((contentRows: number) => number);
       /** Override stdout terminal detection. Without width, non-terminal output has no width limit. */
       terminal?: boolean;
       /**
@@ -222,6 +239,16 @@ export declare namespace CliFormat {
       readonly format: Format.Method;
       /** Format service URLs in caller-supplied order. */
       readonly formatList: FormatList.Method;
+      /** Render a marker for a caller-selected browser destination. */
+      readonly destinationMarker: () => DestinationMarker;
+    };
+
+    /** A prefix for a visible URL, separate from the URL text and any hyperlink. */
+    export type DestinationMarker = {
+      /** Styled glyph followed by spacing. */
+      readonly text: string;
+      /** Terminal cells occupied by the prefix, excluding ANSI codes. */
+      readonly cells: number;
     };
 
     /** A URL split into display text and its original address. */

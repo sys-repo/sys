@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { createUiRepo } from '../../-test.ui.ts';
-import { type t, Button, Color, css, D, LocalStorage, Obj, ObjectView, Signal } from '../common.ts';
+import { createUiRepo, Spec } from '../../-test.ui.ts';
+import { Color, css, D, Dev, Is, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 type P = t.CardProps;
 type Storage = Pick<P, 'theme' | 'debug'> & { textbox?: string };
@@ -39,13 +39,27 @@ export async function createDebugSignals() {
   };
 
   const p = props;
-  const api = {
-    props,
-    store,
-    repo,
-    listen,
-    reset,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      // The shared lifetime owns two independent dependency sets.
+      using effects = new DisposableStack();
+      effects.defer(Signal.effect(() => {
+        store.change((d) => {
+          d.theme = p.theme.value;
+          d.debug = p.debug.value;
+          d.textbox = p.textbox.value;
+        });
+      }));
+      effects.defer(Signal.effect(() => {
+        const events = p.doc.value?.events();
+        if (Is.nil(events)) return;
+        events.$.subscribe(() => p.redraw.value++);
+        return () => events.dispose();
+      }));
+      const owned = effects.move();
+      return () => owned.dispose();
+    },
+  });
 
   function listen() {
     Signal.listen(props);
@@ -55,26 +69,7 @@ export async function createDebugSignals() {
     Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.textbox = p.textbox.value;
-    });
-  });
-
-  /**
-   * Redraw on Document change:
-   */
-  let events: t.CrdtEvents | undefined;
-  Signal.effect(() => {
-    events?.dispose();
-    const doc = p.doc.value;
-    events = doc?.events();
-    events?.$.subscribe(() => p.redraw.value++);
-  });
-
-  return api;
+  return { props, store, repo, listen, reset, attach };
 }
 
 const Styles = {
@@ -103,7 +98,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
 
   return (
     <div className={css(styles.base, props.style).class}>
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
@@ -113,17 +108,27 @@ export const Debug: React.FC<DebugProps> = (props) => {
       {valueEditorButtons(debug)}
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `debug: ${p.debug.value}`}
         onClick={() => Signal.toggle(p.debug)}
       />
-      <Button block label={() => `redraw`} onClick={() => p.redraw.value++} />
-      <Button block label={() => `(reset)`} onClick={() => debug.reset()} />
+      <Dev.Button block label={() => `redraw`} onClick={() => p.redraw.value++} />
+      <Dev.Button block label={() => `(reset)`} onClick={() => debug.reset()} />
 
-      <ObjectView name={'debug'} data={wrangle.data(debug)} style={{ marginTop: 15 }} expand={0} />
+      <Dev.ObjectView
+        name={'debug'}
+        data={wrangle.data(debug)}
+        style={{ marginTop: 15 }}
+        expand={0}
+      />
       {!!p.doc.value && (
-        <ObjectView name={'doc'} data={p.doc.value.current} style={{ marginTop: 5 }} expand={0} />
+        <Dev.ObjectView
+          name={'doc'}
+          data={p.doc.value.current}
+          style={{ marginTop: 5 }}
+          expand={0}
+        />
       )}
     </div>
   );
@@ -156,9 +161,9 @@ export function valueEditorButtons(debug: DebugSignals) {
 
   return (
     <React.Fragment>
-      <Button block label={() => `increment`} onClick={() => increment(1)} />
-      <Button block label={() => `decrement`} onClick={() => increment(-1)} />
-      <Button
+      <Dev.Button block label={() => `increment`} onClick={() => increment(1)} />
+      <Dev.Button block label={() => `decrement`} onClick={() => increment(-1)} />
+      <Dev.Button
         block
         label={() => {
           const doc = p.doc.value;

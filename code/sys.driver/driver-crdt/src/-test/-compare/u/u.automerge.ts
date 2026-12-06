@@ -17,17 +17,13 @@ import {
   save,
   splice,
 } from '@automerge/automerge';
+import { projectNote } from '../../-fixtures/u.note.ts';
 import { Err, Json, Obj, type t } from '../common.ts';
 
 /** Capture metadata now: querying marks on an old document later is not a historical snapshot. */
 export function captureAutomerge(doc: Doc<t.FixtureNote>, selection: string[]): t.Snapshot {
   return {
-    // Project this fixture schema explicitly: a general clone retains native document state.
-    value: {
-      title: doc.title,
-      items: doc.items.map(({ id, label }) => ({ id, label })),
-      text: doc.text,
-    },
+    value: projectNote(doc),
     basis: Json.stringify(getHeads(doc)),
     metadata: Obj.clone(marks(doc, ['text'])),
     selection: selection.map((cursor) => getCursorPosition(doc, ['text'], cursor)),

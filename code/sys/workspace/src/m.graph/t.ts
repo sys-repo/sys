@@ -190,6 +190,10 @@ export declare namespace WorkspaceGraph {
     /** Runtime snapshot helper surface. */
     export type Lib = {
       create(args: CreateArgs): Doc;
+      /**
+       * Returns `undefined` for a missing snapshot, invalid shape, or digest mismatch.
+       * File or JSON loading errors can throw. Use `Workspace.Prep.Graph.check` for freshness.
+       */
       read(path: t.StringPath): Promise<Doc | undefined>;
       write(snapshot: Doc, path: t.StringPath): Promise<Doc>;
     };

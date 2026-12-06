@@ -106,7 +106,9 @@ describe('cli.crypto/cmd.hash', () => {
       const manifest = await Fs.read(Fs.join(dir, 'dist.json'));
       expect(String(res.digest).startsWith('sha256-')).to.eql(true);
       expect(await Fs.exists(Fs.join(dir, 'dist.json'))).to.eql(true);
-      expect(manifest.data).to.not.eql(undefined);
+      if (!manifest.ok || manifest.data === undefined) {
+        throw new Error(`Cannot read saved manifest: ${manifest.path}`, { cause: manifest.error });
+      }
       const verified = await Pkg.Dist.Pinned.verify({
         dir: await Fs.realPath(dir),
         pin: res.pin,

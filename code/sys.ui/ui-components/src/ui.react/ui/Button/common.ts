@@ -1,4 +1,4 @@
-import { pkg, Pkg } from '../common.ts';
+import { Pkg, pkg } from '../common.ts';
 export * from '../common.ts';
 
 /**

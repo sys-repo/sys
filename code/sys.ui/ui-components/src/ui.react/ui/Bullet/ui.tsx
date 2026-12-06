@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Color, css, D } from './common.ts';
+import { Color, css, D, type t } from './common.ts';
 
 type P = t.BulletProps;
 
@@ -12,6 +12,7 @@ export const Bullet: React.FC<P> = (props) => {
    * Render:
    */
   const theme = Color.theme(props.theme);
+  const borderOpacity = props.borderOpacity ?? D.borderOpacity[theme.name];
   const backgroundColor = wrangle.backgroundColor(props, theme);
   const styles = {
     base: css({
@@ -23,7 +24,7 @@ export const Bullet: React.FC<P> = (props) => {
     }),
     body: css({
       borderRadius: '50%',
-      border: `solid 1px ${Color.alpha(theme.fg, 0.16)}`,
+      border: `solid 1px ${Color.alpha(theme.fg, borderOpacity)}`,
       backgroundColor,
       transition: colorTransition ? `background-color ${colorTransition}ms ease` : undefined,
     }),

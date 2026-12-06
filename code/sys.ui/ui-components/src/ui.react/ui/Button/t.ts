@@ -2,7 +2,8 @@ import type React from 'react';
 import type { t } from './common.ts';
 
 /**
- * Headless clickable button primitive.
+ * Styled rich-content button with keyboard focus and Enter/Space activation.
+ * Retains a div root for rich content; interactive descendants own their input.
  */
 export declare namespace Button {
   export type Content = React.JSX.Element | string | number | false;
@@ -14,20 +15,34 @@ export declare namespace Button {
     children?: Content;
     label?: React.ReactNode | (() => React.ReactNode);
     tooltip?: string;
+    /** IDs of elements describing the button, separate from its accessible name. */
+    'aria-describedby'?: string;
 
     /** Boolean state: */
+    /** Disabled buttons leave the tab order and suppress activation. */
     enabled?: boolean | (() => boolean);
     opacity?: t.Percent | Prop.Callback<t.Percent>;
+    /** Inactive buttons leave the tab order and ignore interaction. */
     active?: boolean;
+    /** Caller-owned toggle state; omitted for actions, independent of physical press styling. */
+    'aria-pressed'?: boolean;
+    /** Disclosure state and its associated panel, when used as a disclosure control. */
+    'aria-expanded'?: boolean;
+    'aria-controls'?: string;
     block?: boolean;
     isOver?: boolean; // force the button into an "is-over" state.
     isDown?: boolean; // force the button into an "is-down" state.
 
     /** Appearance: */
     theme?: t.CommonTheme;
-    style?: t.CssInput;
-    margin?: t.CssEdgesInput;
-    padding?: t.CssEdgesInput;
+    /** Label colour. Accent uses theme-aware blue while enabled and active, even at rest. */
+    tone?: 'neutral' | 'accent';
+    /** Place the shared focus ring around text (default) or the control's outer edge. */
+    focusBounds?: 'text' | 'control';
+    /** Root styles. A custom `:focus-visible` rule replaces the built-in keyboard indicator. */
+    style?: t.Style.Input;
+    margin?: t.CssEdges.Input;
+    padding?: t.CssEdges.Input;
     minWidth?: number;
     maxWidth?: number;
     userSelect?: boolean;
@@ -38,6 +53,7 @@ export declare namespace Button {
     subscribe?: () => void;
 
     /** Events: */
+    /** Primary mouse/touch release, or a click event for keyboard/assistive activation. */
     onClick?: React.MouseEventHandler;
     onMouseDown?: React.MouseEventHandler;
     onMouseUp?: React.MouseEventHandler;
@@ -47,7 +63,9 @@ export declare namespace Button {
     onMouse?: Mouse.Handler;
   };
 
-  /** Dynamic prop callback details. */
+  /**
+   * Dynamic prop callback details.
+   */
   export namespace Prop {
     /** Callback used by a button to dynamically evaluate a prop value on redraw. */
     export type Callback<T> = (e: CallbackArgs) => T;
@@ -63,7 +81,9 @@ export declare namespace Button {
     readonly down: boolean;
   };
 
-  /** Mouse event rollup details. */
+  /**
+   * Mouse event rollup details.
+   */
   export namespace Mouse {
     /** Handler for general mouse button event rollup. */
     export type Handler = (e: Args) => void;
@@ -74,6 +94,7 @@ export declare namespace Button {
       readonly synthetic: React.MouseEvent;
       readonly modifiers: t.Keyboard.Modifier.Flags;
       readonly is: Flags;
+      /** Prevent propagation/default and cancel activation for this press. */
       cancel(): void;
     };
   }

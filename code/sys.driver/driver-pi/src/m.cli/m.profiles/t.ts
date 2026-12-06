@@ -211,7 +211,7 @@ export declare namespace PiCliProfiles {
       readonly preview?: MenuPreview;
     };
 
-  /** Sandbox policy for a Pi profile. */
+  /** Profile read, write and append paths use the runtime root, or launcher HOME for `~` and `~/`. */
   export type Sandbox = {
     /** Capabilities granted to Pi. */
     readonly capability?: Sandbox.Capability;
@@ -328,6 +328,8 @@ export declare namespace PiCliProfiles {
       readonly prompt?: PiCliProfiles.Prompt;
       /** Explicit sandbox policy for this profile. */
       readonly sandbox?: PiCliProfiles.Sandbox;
+      /** Ordered local directories and Markdown files admitted to Pi's skill loader. */
+      readonly skills?: readonly t.StringPath[];
       /** Explicit tool policy for this profile. */
       readonly tools?: PiCliProfiles.Tools;
     };

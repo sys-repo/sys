@@ -1,6 +1,6 @@
 {
   "name": "@sys/text",
-  "version": "0.0.335",
+  "version": "0.0.340",
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
@@ -30,4 +30,3 @@
     }
   }
 }
-

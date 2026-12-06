@@ -6,10 +6,10 @@ export function playbackFromNormalized(
 ): t.SpecTimelineManifest {
   const { meta } = normalized;
   type B = t.Timecode.Playback.Beat<t.SequenceBeatPayload>;
-  const beats: readonly B[] = normalized.beats.map((beat) => ({
-    pause: beat.pause,
-    payload: beat.payload,
-    src: { kind: 'video', logicalPath: beat.src.ref, time: beat.src.time },
+  const beats: readonly B[] = normalized.beats.map(({ pause, payload, src }) => ({
+    ...(pause === undefined ? {} : { pause }),
+    payload,
+    src: { kind: 'video', logicalPath: src.ref, time: src.time },
   }));
 
   const composition = normalized.timecode;

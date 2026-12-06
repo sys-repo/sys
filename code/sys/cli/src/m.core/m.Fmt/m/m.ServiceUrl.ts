@@ -1,6 +1,9 @@
 import { c, type t } from '../common.ts';
 import { displayHostname, parts, prepare } from '../u.service/u.url.prepare.ts';
 
+/** Width of the destination prefix before ANSI styling. */
+export const DESTINATION_MARKER_CELLS = 3;
+
 /**
  * Format service URLs, highlighting each origin's first appearance in a list.
  */
@@ -23,6 +26,10 @@ export const ServiceUrl: t.CliFormat.ServiceUrl.Lib = Object.freeze({
 
   formatList(urls, options = {}) {
     return parts(urls, options).map(formatPart);
+  },
+
+  destinationMarker() {
+    return { text: `${c.cyan('⦿')}  `, cells: DESTINATION_MARKER_CELLS };
   },
 });
 

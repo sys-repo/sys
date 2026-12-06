@@ -1,8 +1,7 @@
 id: profile
 title: Pi-Driver profile
 summary: |
-  Resolve active profile authority, edit only the durable YAML policy surface, and require restart
-  or relaunch before claiming any effect on a live Pi session.
+  Find the active profile and change what Pi-Driver loads or allows on the next launch.
 
 sections:
   - label: Use when
@@ -16,21 +15,63 @@ sections:
   - label: Rule
     items: |
       Profile YAML is the durable policy input for Pi-Driver launch behavior.
-      Top-level profile policy keys include `prompt`, `sandbox`, and `tools`.
+      Top-level profile policy keys include `prompt`, `sandbox`, `skills`, and `tools`.
       Prefer launcher-provided runtime metadata such as `runtime.pi.active-profile` when available.
-      If active profile authority is absent or ambiguous, stop and ask; do not invent a profile path.
-      Profile edits do not hot-enable tools or permissions inside an existing Pi session.
-      Make the smallest safe YAML edit and ask the human to restart or relaunch Pi.
+      If the active profile is missing or ambiguous, stop and ask. Do not invent a profile path.
 
   - label: Selection basics
-    items: |
-      The default `/cli` entrypoint is profile-driven; raw upstream Pi access is explicit at `/cli/raw`.
-      Named profiles resolve to `-config/@sys.driver-pi/<name>.yaml`.
-      `--profile <name|path>` loads a named profile or an explicit profile YAML file.
-      Path-like profile selectors start with `/`, `./`, `../`, or `~/`.
-      Ordinary arguments after `--` pass through to Pi unchanged.
-      Profile mode still owns prompt, context, skill, and extension startup surfaces; passthrough for those surfaces is rejected.
-      Legacy `-config/@sys.driver-pi.pi/` profiles migrate without overwriting canonical files.
+    items:
+      - >-
+          `/cli` uses a profile by default. Use `/cli/raw` for raw upstream Pi access.
+      - Named profiles resolve to `-config/@sys.driver-pi/<name>.yaml`.
+      - >-
+          `--profile <name|path>` loads a named profile or an explicit profile YAML file.
+      - >-
+          `night` selects a named profile. `night.yml` and `team/night` resolve from the
+          invocation directory, not the runtime root.
+      - Ordinary arguments after `--` pass through to Pi unchanged.
+      - >-
+          Profile mode owns prompt, context, skill, and extension startup surfaces;
+          passthrough for those surfaces is rejected.
+      - Legacy `-config/@sys.driver-pi.pi/` profiles migrate without overwriting canonical files.
+
+  - label: Profile paths
+    items:
+      - >-
+          In `skills`, `sandbox.capability.read`, `sandbox.capability.write`, and
+          `sandbox.context.append`, relative paths start at the runtime root (`runtime.pi.root`),
+          not the YAML directory.
+      - >-
+          `~/notes` starts at the launcher's HOME; `"~"` names that whole directory.
+      - Use `./~/notes` for a literal tilde directory. There is no shell or variable expansion.
+      - >-
+          Read and write grant access. Append loads prompt contents during preview and launch;
+          it does not grant access to the source.
+
+  - label: Native skills
+    items:
+      - >-
+          Select a trusted collection directory without its own `SKILL.md`, or select one file to
+          leave its siblings out: `skills: [.pi/skills, shared/outline/SKILL.md]`.
+      - >-
+          Pi can load eligible `.md` files directly in the collection as well as skills below it.
+          A non-ignored `SKILL.md` file stops the scan below that directory. Without a nonblank
+          `description`, the skill does not load, and Pi still does not scan its children.
+      - >-
+          Pi follows symlinks to readable targets when scanning a directory. Selection grants no
+          read, write, or execution access.
+      - >-
+          Ambient skill discovery stays off. Omit `skills` or use `skills: []` to select no paths.
+      - >-
+          Pi scans the listed paths in order. A skill needs a nonblank frontmatter `description`;
+          if names collide, the first discovered wins.
+      - >-
+          After you add a skill to the selected directory, `/reload` rescans selected paths without
+          a profile edit. Relaunch Pi if you change the list or the profile's grants.
+      - >-
+          A skill advertisement shows its name, description, and location, not its body.
+          `/skill:outline notes` expands the current instructions with `notes`; expansion does not
+          run a script.
 
   - label: Edit sequence
     items: |
@@ -40,7 +81,7 @@ sections:
       For tool policy changes, read `dsl tools` and any matching concrete tool chapter first.
       For OCR setup or enablement, continue to `dsl tools ocr-pdf` before giving setup steps.
       Preserve unrelated profile fields and comments when possible.
-      After the edit, state that the current live session is unchanged until restart or relaunch.
+      Ask the human to restart or relaunch Pi with that profile. The current session is unchanged.
 
   - label: Do not
     items: |

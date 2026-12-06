@@ -57,27 +57,33 @@ export default Spec.describe('MonacoEditor', (e) => {
     );
   }
 
+  function Root() {
+    return (
+      <>
+        <HostSubject />
+        <HostPath />
+      </>
+    );
+  }
+
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      ctx.redraw();
+    debug.attach(ctx, {
+      subject: {
+        size: 'fill',
+        margin: 150,
+        display: 'grid',
+        render: () => (p.render.value ? <Root /> : null),
+      },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
     });
-
-    ctx.subject
-      .size('fill', 150)
-      .display('grid')
-      .render(() => {
-        if (!p.render.value) return null;
-        return (
-          <>
-            <HostSubject />
-            <HostPath />
-          </>
-        );
-      });
   });
 
   e.it('ui:debug', (e) => {

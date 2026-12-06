@@ -4,32 +4,36 @@ import { DevHelpMarkdown } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 import { Sample } from './-u.sample.ts';
 
-export default Spec.describe(D.displayName, async (e) => {
-  const debug = await createDebugSignals();
+export default Spec.describe(D.displayName, (e) => {
+  const debug = createDebugSignals();
   const p = debug.props;
 
   function Root() {
     const v = Signal.toObject(p);
-    return <DevHelpMarkdown.UI debug={v.debug} theme={v.theme} value={Sample.value(v.sample)} />;
+    return (
+      <DevHelpMarkdown.UI
+        debug={v.debug}
+        theme={v.theme}
+        linksTabbable={v.linksTabbable}
+        value={Sample.value(v.sample)}
+      />
+    );
   }
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
-    update();
-    function update() {
-      debug.listen();
-      ctx.redraw();
-    }
-
-    Signal.effect(update);
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-
-    ctx.host.tracelineColor(0.03);
-    ctx.subject
-      .size([440, null])
-      .display('grid')
-      .render(() => <Root />);
+    debug.attach(ctx, {
+      subject: { size: [440, null], display: 'grid', render: () => <Root /> },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => void ctx.host.tracelineColor(0.03),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
+    });
   });
 
   e.it('ui:debug', (e) => {

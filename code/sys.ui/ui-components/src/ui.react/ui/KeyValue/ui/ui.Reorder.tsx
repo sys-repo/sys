@@ -1,5 +1,5 @@
 import React from 'react';
-import { css, Reorder as ReorderBase, type t } from '../common.ts';
+import { Reorder as ReorderBase, type t } from '../common.ts';
 import { type CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import { toNavigationRootProps } from '../m.Cursor/u/u.navigation.ts';
 import { type Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
@@ -10,7 +10,7 @@ type P = {
   dataComponent: string;
   layout: t.KeyValue.Layout;
   model: ReorderModel;
-  style?: t.CssInput;
+  className: t.Style.Classname;
   onStart?: t.KeyValue.Reorder.StartHandler;
   onChange: t.KeyValue.Reorder.ChangeHandler;
   onEnd?: t.KeyValue.Reorder.EndHandler;
@@ -109,7 +109,7 @@ export const ReorderList: React.FC<P> = (props) => {
       values={model.ids}
       onReorder={onReorder}
       ref={props.cursorRootRef}
-      className={css(props.style).class}
+      className={props.className}
       data-component={dataComponent}
       {...toNavigationRootProps(props.cursorNavigation)}
       {...props.cursorRootFocusHandlers}

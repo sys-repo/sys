@@ -1,16 +1,158 @@
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
-
-Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly
-understand what matters and act correctly?
-
-Verify claims against source. Flag misleading promises, missing context, repetition, and misplaced detail. Preserve essential caveats. Seek the fewest words that
-remain genuinely helpful—not brevity at the expense of understanding.
-
-Give an honest verdict and prioritized, concrete findings. Review only; no edits.
+Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
+Verify claims against source. Flag misleading promises, missing context, repetition, and misplaced detail. Preserve essential caveats. Seek the fewest words that remain genuinely helpful—not brevity at the expense of understanding.
+Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
----------------------------------------------------------------------------------------------------------
+@sys.ui-components
+bullet-halo.plan.md
+- [ ] feat(ui-components): add selected color samples to the Bullet specimen
+- [ ] feat(ui-components): add an optional ring or spinning halo to Bullet
+- [ ] feat(ui-components): expose the halo control in the Bullet specimen
+
+
+@sys.workspace
+json-boundary-ci-recovery.plan.md
+- [x] 6262fcbe9 fix(model-slug): omit absent values from derived JSON manifests
+- [x] 15b535baa fix(ui): return JSON-safe passkey begin options
+- [x] 050fe436f test(ui): assert passkey runtime redaction directly
+- [x] d302ed9e6 test(tools): use staged manifest bytes for R2 equality fixtures
+- [x] 248c4bd7f feat(std): centralize checked media clock parsing in Timecode
+- [x] 41caeaeb3 test(driver-pi): exercise absent GUI package labels
+
+
+
+@sys.ui-components
+event-view.plan.md
+- [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
+- [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
+- [x] 3a4410398 refactor(tmpl): supply Dev from the generated package UI test barrel
+- [x] 0f80bc5d2 refactor(specimens): source Dev from package UI test barrels
+- [x] 28b3ff3b4  refactor(passkey): retain callback occurrences in the pure specimen
+- [x] 55991a168 refactor(ui-components): rename the EventView scaffold to EventsView
+- [x] 80c40cc79 refactor(tmpl): drop the unused DEFAULTS alias from UI scaffolds
+- [x] 5bce8faaa feat(ui-components): add Anchor.Button for inline actions
+- [x] bdc01fe39 feat(ui-components): render supplied events with count and list modes
+- [x] 1b7fba0a2 feat(ui-components): forward aria-expanded and aria-controls on Button
+- [x] db9fb57e7 fix(ui-components): align the KeyValue.ActionButton focus ring with its filled edge
+- [x] 0a7b77610 feat(ui-components): support host-owned EventsView disclosure
+- [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
+- [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
+- [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
+- [x] 6b4495efe  refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [x] a5f30a6d3 fix(ui-components): strengthen the shared settled focus outline
+- [x] 79db0d8e9 feat(ui-components): show KeyValue root focus and allow arrow entry without a current row
+- [ ] fix(ui-components): inherit the shared stroke style in compact focus outlines
+- [ ] fix(ui-components): preserve link focus outlines in truncated KeyValue cells
+- [ ] refactor(ui-components): show expanded EventsView history at full width
+- [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
+- [ ] feat(passkey): use EventsView in the Action callbacks readout
+
+
+
+@sys.ui
+passkey-panel.plan.md
+- [x] 08ccc7e82 feat(ui): add passkey diagnostic UI baseline
+- [x] 1e48de614 style(ui): refine passkey debug panel labels and intent spacing
+- [x] 429560650 chore(ui): scaffold passkey integration spec and view navigation
+- [x] bc242cbd3 [link-grammar.plan.md](../@sys.ui-components/link-grammar.plan.md)
+- [x] b3659c530 feat(ui): expose composable passkey diagnostic sections
+- [x] 5bb4c79dc feat(ui): compose passkey UI in integration specimen
+- [x] 8ba1a4939 feat(passkey): add UI-independent WebAuthn ceremonies
+- [x] c7e4d6686 feat(passkey): define account service contracts
+- [x] aba8774ff feat(http)!: bound unary HttpCmd transport
+- [x] ef977e043 chore(deps): add SimpleWebAuthn server 14.1.0
+- [x] 06258c98c feat(crypto): add strict Ed25519 public-key validation
+- [x] 97fc01381 feat(passkey): add minimal reference account service
+- [x] 993d964f4 feat(passkey): add reusable account runtime
+- [x] be9dc5bf3 feat(http): add exact method-and-path proxy routes
+- [x] 11a8ab2c5 fix(http): invoke native fetch correctly in HttpCmd
+- [x] ce2317f14 test(http): prove the default HttpCmd echo in a real browser
+- [x] acfcefa49 feat(net): add a pure fixed TCP port predicate
+- [x] 527befe6a feat(ui): serve the passkey account endpoint in the sample Cell
+- [x] [service-start-order.plan.md](../@sys.cell/service-start-order.plan.md)
+- [x] 229253586 feat(http): optionally strip Authorization from root proxy requests
+- [x] 498918d2d feat(tools): support strict listener ports in Serve config
+- [x] d4095d734 feat(ui): route the sample Cell through one browser origin
+- [x] 6ca169135 feat(ui): connect real passkey operations in sample
+- [x] ceeb3af68 chore(deps): expose the react-icons/gr subpath
+- [x] 5d1fd43f0 feat(ui-components): forward aria-describedby to action buttons
+- [x] 52c72957c test(ui): distinguish values from identity in passkey assertions
+- [x] bc9f249b8 feat(ui): clarify registration guidance and diagnostics in the passkey sample
+- [x] [markdown-admonition-panel.plan.md](../@sys.ui-components/markdown-admonition-panel.plan.md)
+- [x] de36c11d3 fix(ui): use the compact accent button for Create Passkey
+- [x] f6b1ebd41 fix(ui): keep passkey action focus rings visible at the panel edge
+- [x] badd5cb7a fix(ui): shorten the passkey reference sample heading
+- [x] 01b9e69eb refactor(ui): unify passkey action row order and emphasis
+- [x] fcdf571b8 refactor(ui): simplify passkey panel layout and specimen presentation
+- [x] 5bb675e11 feat(ui): show live passkey context in the integration sidebar
+- [x] c48d4a6fa refactor(passkey): render live context inside the integration debug panel
+- [x] 9f55b108b feat(passkey): expose in-memory account service counts via Cmd
+- [x] 78cbfa562 refactor(passkey): clarify AccountRuntime state and action contracts
+- [x] de0beb0d5 refactor(passkey): group account runtime and service module paths
+- [x] a3999580e refactor(passkey): rename runtime and service Options to CreateOptions
+- [ ] refactor(passkey): expose the host-owned panel controller through ui.controller
+- [ ] refactor(passkey): expose service counts through runtime.info
+- [ ] feat(ui): show account service counts below passkey Context
+- [ ] refactor(passkey): pass live context to Debug without an account handle
+- [ ] test(passkey): reduce specimen coverage to host-owned behavior
+
+
+@sys.tmpl
+ui-template-maintenance.plan.md
+- [x] 1d532c559 fix(std): close signal listener registration on disposal
+- [x] 19dc218dd fix(ui-dev): retire specimen attachments before reset publication
+- [x] e608035ff fix(ui-dev): close specimen admission during retirement
+- [x] fa683998e feat(ui-dev): own specimen attachment lifetimes
+- [x] 519b15ea8 fix(tmpl): correct UI scaffold lifecycle ownership
+- [x] 41db307d7 feat(ui-react): register stylesheet rules from React
+- [x] 917bd0922 fix(tmpl): preserve scoped-style appearance across themes
+- [x] 55d4cea12 fix(ui-components): isolate matching scoped styles without changing paint
+- [x] 1035f21b7 fix(ui-components): bind Label and Manuscript specimen effects to attachments
+- [x] f2a31856b fix(ui-components): bind ActionProbe specimen effects to attachments
+- [x] cf117701f fix(ui-components): bind Anchor specimen effects to attachments
+- [x] 6d4d9c028 fix(ui-components): bind Bullet and BulletList specimen effects to attachments
+- [x] 0f0c14660 fix(ui-components): bind Button family specimen effects to attachments
+- [x] bb8f0d129 fix(ui-components): bind Dist and Dist.Browser specimen effects to attachments
+- [x] c9b7087de fix(ui-components): bind Chip and Cropmarks specimen effects to attachments
+- [x] 15fcd8581 fix(ui-components): bind ErrorBoundary, FadeElement, and Http.Origin specimen effects to attachments
+- [x] f7759fb0a fix(ui-components): bind Icon.Swatches, IFrame, and Image.Svg specimen effects to attachments
+- [x] 9248652e4 fix(ui-components): bind KeyValue family and Layout.CenterColumn specimen effects to attachments
+- [x] 59fae6f31 fix(ui-components): bind RectGrid, SplitPane, Tabs, and TreeHost specimen effects to attachments
+- [x] df33406f9 fix(ui-components): bind AudioWaveform and Media.Config specimen effects to attachments
+- [x] 7f75f600b fix(ui-components): bind Media.Devices and Media.Recorder specimen effects to attachments
+- [x] 78740e2bb fix(ui-components): bind PlaybackDriver and Media.Video specimen effects to attachments
+- [x] 13c6bf5de fix(ui-components): bind ObjectView, Ownership, PathView, and video controls specimen effects to attachments
+- [x] fa15c1d1f fix(ui-components): bind video deck and element specimen effects to attachments
+- [x] 7cfb33b13 fix(ui-components): bind YouTube, Preload, and Prose specimen effects to attachments
+- [x] 358cdb877 fix(ui-components): bind Sheet, Slider, Spinners.Bar, and Splash specimen effects to attachments
+- [x] c77a41ccb fix(ui-components): bind Text.Ellipsize and Text.Input specimen effects to attachments
+- [x] 32af16902 fix(ui-components): bind tree, Vimeo, and Markdown help specimen effects to attachments
+- [x] 4c5e626b4 fix(ui-components): bind webfont and CSS specimen effects to attachments
+- [x] 6039ece20 fix(ui-components): bind pointer, size observer, and schedule specimen effects to attachments
+- [ ] docs(tmpl): inventory UI specimen lifecycle follow-ons across other sys packages
+- [ ] fix(ui): bind Files.InfoPanel specimen effects to attachments
+- [ ] fix(ui): bind Files.InfoPanel.Config specimen effects to attachments
+- [ ] fix(ui-dev): retire the MySample keyboard subscription with its attachment
+- [ ] docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
+
+
+
+
+@sys
+deno-api-containment.plan.md
+- [x] 5d789e432 docs(sys): map Deno capability owners and public facades
+- [x] b328700ab docs(sys): checkpoint direct Deno usage audit
+- [ ] docs(sys): audit direct Deno usage across the repository
+- [ ] docs(sys): design capability-sized Deno containment migrations
+
+
+
+@sys.tmpl
+workspace-authority-discovery.plan.md
+- [ ] perf(tmpl): bound local workspace authority discovery to authored inputs
+
 
 
 1. workspace-ci-closeout.plan.md
@@ -134,7 +276,7 @@ r2-web-exposure.plan.md
 
 @sys.driver-pi
 start-ui-release-evidence.plan.md
-  ...
+...
 - [x] c39511c15 [verified-package-ui-release.plan.md](verified-package-ui-release.plan.md)
 - [ ] GATE release owner selects versioned artifact provider/path, public HTTPS proof origin, browser/filesystem floors, and prior-local-worker migration
 - [x] [r2-files-delivery.plan.md](../@sys.tools/r2-files-delivery.plan.md)
@@ -174,10 +316,5 @@ cmd-first-kernels.plan.md
 - [ ] test(driver-crdt): prove editor reconciliation and boundary failure behavior
 - [ ] docs(driver-crdt): specify draft-one contracts from topology evidence
 
-
-
-@sys.driver-vite
-ci-proof-lane-repair.plan.md
-- [x] 02f3ae9b5 fix(ci): preserve explicit proof lanes through workflow generation
 
 

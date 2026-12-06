@@ -14,8 +14,8 @@ export type ObjectViewProps = {
   block?: boolean;
   fontSize?: number;
   theme?: t.CommonTheme;
-  margin?: t.CssMarginInput;
-  style?: t.CssInput;
+  margin?: t.CssEdges.Margin.Input;
+  style?: t.Style.Input;
 };
 
 /**

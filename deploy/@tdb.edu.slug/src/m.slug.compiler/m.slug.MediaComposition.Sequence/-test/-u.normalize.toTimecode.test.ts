@@ -1,4 +1,4 @@
-import { type t, describe, it, expect, expectTypeOf } from '../../-test.ts';
+import { describe, expect, expectTypeOf, it, type t } from '../../-test.ts';
 import { Sequence } from '../mod.ts';
 
 describe('Sequence.Normalize', () => {
@@ -105,6 +105,20 @@ describe('Sequence.Normalize', () => {
       expect(beat.src.time).to.eql(60000); // 00:01:00 → 60s → 60000 ms
       expect(beat.pause).to.eql(undefined);
       expect(beat.payload.title).to.eql('Valid time, bad pause');
+    });
+
+    it('keeps authored order, duplicate times, and the separate pause grammar', () => {
+      const { beats } = Sequence.Normalize.toTimecode([{
+        video: 'intro.webm',
+        timestamps: {
+          ' 0:2.03 ': { pause: '0.0005S' },
+          '00:60': { title: 'Malformed clock' },
+          '0:0': { pause: '0s' },
+          '00:02.030': { pause: '0:01' },
+        },
+      }]);
+      expect(beats.map((beat) => beat.src.time)).to.eql([2_030, 0, 2_030]);
+      expect(beats.map((beat) => beat.pause)).to.eql([0.5, 0, undefined]);
     });
 
     it('attaches meta: docid + yamlPath → meta.docid + meta.path.yaml', () => {

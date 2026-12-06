@@ -1,9 +1,37 @@
 import { Str, type t } from '../common.ts';
+import { toolNames } from './u.policy.ts';
 
-/** Convert enabled optical character recognition (OCR) policy into Pi prompt args. */
-export function toPromptArgs(policy: t.PiOcrExtension.Policy.Resolved) {
-  if (!policy.pdf.enabled) return [] as const;
-  return ['--append-system-prompt', formatPrompt(policy)] as const;
+/**
+ * Advertise exactly the admitted tools, in registration order.
+ */
+export function toPromptArgs(policy: t.PiOcrExtension.Extension.Policy) {
+  const prompts = {
+    inspect_pdf_page: inspectionPrompt,
+    ocr_pdf: formatPrompt,
+    export_pdf_page_png: () => '# Runtime Tool Contract: export_pdf_page_png\nPublish only the requested numbered PNG in an authorized existing directory. No PDF is copied.',
+    add_pdf_page_companion: () => '# Runtime Tool Contract: add_pdf_page_companion\nRender only from the bundled source.pdf; add a requested missing PNG beside its Markdown without replacing either.',
+    publish_pdf_bundle: () => Str.dedent(`
+      # Runtime Tool Contract: publish_pdf_bundle
+      State that even a partial extraction copies the whole PDF. Clarify ambiguous copy authority before calling.
+      Read each selected physical page with receipt: true. For OCR set both range endpoints to that page.
+      Return each receipt unchanged with its Markdown. A receipt does not prove image delivery or a correct reading.
+      Publish a fresh bundle only. Omit keepPng unless retention was requested; never overwrite corrected work.
+    `).trim(),
+  };
+  const contracts = toolNames(policy).map((name) => prompts[name](policy));
+  if (contracts.length === 0) return [] as const;
+  return ['--append-system-prompt', contracts.join('\n\n')] as const;
+}
+
+function inspectionPrompt(policy: t.PiOcrExtension.Policy.Resolved) {
+  return Str.dedent(`
+    # Runtime Tool Contract: inspect_pdf_page
+
+    - Use inspect_pdf_page directly when an answer depends on the layout of a PDF page. No failed OCR attempt is needed.
+    - Pass a readable regular PDF and one explicit, one-based physical page number, not a printed page label. Sandbox path and symlink restrictions apply.
+    - This tool returns one bounded image, not a path, PNG export, or other project file. The inspection timeout is ${policy.pdf.timeoutMs}ms.
+    - If Pi reports that image reading is disabled, the model lacks image input, or no image reaches you, report that the visual relationship could not be inspected. Do not guess or use the shell to render it.
+  `).trim();
 }
 
 /**

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, Err, expect, it } from '../../../-test.ts';
-import { type t } from '../common.ts';
+import { KeyValue, type t } from '../common.ts';
 import { D } from '../ui.InfoPanel/common.ts';
 import { toItems } from '../ui.InfoPanel/u.items.tsx';
 
@@ -68,6 +68,15 @@ describe('Files.InfoPanel item projection', () => {
       if (!React.isValidElement<{ showLabel?: boolean }>(value)) return;
       expect(value.props.showLabel).to.eql(true);
     });
+  });
+
+  it('uses the shared placeholder only when the status snapshot is absent', () => {
+    const fields: t.Files.InfoPanel.Field[] = ['status'];
+    const [missing] = toItems({ fields }) as t.KeyValue.Item.Row[];
+    const snapshot = { status: 'stopped' } as const;
+    const [observed] = toItems({ fields, snapshot }) as t.KeyValue.Item.Row[];
+    expect(React.isValidElement(missing.v) && missing.v.type).to.equal(KeyValue.EmptyValue);
+    expect(observed.v).to.eql('stopped');
   });
 
   describe('events field', () => {

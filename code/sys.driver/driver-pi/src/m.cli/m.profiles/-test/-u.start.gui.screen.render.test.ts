@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { describe, expect, it, type t } from '../../../-test.ts';
 import { c, Cli, Fs, HashFmt } from '../u.start/common.ts';
 import type { Start } from '../u.start/u.gui/t.ts';
@@ -69,18 +70,22 @@ describe('@sys/driver-pi start:gui screen rendering', () => {
     expect(text).to.contain('sys.dist/v2');
     expect(text).to.contain(`digest:sha256:#${DIST_DIGEST.slice(-5)}`);
     expect(text).to.contain('http://localhost:45001');
-    expect(ready).to.contain(`\x1b]8;;${STATUS}\x1b\\`);
-    expect(ready).to.contain(`\x1b]8;;${START_GUI_SERVICE.source.manifestUrl}\x1b\\`);
-    expect(ready).to.contain(`\x1b]8;;${Fs.Path.toFileUrl(GENERATION_DIR).href}\x1b\\`);
-    expect(ready).to.contain(c.underline(c.gray('dist/')));
-    expect(ready).to.contain(c.underline(HashFmt.digest(DIST_DIGEST)));
+    const manifest = new URL(START_GUI_SERVICE.source.manifestUrl);
+    const directory = Fs.Path.toFileUrl(GENERATION_DIR);
+    expect(TerminalLink.label(ready, manifest)).to.eql(c.underline(HashFmt.digest(DIST_DIGEST)));
+    expect(TerminalLink.label(ready, directory)).to.eql(c.underline(c.gray('dist/')));
+    expect(TerminalLink.label(preparing, manifest)).to.eql(undefined);
+    expect(TerminalLink.label(preparing, directory)).to.eql(undefined);
     for (const width of [37, 100]) {
       const frame = render(READY, { viewport: { width, height: 18 } });
-      for (const label of ['open', 'app']) {
+      for (const [field, href] of [['open', STATUS], ['app', APPLICATION]]) {
         const row = frame.split('\n').find((row) =>
-          Cli.stripAnsi(row).trimStart().startsWith(label)
-        );
-        expect(row).to.contain('\x1b]8;;');
+          Cli.stripAnsi(row).trimStart().startsWith(field)
+        ) ?? '';
+        const label = Cli.stripAnsi(TerminalLink.label(row, new URL(href)) ?? '');
+        const value = Cli.stripAnsi(row).trim().slice(field.length).trimStart();
+        expect(label).not.to.eql('');
+        expect(label).to.eql(value.replace(/ \(capability\)$/, ''));
         expect(row).not.to.contain('\x1b[4m');
       }
     }
@@ -134,14 +139,17 @@ describe('@sys/driver-pi start:gui screen rendering', () => {
         cleanup: 'pending',
       }),
     });
-    const frame = Cli.stripAnsi(render(failed, { openWarning: true }));
+    const output = render(failed, { openWarning: true });
+    const frame = Cli.stripAnsi(output);
 
     expect(frame).to.contain('failed: source-unavailable');
     expect(frame).to.contain('manifest-fetch · resource-failure · cleanup:pending');
     expect(frame).to.contain('Check access to the configured source');
     expect(frame).to.contain('browser did not open; use launch URL');
     expect(frame).to.contain('http://localhost:45000');
-    expect(render(failed, { openWarning: true })).to.contain(`\x1b]8;;${STATUS}\x1b\\`);
+    expect(Cli.stripAnsi(TerminalLink.label(output, new URL(STATUS)) ?? '')).to.eql(
+      STATUS.replace('127.0.0.1', 'localhost'),
+    );
   });
 
   it('bounds every visible row and rejects malformed viewport authority', () => {

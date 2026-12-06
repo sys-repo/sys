@@ -25,8 +25,9 @@ describe('DistServer.start', () => {
         expect(missing?.name).to.eql('DistServer.StartError');
         expect(missing?.reason).to.eql('missing');
         expect(missing?.message).to.eql('DistServer.start: pinned generation is unavailable.');
-        expect(Json.stringify(missing)).to.not.include(fixture.storeDir);
-        expect(Json.stringify(missing)).to.not.include(fixture.pin.digest);
+        const missingBody = await Response.json(missing).text();
+        expect(missingBody).to.not.include(fixture.storeDir);
+        expect(missingBody).to.not.include(fixture.pin.digest);
         expect(Object.isFrozen(missing)).to.eql(true);
 
         const materialized = await Dist.materialize(fixture.args());
@@ -45,8 +46,9 @@ describe('DistServer.start', () => {
         expect(mismatch?.message).to.eql(
           'DistServer.start: pinned generation verification failed.',
         );
-        expect(Json.stringify(mismatch)).to.not.include(materialized.dir);
-        expect(Json.stringify(mismatch)).to.not.include(materialized.pin.digest);
+        const mismatchBody = await Response.json(mismatch).text();
+        expect(mismatchBody).to.not.include(materialized.dir);
+        expect(mismatchBody).to.not.include(materialized.pin.digest);
       } finally {
         await teardown(fixture);
       }
@@ -123,7 +125,7 @@ describe('DistServer.start', () => {
           });
           expect([label, error?.reason]).to.eql([label, 'malformed']);
           expect(error?.message).to.eql('DistServer.start: pinned generation verification failed.');
-          expect(Json.stringify(error)).to.not.include(materialized.dir);
+          expect(await Response.json(error).text()).to.not.include(materialized.dir);
         }
       } finally {
         await teardown(fixture);

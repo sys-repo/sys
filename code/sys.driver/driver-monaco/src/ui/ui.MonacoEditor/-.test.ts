@@ -1,5 +1,4 @@
 import {
-  act,
   afterEach,
   beforeEach,
   describe,
@@ -9,66 +8,28 @@ import {
   it,
   MonacoFake,
   renderHook,
-  settle,
 } from '../../-test.ts';
 import type { t } from './common.ts';
 import { useMonacoEditorModule } from './use.MonacoEditorModule.ts';
 import { toKeyDownEvent } from './u.keyboard.ts';
 
-const local = {
-  snapshotGlobals() {
-    const state = {
-      window: (globalThis as any).window,
-      document: (globalThis as any).document,
-      MediaStream: (globalThis as any).MediaStream,
-      MediaStreamTrack: (globalThis as any).MediaStreamTrack,
-      HTMLElement: (globalThis as any).HTMLElement,
-      self: (globalThis as any).self,
-      __SYS_BROWSER_MOCK__: (globalThis as any).__SYS_BROWSER_MOCK__,
-    } as const;
-
-    return () => {
-      for (const [key, value] of Object.entries(state)) {
-        if (value === undefined) delete (globalThis as any)[key];
-        else (globalThis as any)[key] = value;
-      }
-    };
-  },
-
-  async drainDomTails() {
-    await settle();
-  },
-} as const;
-
 describe('MonacoEditor', () => {
   DomMock.init({ beforeEach, afterEach });
 
   describe('hook: useMonacoEditorModule', () => {
-    it('throws on non-browser environment', async () => {
-      const restoreGlobals = local.snapshotGlobals();
-      await DomMock.unpolyfill();
-      await local.drainDomTails();
-
-      // Simulate server/test env (no DOM):
-      delete (globalThis as any).window;
-      delete (globalThis as any).document;
-      expect(Is.browser()).to.eql(false); // Sanity check.
-
-      let unmount: (() => void) | undefined;
+    it('reports that MonacoEditor requires a browser', () => {
+      // React still needs the mock DOM to run the hook's effect.
+      const globals = globalThis as typeof globalThis & { __SYS_BROWSER_MOCK__: boolean };
+      const previous = globals.__SYS_BROWSER_MOCK__;
+      globals.__SYS_BROWSER_MOCK__ = false;
       try {
-        const fn = () => {
-          const h = renderHook(() => useMonacoEditorModule());
-          unmount = h.unmount;
-        };
-        expect(fn).to.throw();
-        const cleanup = unmount;
-        if (cleanup) {
-          act(() => cleanup());
-        }
+        expect(Is.browser()).to.eql(false);
+        expect(() => renderHook(useMonacoEditorModule).unmount()).to.throw(
+          Error,
+          /^MonacoEditor requires a browser environment\.$/,
+        );
       } finally {
-        restoreGlobals();
-        DomMock.polyfill();
-        await local.drainDomTails();
+        globals.__SYS_BROWSER_MOCK__ = previous;
       }
     });
   });

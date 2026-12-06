@@ -12,6 +12,8 @@ export declare namespace KeyValue {
   export type Lib = {
     readonly UI: React.FC<Props>;
     readonly ActionButton: React.FC<ActionButton.Props>;
+    /** Muted placeholder for an explicitly absent value. */
+    readonly EmptyValue: React.FC;
     readonly Cursor: Cursor.Lib;
     readonly Switches: Switches.Lib;
     fromObject: FromObject;
@@ -59,7 +61,7 @@ export declare namespace KeyValue {
       readonly href?: Link.Href;
 
       /** Row-level `user-select` overrides. */
-      userSelect?: t.CssProps['userSelect'];
+      userSelect?: t.Style.Props['userSelect'];
     };
 
     /** A section title. */
@@ -136,6 +138,7 @@ export declare namespace KeyValue {
       label: React.ReactNode;
       enabled?: boolean;
       tooltip?: string;
+      'aria-describedby'?: string;
       onClick?: React.MouseEventHandler;
     };
   }
@@ -293,7 +296,17 @@ export declare namespace KeyValue {
       };
     }
 
-    /** Opt-in cursor props for the rendered KeyValue projection. */
+    /**
+     * Controlled cursor for this table. With keyboard navigation enabled, `onChange` makes
+     * the root a tab stop; adopt `e.next` to move the cursor. Targets need nonblank IDs
+     * unique among siblings, including each enclosing group on the target path.
+     *
+     * ```tsx
+     * const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
+     * const items = [{ id: 'name', k: 'Name', v: 'Ada' }];
+     * return <KeyValue.UI items={items} cursor={{ model, onChange: (e) => setModel(e.next) }} />;
+     * ```
+     */
     export type Props = {
       readonly enabled?: boolean;
       readonly model?: Model;
@@ -306,8 +319,12 @@ export declare namespace KeyValue {
 
     /**
      * Configured cursor-entry behavior.
-     * Default entry is Option-click, with keyboard entry available from the
-     * focused cursor root while keyboard navigation is enabled.
+     * Default pointer entry is Option-click. With entry and keyboard navigation enabled,
+     * if the root has focus and the model has no current item, Enter or ArrowDown requests
+     * the first addressable item; ArrowUp requests the last. A match emits `cursor:navigation`;
+     * with no target, the key is not consumed.
+     * Enter on a current group requests its first addressable child. Option+Enter with no
+     * current item requests the first item as `cursor:entry`.
      */
     export type Entry = false | EntryMode;
 
@@ -332,7 +349,7 @@ export declare namespace KeyValue {
     /** Enabled cursor-navigation input mode. */
     export type NavigationMode = 'keyboard';
 
-    /** Configured visual cue behavior when a cursor target receives focus. */
+    /** Optional flash on the first local cursor target or a change to a different target. */
     export type Arrival = false | ArrivalMode;
 
     /** Enabled cursor-arrival visual cue mode. */
@@ -566,7 +583,7 @@ export declare namespace KeyValue {
 
     debug?: boolean;
     theme?: t.CommonTheme;
-    style?: t.CssInput;
+    style?: t.Style.Input;
   };
 
   /** Component props for a single row within the <KeyValue> component. */
@@ -580,7 +597,7 @@ export declare namespace KeyValue {
     size?: Size;
     debug?: boolean;
     theme?: t.CommonTheme;
-    style?: t.CssInput;
+    style?: t.Style.Input;
   };
 
   /** Controlled reorder affordance. */

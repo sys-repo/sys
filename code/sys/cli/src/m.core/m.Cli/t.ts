@@ -60,8 +60,8 @@ export declare namespace Cli {
     /**
      * Keep a long-running CLI process alive until Ctrl-C.
      *
-     * Installs a SIGINT handler, forwards it to a lifecycle, waits for
-     * disposal, then exits the process with the given exit code.
+     * Requires a SIGINT subscription before startup. SIGINT disposes the
+     * lifecycle, then the process exits with the given exit code.
      */
     keepAlive: (options?: KeepAlive.Options) => Promise<never>;
   };
@@ -500,6 +500,8 @@ export declare namespace Cli {
       export type Lib = t.CliFormat.ServiceUrl.Lib;
       /** A URL split into display text and its original address. */
       export type Part = t.CliFormat.ServiceUrl.Part;
+      /** A prefix for a visible URL, separate from the URL text and any hyperlink. */
+      export type DestinationMarker = t.CliFormat.ServiceUrl.DestinationMarker;
 
       /**
        * Hostname display, including IPv4 loopback spelling.

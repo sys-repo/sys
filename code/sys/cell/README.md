@@ -59,6 +59,12 @@ schemas, or TypeScript type surfaces.
 
 <p>&nbsp;</p>
 
+### Repository development launcher
+
+From `code/sys/cell`, `deno task cli` runs Cell directly with the `cli` permission preset. Pass the
+Cell directory explicitly when using `start` or `kill` with `--mode`; the launcher does not select a
+sample for that mode.
+
 ### Command Line `--help`
 
 <!-- Sync note: this block mirrors the plain @sys/cell --help body. Refresh via: cd code/sys/cell && deno task cli --help. -->
@@ -207,6 +213,12 @@ deno run -ERWN jsr:@sys/cell task <task-name> .
 deno run -ERWN jsr:@sys/cell start --reporter auto
 deno run -ERWN jsr:@sys/cell start . --mode dev --reporter auto
 ```
+
+These are baseline Cell permissions; declared tasks and services may require more. `--mode dev`
+selects service variants, not process permissions. Vite-backed services evaluate configuration in
+the caller: follow the owner's
+[trusted Vite execution contract](../../sys.driver/driver-vite/README.md#trusted-vite-execution).
+The repository sample launcher above is not part of the public CLI.
 
 `--reporter auto` is the default: interactive terminals use the Cell-owned responsive screen, while
 non-interactive output remains append-only. Use `--reporter raw` to preserve terminal history or

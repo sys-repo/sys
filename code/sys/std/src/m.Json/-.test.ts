@@ -1,109 +1,62 @@
-import { describe, expect, it, type t } from '../-test.ts';
+import { describe, expect, it } from '../-test.ts';
 import { Json } from './mod.ts';
-import { circularReplacer } from './u.circularReplacer.ts';
 
 describe('Json', () => {
-  const circular: any = { foo: 123 };
-  circular.ref = circular;
-
-  it('API', () => {
-    expect(Json.circularReplacer).to.equal(circularReplacer);
-  });
-
-  describe('Json.circularReplacer', () => {
-    it('marks circular references with the default "[Circular]" tag', () => {
-      const a: any = { x: 1 };
-      a.self = a;
-      const text = JSON.stringify(a, Json.circularReplacer());
-      expect(text).to.eql('{"x":1,"self":"[Circular]"}');
-    });
-
-    it('supports a custom tag', () => {
-      const a: any = {};
-      a.loop = a;
-      const text = JSON.stringify(a, Json.circularReplacer('<loop>'));
-      expect(text).to.eql('{"loop":"<loop>"}');
-    });
-
-    it('does not affect non-circular objects', () => {
-      const obj = { a: { b: 1 } };
-      const text = JSON.stringify(obj, Json.circularReplacer());
-      expect(JSON.parse(text)).to.eql(obj);
-    });
-
-    it('handles deeply nested circular structures gracefully', () => {
-      const a: any = { name: 'root' };
-      const b: any = { parent: a };
-      const c: any = { parent: b };
-      a.child = b;
-      b.child = c;
-      c.child = a; // circular link back to root
-      const text = JSON.stringify(a, Json.circularReplacer());
-      const parsed = JSON.parse(text);
-      expect(parsed.name).to.eql('root');
-      expect(parsed.child.child.child).to.eql('[Circular]');
-    });
-  });
-
   describe('Json.stringify', () => {
-    describe('complex values (multi-line, double-spaces, trailing new-line char)', () => {
-      it('{ object }', () => {
-        const obj = { foo: 123 };
-        const res = Json.stringify(obj);
-        expect(res).to.include('  "foo":');
-        expect(res.includes('\n')).to.eql(true);
-        expect(res[res.length - 2]).to.eql('}');
-        expect(res[res.length - 1]).to.eql('\n');
-      });
-
-      it('[ array ]', () => {
-        const obj = ['foo', 123];
-        const res = Json.stringify(obj);
-        expect(res).to.include('  "foo",\n');
-        expect(res[res.length - 2]).to.eql(']');
-        expect(res[res.length - 1]).to.eql('\n');
-      });
-
-      it('change indent', () => {
-        const obj = { foo: 123, list: [12, 3] };
-        const a = Json.stringify(obj);
-        const b = Json.stringify(obj, 2);
-        const c = Json.stringify(obj, 0);
-        expect(a).to.eql(b);
-        expect(b).to.not.eql(c);
-      });
-
-      it('circular reference (safe by default)', () => {
-        const res = Json.stringify(circular, 0);
-        expect(res).to.eql('{"foo":123,"ref":"[Circular]"}');
-      });
-
-      it('circular reference (custom tag)', () => {
-        const res = Json.stringify(circular, 0, '<loop>');
-        expect(res).to.eql('{"foo":123,"ref":"<loop>"}');
-      });
+    it('shared data → every occurrence retains its own keys and literal text', () => {
+      const child = { ['__proto__']: '[Circular]', n: -0 };
+      expect(Json.stringify([child, child, null, true])).to.eql(
+        '[{"__proto__":"[Circular]","n":0},{"__proto__":"[Circular]","n":0},null,true]',
+      );
     });
 
-    describe('primitive values (single-line string)', () => {
-      const test = (input: t.Json, expected: string) => {
-        const res = Json.stringify(input);
-        expect(res.includes('\n')).to.eql(false);
-        expect(res).to.eql(expected);
-        expect(JSON.parse(res)).to.eql(input);
-      };
-
-      it('write: null', () => test(null, 'null'));
-      it('write: string', () => test('hello', '"hello"'));
-      it('write: number', () => test(1234, '1234'));
-      it('write: boolean', () => {
-        test(true, 'true');
-        test(false, 'false');
+    it('shared child → capture each own data property once, never reread through getters', () => {
+      let reads = 0;
+      const child = new Proxy({ n: 0 }, {
+        get() {
+          throw new Error('unexpected property read');
+        },
+        getOwnPropertyDescriptor() {
+          return { configurable: true, enumerable: true, value: ++reads };
+        },
       });
+      expect(Json.stringify({ a: child, b: child })).to.eql('{"a":{"n":1},"b":{"n":1}}');
+      expect(reads).to.eql(1);
+    });
 
-      it('throw: [undefined]', () => {
-        const fn = () => Json.stringify(undefined as any);
-        expect(fn).to.throw(/\[undefined\] is not valid JSON input/);
-      });
+    it('indentation → JSON whitespace only, without a final LF', () => {
+      expect(Json.stringify({ n: 1 }, 2)).to.eql('{\n  "n": 1\n}');
+      expect(Json.stringify([false], '\t')).to.eql('[\n\tfalse\n]');
+      expect(() => Json.stringify([1], '\u00a0')).to.throw();
+    });
+
+    it('non-data inputs → refuse instead of omitting or substituting', () => {
+      const cycle: unknown[] = [];
+      cycle.push({ cycle });
+      const primitives = [undefined, NaN, Infinity, -Infinity, 1n, Symbol(), () => 0];
+      const containers = [cycle, { n: undefined }, [undefined], Array(1)];
+      const instances = [new Date(), new Uint8Array()];
+      const properties = [
+        { [Symbol()]: 1 },
+        Object.assign([1], { extra: true }),
+        Object.defineProperty({}, 'hidden', { value: 1 }),
+      ];
+      for (const value of [...primitives, ...containers, ...instances, ...properties]) {
+        expect(() => Json.stringify(value)).to.throw();
+      }
+    });
+
+    it('accessors and executable toJSON → refuse without calling user code', () => {
+      let calls = 0;
+      const hook = () => ++calls;
+      const inputs = [
+        { toJSON: hook },
+        Object.defineProperty({}, 'value', { enumerable: true, get: hook }),
+        Object.defineProperty([1], '0', { get: hook }),
+        Object.defineProperty({}, Symbol.toStringTag, { get: hook }),
+      ];
+      for (const value of inputs) expect(() => Json.stringify(value)).to.throw();
+      expect(calls).to.eql(0);
     });
   });
 

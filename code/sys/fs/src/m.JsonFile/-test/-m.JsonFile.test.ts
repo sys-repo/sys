@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, slug } from '../../-test.ts';
+import { beforeAll, describe, expect, expectError, it, slug } from '../../-test.ts';
 import { Fs, type t, Time } from '../common.ts';
 import { JsonFile } from '../mod.ts';
 
@@ -249,6 +249,22 @@ describe('JsonFile', () => {
       // 4. Any change after reload marks the file as dirty again.
       second.change((d) => (d.count += 1));
       expect(second.fs.pending).to.eql(true);
+    });
+
+    it('non-data value → failed touch or pending save; correction → durable clean file', async () => {
+      const path = Fs.join(root, slug(), 'invalid.json');
+      const seed = { '.meta': { createdAt: 1 }, count: Infinity };
+      const touch = () => JsonFile.get(path, seed, { touch: true });
+      await expectError(touch, 'Failed to touch JSON file');
+      expect(await Fs.exists(path)).to.eql(false);
+      const file = await JsonFile.get<D>(path, seed);
+      expect((await file.fs.save()).error).to.exist;
+      expect(file.fs.pending).to.eql(true);
+      expect(Object.hasOwn(file.current['.meta'], 'modifiedAt')).to.eql(false);
+      file.change((d) => d.count = 42);
+      expect((await file.fs.save()).error).to.eql(undefined);
+      expect(file.fs.pending).to.eql(false);
+      expect((await Fs.readJson<D>(path)).data?.count).to.eql(42);
     });
 
     it('touch: materialises a new file and starts clean (pending = false)', async () => {

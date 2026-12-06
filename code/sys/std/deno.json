@@ -1,6 +1,6 @@
 {
   "name": "@sys/std",
-  "version": "0.0.385",
+  "version": "0.0.390",
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
@@ -67,4 +67,3 @@
     }
   }
 }
-

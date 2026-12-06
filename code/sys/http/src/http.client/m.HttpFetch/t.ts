@@ -81,7 +81,7 @@ export declare namespace HttpFetch {
     readonly error: HttpFetch.Error;
   };
 
-  /** Checksum evidence for fetched response data. */
+  /** SHA-256 comparison of the bounded response body bytes, before application decoding. */
   export type ResponseChecksum = {
     readonly valid: boolean;
     readonly expected: t.StringHash;
@@ -128,7 +128,11 @@ export declare namespace HttpFetch {
 
   /** Options passed to body-bearing Fetch helpers. */
   export type Options = {
-    /** Optional expected checksum for validating successful response data. */
+    /**
+     * Expected `sha256-` plus 64 lowercase hex digits for the complete bounded GET body as exposed
+     * by Fetch after content decoding. Checked before JSON, text, or Blob decoding. Omit or pass
+     * `undefined` to skip verification; malformed values fail before dispatch.
+     */
     readonly checksum?: t.StringHash;
     /** Receive bounded body-transfer progress. */
     readonly onProgress?: ResponsePolicy.ProgressHandler;
@@ -167,6 +171,7 @@ export declare namespace HttpFetch {
     export type ProgressEvent = SourceEvidence & {
       readonly loaded: t.NumberBytes;
       readonly total?: t.NumberBytes;
+      /** The body transfer reached EOF, not that checksum verification or decoding succeeded. */
       readonly complete: boolean;
     };
 

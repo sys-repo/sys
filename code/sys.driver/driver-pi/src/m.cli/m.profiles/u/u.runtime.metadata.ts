@@ -24,7 +24,8 @@ function formatMetadata(input: RuntimeMetadataInput) {
         root,
         ...(input.cwd.git ? { 'git-root': input.cwd.git } : {}),
         'active-profile': input.profile,
-        'sandbox-paths-resolve-from': 'runtime-root',
+        'sandbox-paths-resolve-from':
+          'runtime-root (only ~ or paths starting with ~/ use launcher HOME)',
       },
     },
   }).trimEnd();

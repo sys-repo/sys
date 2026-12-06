@@ -26,6 +26,7 @@ export function makeHost<
   opts: HostRuntimeOptions = {},
 ): t.Cmd.Host.Handle {
   const { ns, closeEndpoint = false } = opts;
+  const namespace = ns === undefined ? {} : { ns };
   const life = Rx.lifecycle();
   const active = new Map<t.Cmd.ReqId, ActiveRequest>();
 
@@ -63,14 +64,9 @@ export function makeHost<
           if (controller.signal.aborted) return;
           if (active.get(id)?.controller !== controller) return;
 
-          const envelope: t.Cmd.Wire.Event = {
-            kind: 'cmd:event',
-            ns,
-            id,
-            name,
-            payload: event,
-          };
-          endpoint.postMessage(envelope);
+          const msg: t.Mutable<t.Cmd.Wire.Event> = { kind: 'cmd:event', id, name, ...namespace };
+          if (event !== undefined) msg.payload = event;
+          endpoint.postMessage(msg);
         },
       };
 
@@ -85,15 +81,10 @@ export function makeHost<
 
     if (controller.signal.aborted || current?.controller !== controller) return;
 
-    const envelope: t.Cmd.Wire.Result = {
-      kind: 'cmd:result',
-      ns,
-      id,
-      name,
-      payload,
-      error,
-      ...(errorCause ? { errorCause } : {}),
-    };
+    const envelope: t.Mutable<t.Cmd.Wire.Result> = { kind: 'cmd:result', id, name, ...namespace };
+    if (payload !== undefined) envelope.payload = payload;
+    if (error !== undefined) envelope.error = error;
+    if (errorCause !== undefined) envelope.errorCause = errorCause;
     endpoint.postMessage(envelope);
   };
 
@@ -134,7 +125,7 @@ export function makeHost<
   function postHostDisposed(id: t.Cmd.ReqId, name: t.Cmd.Name) {
     const envelope: t.Cmd.Wire.Result = {
       kind: 'cmd:result',
-      ns,
+      ...namespace,
       id,
       name,
       error: 'Command host disposed before response was sent.',

@@ -152,10 +152,8 @@ export function toNavigationChange(args: {
   readonly intent: NavigationIntent;
 }): t.KeyValue.Cursor.NavigationChange | undefined {
   const previous = args.model;
-  if (!previous.current) return undefined;
-
   const next = Cursor.cmd(previous, args.items, args.intent.command);
-  if (Cursor.eql(previous.current, next.current)) return undefined;
+  if (previous === next || Cursor.eql(previous.current, next.current)) return undefined;
   return {
     reason: 'cursor:navigation',
     navigation: args.intent.navigation,

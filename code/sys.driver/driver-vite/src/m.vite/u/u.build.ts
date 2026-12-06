@@ -149,7 +149,9 @@ export async function buildWith(
     if (pkg) {
       const path = Fs.join(dir, 'pkg', '-pkg.json');
       await Fs.ensureDir(Fs.dirname(path));
-      const written = await writePackage(path, Json.stringify(pkg, 2));
+      // The Dist inventory covers these bytes: two-space JSON with one final LF.
+      const declaration = `${Json.stringify(pkg, 2)}\n`;
+      const written = await writePackage(path, declaration);
       if (written.error) {
         return await fail('Vite build failed to write package declaration', output, written.error);
       }

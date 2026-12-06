@@ -1,24 +1,24 @@
 import { YamlObjectView } from '../../-dev/mod.ts';
 import React from 'react';
 
-import { createUiRepo } from '../../-test.ui.ts';
+import { editorHosts } from '../../-spec.editorHosts.ts';
+import { observeDocumentPatches } from '../../-spec.observeDocumentPatches.ts';
+import { createUiRepo, Spec } from '../../-test.ui.ts';
 import { LanguagesList } from '../../ui.MonacoEditor/-spec/-ui.ts';
 
 import {
-  type t,
   A,
-  Button,
   Crdt,
   css,
   D,
+  Dev,
   EditorFolding,
   LocalStorage,
   Obj,
-  ObjectView,
   Rx,
   Signal,
-  Str,
-} from '../common.ts';
+  type t,
+} from './common.ts';
 
 type P = t.MonacoEditorProps;
 type Storage = Pick<P, 'language' | 'theme' | 'debug'> & {
@@ -41,7 +41,7 @@ export const STORAGE_KEY = { DEV: `dev:${D.displayName}.docid` };
  * Types:
  */
 export type DebugProps = { debug: DebugSignals; style?: t.CssInput };
-export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
+export type DebugSignals = ReturnType<Awaited<ReturnType<typeof createDebugSignals>>['host']>;
 
 /**
  * Signals:
@@ -52,7 +52,7 @@ export async function createDebugSignals() {
   const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
   const snap = store.current;
   const repo = createUiRepo();
-  const bus$ = Rx.subject<t.EditorEvent.Shape>();
+  const log$ = Rx.subject<t.EditorEvent.Shape>();
 
   const props = {
     debug: s(snap.debug),
@@ -64,54 +64,59 @@ export async function createDebugSignals() {
     language: s(snap.language),
     debounce: s(snap.debounce),
 
-    monaco: s<t.Monaco.Monaco>(),
-    editor: s<t.Monaco.Editor>(),
-
     doc: s<t.CrdtRef>(),
-    hiddenAreas: s<t.Monaco.I.IRange[]>(),
   };
   const p = props;
-  const api = {
-    props,
-    repo,
-    bus$,
-    reset,
-    listen,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      using setup = new DisposableStack();
+      setup.defer(Signal.effect(() => store.change(writePreferences)));
 
-  function listen() {
-    Signal.listen(props);
-  }
+      const logger = log$
+        .pipe(Rx.filter(() => !!p.logEventBus.value))
+        .subscribe((e) => console.info(`💦 [bus]:`, e));
+      setup.defer(() => logger.unsubscribe());
 
-  function reset() {
-    Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
-  }
+      setup.defer(observeDocumentPatches(p.doc));
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.debug = p.debug.value;
-      d.logEventBus = p.logEventBus.value;
-      d.theme = p.theme.value;
-      d.path = p.path.value;
-      d.language = p.language.value;
-      d.debounce = p.debounce.value;
-    });
+      const resources = setup.move();
+      return () => resources.dispose();
+    },
   });
 
-  api.bus$
-    .pipe(Rx.filter((e) => !!p.logEventBus.value))
-    .subscribe((e) => console.info(`💦 [bus]:`, e));
-
-  Signal.effect((e) => {
-    const doc = p.doc.value;
-    doc?.events(e.life).$.subscribe((e) => {
-      const p = e.patches.length;
-      const patches = `${p}-${Str.plural(p, 'patch', 'patches')}`;
-      console.info(`⚡️ Signal.effect(life):doc(${patches}):`, e);
-    });
+  const host = editorHosts((bus$) => {
+    const props = {
+      ...p,
+      monaco: s<t.Monaco.Monaco>(),
+      editor: s<t.Monaco.Editor>(),
+      hiddenAreas: s<t.Monaco.I.IRange[]>(),
+    };
+    return {
+      props,
+      bus$,
+      forwardLogs() {
+        const sub = bus$.subscribe((event) => log$.next(event));
+        return () => sub.unsubscribe();
+      },
+      listen() {
+        Signal.listen(props);
+      },
+      reset() {
+        Signal.walk(props, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
+      },
+    };
   });
 
-  return api;
+  return { props, repo, host, attach };
+
+  function writePreferences(draft: Storage) {
+    draft.debug = p.debug.value;
+    draft.logEventBus = p.logEventBus.value;
+    draft.theme = p.theme.value;
+    draft.path = p.path.value;
+    draft.language = p.language.value;
+    draft.debounce = p.debounce.value;
+  }
 }
 
 const Styles = {
@@ -147,20 +152,20 @@ export const Debug: React.FC<DebugProps> = (props) => {
   return (
     <div className={css(styles.base, props.style).class}>
       <div className={Styles.title.class}>{D.name}</div>
-      <Button
+      <Dev.Button
         block
         label={() => `render: ${p.render.value}`}
         onClick={() => Signal.toggle(p.render)}
       />
       <hr />
 
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => {
           const v = p.path.value;
@@ -196,7 +201,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <hr />
       <div className={Styles.title.class}>{'Folding:'}</div>
 
-      <Button
+      <Dev.Button
         block
         enabled={() => !!p.editor.value}
         label={() => `fold: 2, 7`}
@@ -206,7 +211,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         }}
       />
 
-      <Button
+      <Dev.Button
         block
         enabled={() => !!p.editor.value}
         label={() => `unfold: 2, 7`}
@@ -216,7 +221,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         }}
       />
       {(p.hiddenAreas.value ?? []).length > 0 && (
-        <ObjectView
+        <Dev.ObjectView
           name={'hidden'}
           data={p.hiddenAreas.value ?? []}
           style={{ marginTop: 6 }}
@@ -226,23 +231,23 @@ export const Debug: React.FC<DebugProps> = (props) => {
 
       <hr />
       <div className={Styles.title.class}>{'Debug:'}</div>
-      <Button
+      <Dev.Button
         block
         label={() => `debug: ${p.debug.value}`}
         onClick={() => Signal.toggle(p.debug)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `debounce: ${p.debounce.value}`}
         onClick={() => Signal.toggle(p.debounce)}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `log event-bus: ${p.logEventBus.value}`}
         onClick={() => Signal.toggle(p.logEventBus)}
       />
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `(reset → reload)`}
         onClick={() => {
@@ -251,7 +256,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         }}
       />
 
-      <ObjectView
+      <Dev.ObjectView
         name={'debug'}
         data={{
           ...Signal.toObject(p),
@@ -277,7 +282,7 @@ export function AlterDocumentButtons(props: { debug: DebugSignals }) {
 
   return (
     <React.Fragment>
-      <Button
+      <Dev.Button
         block
         label={() => `replace: "Hello 👋"`}
         onClick={() => {
@@ -286,7 +291,7 @@ export function AlterDocumentButtons(props: { debug: DebugSignals }) {
         }}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => `splice: +🌳 `}
         onClick={() => {
@@ -296,7 +301,7 @@ export function AlterDocumentButtons(props: { debug: DebugSignals }) {
         }}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => `crdt: URI's `}
         onClick={() => {
@@ -305,7 +310,7 @@ export function AlterDocumentButtons(props: { debug: DebugSignals }) {
         }}
       />
 
-      <Button
+      <Dev.Button
         block
         label={() => `(clear)`}
         onClick={() => {

@@ -1,39 +1,41 @@
 id: ocr-pdf
 title: Pi-Driver OCR PDF tool policy
 summary: |
-  Author `tools.ocr.pdf` profile policy for the wrapper-owned `ocr_pdf` tool. This chapter governs
-  future-launch OCR PDF enablement only; live use still requires a registered `ocr_pdf` tool.
+  Inspect for layout, use OCR for scanned text, and publish only when files are requested.
+  The `tools.ocr.pdf` profile policy takes effect on relaunch. Use only tools registered now.
 
 sections:
   - label: Use when
     items: |
-      The prompt asks to enable OCR, enable PDF OCR, or make OCR available for a future Pi-Driver launch.
+      The prompt asks to enable PDF OCR for a future Pi-Driver launch.
       The prompt asks to run OCR on a PDF, scanned PDF, or PDF cover when live OCR is unavailable.
       The prompt says install OCR, set up OCR, or make OCR work.
       The prompt asks why `ocr_pdf` is not callable in this live session.
       The prompt asks how OCR PDF profile policy should be authored.
       The prompt asks which startup preflight checks run before OCR PDF is advertised.
+      The prompt asks to transcribe PDF pages to Markdown, keep a page image, or export a PNG.
       This chapter is PDF-only; Pi-Driver has no image OCR capability or chapter.
 
   - label: Minimal enablement
     items: |
-      Enable OCR PDF with the smallest durable profile edit: `tools: { ocr: { pdf: { enabled: true } } }`.
+      Minimal profile edit: `tools: { ocr: { pdf: { enabled: true } } }`.
       Expanded YAML shape:
       `tools:`
       `  ocr:`
       `    pdf:`
       `      enabled: true`
-      This edit requests OCR PDF registration for the next launch; it does not affect the current live session.
+      This switch requests `ocr_pdf` and `inspect_pdf_page` when Pi is relaunched.
       Read `dsl profile` before editing active profile YAML.
       Change only `tools.ocr.pdf` unless the user requested a broader profile edit.
-      After editing the active profile, say that the current session is unchanged and the human must restart or relaunch Pi.
-      Include a concrete relaunch-with-install-consent command using the active profile selector or path when known: `deno run -A jsr:@sys/tools pi --profile <active-profile> --install-ocr-deps`.
-      Also include the manual dependency install command: `brew install poppler tesseract`, and say to relaunch the same profile afterward if the human chooses manual install.
+      After editing, say the live session is unchanged and ask the user to restart or relaunch Pi.
+      Give the relaunch command with install consent. Use the active selector or path when known.
+      `deno run -A jsr:@sys/tools pi --profile <active-profile> --install-ocr-deps`
+      Also give the manual option under Setup paths.
 
   - label: PDF cover read setup answer
     items: |
-      Use this path when the user asks to read PDF cover text and OCR is unavailable in the live session.
-      Reasoning order: answer live OCR availability first, then consult Pi-Driver DSL root, `dsl profile`, and this OCR chapter.
+      Use when the user asks to read PDF cover text but live OCR is unavailable.
+      Answer live availability first; then read Pi-Driver DSL root, `dsl profile`, and this chapter.
       Final answer must be bullets only, max 6 lines, copyable, and avoid internal tool names.
       Say `OCR`, not internal tool names, except inside the required minimal profile YAML.
       Copyable shape:
@@ -57,7 +59,7 @@ sections:
       `      maxPages: 10`
       `      maxChars: 60000`
       `      timeoutMs: 120000`
-      Do not copy every field by default; prefer the minimal enablement shape unless the user requests explicit OCR bounds or language policy.
+      Do not copy every field by default. Use minimal enablement unless custom bounds are needed.
 
   - label: Defaults and bounds
     items: |
@@ -71,32 +73,81 @@ sections:
   - label: Startup preflight
     items: |
       OCR PDF preflight runs only when `tools.ocr.pdf.enabled` is true.
-      Startup resolves absolute executable paths for `pdfinfo`, `pdftoppm`, and `tesseract`.
-      Startup verifies configured Tesseract language data before registering `ocr_pdf`.
-      Missing OCR dependencies are reported with the fixed install command: `brew install poppler tesseract`.
-      Tesseract language data for configured `languages` and `defaultLanguage` must appear in `tesseract --list-langs`.
-      If preflight fails, Pi is not told that `ocr_pdf` exists.
-      Sandbox previews do not run OCR probes, ask install questions, materialize OCR extensions, or advertise `ocr_pdf`.
-      Dependency install requires explicit startup consent; the DSL command never installs or probes dependencies.
+      Startup resolves absolute paths for Poppler's `pdfinfo` and `pdftoppm` for PDF tools.
+      `ocr_pdf` requires Tesseract language data for configured `languages` and `defaultLanguage`.
+      Startup checks those languages with `tesseract --list-langs`.
+      If Tesseract or its language data is missing, startup reports why text OCR is unavailable.
+      With Poppler ready, visual inspection and authorized publication do not require Tesseract.
+      Missing OCR dependencies are reported with `brew install poppler tesseract`.
+      Sandbox previews do not run OCR probes, prompt to install, or advertise PDF tools.
+      Installation requires explicit startup consent. DSL help neither probes nor installs.
 
   - label: Setup paths
     items: |
-      Install OCR dependencies manually with `brew install poppler tesseract`, then relaunch the profile.
-      Or pass `--install-ocr-deps` at profile startup to explicitly consent to the fixed Homebrew install command.
-      Interactive startup may prompt for install consent when dependencies are missing; the prompt defaults to skip.
-      The generated `ocr_pdf` runtime never installs software, never resolves executables from ambient `PATH`, and never calls a shell.
-      Runtime setup guidance is reserved for substrate or startup failures; configured language-data errors are caught before `ocr_pdf` is advertised.
+      For manual setup, run `brew install poppler tesseract`, then relaunch the profile.
+      Or pass `--install-ocr-deps` at startup to consent to the fixed Homebrew install command.
+      If Poppler is missing, interactive startup may ask to install it. The default is skip.
+      `ocr_pdf` never resolves executables from ambient `PATH`, installs software, or calls a shell.
+      Startup catches configured language-data errors before advertising `ocr_pdf`.
+      Reserve runtime setup guidance for substrate or startup failures.
 
   - label: Disabled-session answer
     items: |
-      If `ocr_pdf` is absent from the live tool surface, say that no callable `ocr_pdf` tool is enabled in this live session.
-      If the human wants OCR enabled, offer to consult `dsl profile`, edit the active profile when approved, and ask for restart or relaunch.
+      If absent, say no callable `ocr_pdf` tool is enabled in this live session.
+      To enable OCR, offer to read `dsl profile`. Edit only with approval, then ask for a relaunch.
       Do not claim profile YAML, generated files, or DSL text make `ocr_pdf` callable now.
-      Do not use shell commands, `pdfinfo`, `pdftoppm`, `tesseract`, or ad hoc scripts as an OCR fallback.
+      Never fall back to shell commands, `pdfinfo`, `pdftoppm`, `tesseract`, or ad hoc scripts.
+
+  - label: Visual inspection
+    items: |
+      Use `inspect_pdf_page` directly when layout matters.
+      Pass one explicit, one-based physical page number, not its printed label.
+      Inspection returns a bounded image without creating project files. `ocr_pdf` is text-only.
+      If image input is blocked or unsupported, say the layout could not be inspected.
+      Do not guess or render through the shell.
 
   - label: OCR truth
     items: |
       `ocr_pdf` is for scanned or image-based PDF pages when usable embedded text is unavailable.
       OCR output is lossy evidence, not authoritative PDF text.
       Page range, language, DPI, timeout, and output size are bounded by active profile policy.
-      Report uncertainty and truncation explicitly when relying on OCR output.
+      Report OCR uncertainty and truncation explicitly. Do not infer layout from OCR text.
+
+  - label: Transcribe pages to Markdown
+    items:
+      - >-
+          `publish_pdf_bundle` requires profile copy permission and an allowed writable directory.
+          The user must also authorize copying the entire PDF, even for one transcribed page.
+          The bundle includes an unchanged `source.pdf`; the original stays in place. Disclose
+          the copy before publishing and ask if whole-source copy intent is unclear.
+      - >-
+          Choose an existing allowed writable directory, not the bundle path. For `report.pdf`,
+          Pi creates `report.pdf.bundle` there. If it already exists, choose another directory;
+          Pi will not merge or overwrite the bundle.
+      - >-
+          Read each selected physical page with `receipt: true`; for OCR, set both range endpoints
+          to that page. Return the receipt unchanged with its Markdown. A receipt binds source
+          bytes, page, and mode. It does not prove Markdown accuracy or image delivery.
+      - >-
+          Preserve table rows and margin-note relationships. Mark unreadable passages in place,
+          and write “No visible text” only for a page inspected and found blank. Do not fill in
+          continuations from uninspected pages.
+      - >-
+          `pages/0002.md` is the reading copy for physical page 2, even if the printed label
+          is “9”. A missing Markdown file means the page was not transcribed.
+
+  - label: Keep only useful page images
+    items:
+      - >-
+          Keep no PNG by default, even after visual inspection. Offer to retain one when it helps
+          verify a diagram, margin notes, or hard-to-read text. Keep it only when asked.
+      - >-
+          A companion such as `pages/0002.md.png` is rendered from the PDF page, not from Markdown.
+          No PNG means no image was retained. It does not tell you whether the page was inspected.
+      - >-
+          Use `add_pdf_page_companion` to add a missing PNG beside existing Markdown, using only
+          the bundled `source.pdf`. It does not replace the PNG or change corrected Markdown.
+      - >-
+          For a shareable page image without the rest of the PDF, use `export_pdf_page_png`.
+          It creates only a numbered PNG in an existing allowed writable directory. If the tool
+          is not registered, report that rather than falling back to the shell.
