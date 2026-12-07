@@ -1,14 +1,14 @@
 import { DomMock, Schedule } from './common.ts';
 
 /**
- * Hook testing helpers.
+ * Server-side Testing Library helpers.
  *
  * Goal:
  * - Ensure HappyDOM is polyfilled *before* @testing-library/react is imported,
  *   because newer React/ReactDOM/scheduler may touch `window` at import-time.
  *
  * Shape:
- * - Export the same sync surface as @testing-library/react (renderHook + act).
+ * - Preserve the upstream signatures of renderHook, act, and within.
  */
 if (!DomMock.isPolyfilled) {
   DomMock.polyfill();
@@ -37,6 +37,10 @@ const TL: TLModule = await import('@testing-library/react');
 export const renderHook: TLModule['renderHook'] = TL.renderHook;
 /** Server-safe Testing Library act export after DOM polyfill setup. */
 export const act: TLModule['act'] = TL.act;
+/**
+ * Bind Testing Library queries to the supplied DOM element.
+ */
+export const within: TLModule['within'] = TL.within;
 
 export type RenderHook = TLModule['renderHook'];
 export type Act = TLModule['act'];

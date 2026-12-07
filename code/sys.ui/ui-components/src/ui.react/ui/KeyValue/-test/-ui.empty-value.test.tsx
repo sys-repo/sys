@@ -1,6 +1,14 @@
-import { within } from '@testing-library/react';
 import { KeyValue } from '@sys/ui-components/react/key-value';
-import { afterAll, beforeAll, describe, DomMock, expect, it, TestReact } from '../../../-test.ts';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  DomMock,
+  expect,
+  it,
+  TestReact,
+  within,
+} from '../../../-test.ts';
 
 describe('KeyValue.EmptyValue', () => {
   DomMock.init({ beforeAll, afterAll });

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { within } from '@testing-library/react';
 import { EventsView } from '@sys/ui-components/react/event';
 import { KeyValue } from '@sys/ui-components/react/key-value';
 import {
@@ -13,6 +12,7 @@ import {
   it,
   Path,
   TestReact,
+  within,
 } from '../../../-test.ts';
 
 const observed = { kind: 'sample:observed' } as const;

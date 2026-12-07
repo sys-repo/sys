@@ -1,4 +1,3 @@
-import { within } from '@testing-library/react';
 import { Anchor } from '@sys/ui-components/react/anchor';
 import type * as t from '@sys/ui-components/t';
 import {
@@ -11,6 +10,7 @@ import {
   expectTypeOf,
   it,
   TestReact,
+  within,
 } from '../../../-test.ts';
 
 const { Button } = Anchor;

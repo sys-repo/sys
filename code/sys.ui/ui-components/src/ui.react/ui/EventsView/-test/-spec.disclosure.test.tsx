@@ -1,6 +1,14 @@
 import { cloneElement, useEffect, useReducer } from 'react';
-import { within } from '@testing-library/react';
-import { act, describe, DomMock, expect, it, specimenFixture, TestReact } from '../../../-test.ts';
+import {
+  act,
+  describe,
+  DomMock,
+  expect,
+  it,
+  specimenFixture,
+  TestReact,
+  within,
+} from '../../../-test.ts';
 import { D } from '../common.ts';
 import type { DebugSignals } from '../-spec/-SPEC.Debug.tsx';
 

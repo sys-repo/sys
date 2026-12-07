@@ -13,6 +13,6 @@ export {
   Testing,
 } from '@sys/testing/server';
 export { DomMock } from '@sys/testing/server/dom';
-export { act, renderHook, TestReact } from '@sys/ui-react/testing/server';
+export { act, renderHook, TestReact, within } from '@sys/ui-react/testing/server';
 
 export * from './common.ts';

@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 
 import { Keyboard } from '@sys/ui-dom';
-import { expect } from 'chai';
 
 import { DevBus } from '../../u/m.Bus/mod.ts';
-import { Color, COLORS, css, Spec, Time } from '../common.ts';
+import { Color, COLORS, css, expect, Spec, Time } from '../common.ts';
 import { DevTools } from '../sample.DevTools/mod.ts';
 import { MySample } from './MySample.tsx';
 

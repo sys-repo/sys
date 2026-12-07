@@ -1,4 +1,4 @@
-export { expect } from '@sys/std/testing';
+export { expect } from '@sys/testing';
 
 export * from '../common.ts';
 export { Spec } from '../mod.ts';

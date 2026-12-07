@@ -4,4 +4,4 @@
  */
 export { DomMock, Testing } from './common.ts';
 export { TestReact } from './m.TestReact.ts';
-export { renderHook, act } from './u.renderHook.ts';
+export { act, renderHook, within } from './u.renderHook.ts';
