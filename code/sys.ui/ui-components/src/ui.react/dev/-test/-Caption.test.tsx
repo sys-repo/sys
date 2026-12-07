@@ -15,7 +15,7 @@ import { Is, Style, type t } from '../common.ts';
 describe('@sys/ui-components/react/dev: Dev.Caption', () => {
   DomMock.init({ beforeAll, afterAll });
 
-  it('renders caption content without adding semantics, paint or spacing', async () => {
+  it('renders muted caption content without adding semantics or spacing', async () => {
     expectTypeOf(Dev.Caption).toEqualTypeOf<t.FC<t.Dev.Caption.Props>>();
     const res = await TestReact.render(
       <>
@@ -32,7 +32,7 @@ describe('@sys/ui-components/react/dev: Dev.Caption', () => {
       expect(caption.hasAttribute('aria-hidden')).to.eql(false);
       expect(caption.textContent).to.eql('Saved locally');
       expect(caption.firstElementChild?.tagName).to.eql('STRONG');
-      expect(declarations(caption)).to.eql({ fontSize: 12 });
+      expect(declarations(caption)).to.eql({ fontSize: 12, opacity: 0.3 });
       expect(declarations(larger).fontSize).to.eql(16);
     } finally {
       act(() => res.dispose());

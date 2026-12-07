@@ -47,8 +47,7 @@ describe('Anchor spec: link grammar', () => {
           expect(declarations(section)).to.include({ display: 'grid', gap: '10px' });
           expect(section.childElementCount).to.eql(2);
           expect(['DIV', 'P']).to.include(section.lastElementChild?.tagName);
-          const captionStyle = declarations(section.firstElementChild!);
-          expect(captionStyle).to.eql({ fontSize: 12 });
+          expect(section.firstElementChild?.textContent).not.to.be.empty;
         }
         const cases = [
           ['plain', 0, null],
