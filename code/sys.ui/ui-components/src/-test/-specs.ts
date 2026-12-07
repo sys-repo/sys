@@ -42,6 +42,7 @@ export const SpecsComponents = {
 
   [`${ns}: Spinners.Bar`]: () => import('../ui.react/ui/Spinners.Bar/-spec/-SPEC.tsx'),
   [`${ns}: Spinners.Circular`]: () => import('../ui.react/ui/Spinners.Circular/-spec/-SPEC.tsx'),
+  [`${ns}: Spinners.Ring`]: () => import('../ui.react/ui/Spinners.Ring/-spec/-SPEC.tsx'),
 
   [`${ns}: Text.Input`]: () => import('../ui.react/ui/Text.Input/-spec/-SPEC.tsx'),
   [`${ns}: Text.Label`]: () => import('../ui.react/ui/Text.Label/-spec/-SPEC.tsx'),
