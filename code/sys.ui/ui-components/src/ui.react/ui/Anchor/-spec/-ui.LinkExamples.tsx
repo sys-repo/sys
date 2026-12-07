@@ -46,14 +46,14 @@ export const LinkExamples: t.FC<Props> = (props) => {
               aria-label={`${kind} / standalone`}
               className={styles.example.class}
             >
-              <div className={styles.label.class}>{`${kind} / standalone`}</div>
+              <Dev.Caption>{`${kind} / standalone`}</Dev.Caption>
               <div>{link(kind)}</div>
             </section>
 
             <Dev.Divider theme={theme.name} />
 
             <section aria-label={`${kind} / prose`} className={styles.example.class}>
-              <div className={styles.label.class}>{`${kind} / prose`}</div>
+              <Dev.Caption>{`${kind} / prose`}</Dev.Caption>
               <p className={styles.prose.class}>See the {link(kind)} for more information.</p>
             </section>
           </Fragment>
@@ -63,7 +63,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Wrapping' className={styles.example.class}>
-        <div className={styles.label.class}>Rich label / constrained wrapping</div>
+        <Dev.Caption>Rich label / constrained wrapping</Dev.Caption>
         <p className={css(styles.prose, { maxWidth: 240 }).class}>
           See the <Anchor.Link {...native} resource='web'>{longLabel}</Anchor.Link>{' '}
           for more information.
@@ -73,9 +73,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='RTL and host size' className={styles.example.class}>
-        <div className={styles.label.class}>
-          RTL container / 12px host / logical marker positions
-        </div>
+        <Dev.Caption>RTL container / 12px host / logical marker positions</Dev.Caption>
         <p dir='rtl' className={css(styles.prose, { fontSize: 12, maxWidth: 180 }).class}>
           See the <Anchor.Link {...native} resource='web'>{label}</Anchor.Link>{' '}
           for more information.
@@ -85,9 +83,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Opening help' className={styles.example.class}>
-        <div className={styles.label.class}>
-          New-context description / localized / explicit title clear
-        </div>
+        <Dev.Caption>New-context description / localized / explicit title clear</Dev.Caption>
         <div>
           <Anchor.Link
             {...native}
@@ -106,7 +102,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Unavailable references' className={styles.example.class}>
-        <div className={styles.label.class}>Disabled resource / missing destination</div>
+        <Dev.Caption>Disabled resource / missing destination</Dev.Caption>
         <div>
           <Anchor.Link {...native} resource='web' openIn='new-tab' enabled={false}>
             Unavailable
@@ -121,7 +117,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Caller focus' className={styles.example.class}>
-        <div className={styles.label.class}>Caller focus clear</div>
+        <Dev.Caption>Caller focus clear</Dev.Caption>
         <div>
           <Anchor.Link {...native} style={{ ':focus-visible': undefined }}>
             Caller owns focus
@@ -132,7 +128,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Clipping' className={styles.example.class}>
-        <div className={styles.label.class}>Default link / host clipping / 180px</div>
+        <Dev.Caption>Default link / host clipping / 180px</Dev.Caption>
         <div className={css({ width: 180, overflow: 'hidden', whiteSpace: 'nowrap' }).class}>
           <Anchor.Link {...native} resource='web'>{overflowLabel}</Anchor.Link>
         </div>
@@ -141,7 +137,7 @@ export const LinkExamples: t.FC<Props> = (props) => {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Ellipsis' className={styles.example.class}>
-        <div className={styles.label.class}>Link ellipsis / 180px</div>
+        <Dev.Caption>Link ellipsis / 180px</Dev.Caption>
         <div>
           <Anchor.Link
             {...native}

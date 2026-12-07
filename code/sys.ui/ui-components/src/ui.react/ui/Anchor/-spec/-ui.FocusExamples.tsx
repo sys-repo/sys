@@ -21,11 +21,11 @@ export function FocusExamples(props: Props) {
 
   return (
     <div className={styles.base.class}>
-      <div className={css(styles.label, { marginBottom: 14 }).class}>
+      <Dev.Caption style={{ marginBottom: 14 }}>
         Tab / Shift+Tab. Check settled focus, zoom, reduced motion and forced colours.
-      </div>
+      </Dev.Caption>
       <section id='anchor-focus-target' className={styles.example.class}>
-        <div className={styles.label.class}>Shared keyboard focus outline</div>
+        <Dev.Caption>Shared keyboard focus outline</Dev.Caption>
         <div className={css({ display: 'flex', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }).class}>
           <div>
             Navigation: <Anchor.Link {...link}>Anchor.Link</Anchor.Link>
@@ -42,7 +42,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>inline · multiline</div>
+        <Dev.Caption>inline · multiline</Dev.Caption>
         <p className={styles.paragraph.class}>
           Before <A {...link}>a longer link that wraps naturally across several lines</A> after.
         </p>
@@ -51,7 +51,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>clipped host · no layout compensation</div>
+        <Dev.Caption>clipped host · no layout compensation</Dev.Caption>
         <div className={styles.clipped.class}>
           <A {...link}>A long link inside an overflow-hidden host</A>
         </div>
@@ -60,7 +60,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>KeyValue · truncation on · short and long links</div>
+        <Dev.Caption>KeyValue · truncation on · short and long links</Dev.Caption>
         <KeyValue.UI
           theme={theme.name}
           enabled={props.enabled}
@@ -81,7 +81,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>caller focus · complete replacement</div>
+        <Dev.Caption>caller focus · complete replacement</Dev.Caption>
         <div>
           <A
             {...link}
@@ -97,7 +97,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>caller hover animation · hover while tabbing here</div>
+        <Dev.Caption>caller hover animation · hover while tabbing here</Dev.Caption>
         <div>
           <A
             {...link}
@@ -113,7 +113,7 @@ export function FocusExamples(props: Props) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>native links · Enter / modifier / middle click</div>
+        <Dev.Caption>native links · Enter / modifier / middle click</Dev.Caption>
         <div>
           <Anchor.Link {...link} href='https://example.com' openIn='new-tab'>
             New tab

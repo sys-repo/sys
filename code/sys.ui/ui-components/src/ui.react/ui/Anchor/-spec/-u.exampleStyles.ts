@@ -6,6 +6,5 @@ import { css } from './common.ts';
 export function exampleStyles() {
   return {
     example: css({ display: 'grid', gap: '10px' }),
-    label: css({ fontSize: 12, opacity: 0.2 }),
   };
 }

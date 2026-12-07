@@ -2,7 +2,7 @@ import { Anchor } from '../../Anchor/mod.ts';
 import { BulletList } from '../../BulletList/mod.ts';
 import { Button } from '../../Button/mod.ts';
 import { Chip } from '../mod.ts';
-import { Color, css, type t } from './common.ts';
+import { Color, css, Dev, type t } from './common.ts';
 
 type Props = Pick<t.Chip.Props, 'debug' | 'theme' | 'mono' | 'size' | 'truncate'> & {
   fontSize: number;
@@ -16,6 +16,7 @@ const sampleToken = '/-sample/not-a-real-path/long-directory-name/example.bundle
  */
 export function Overflow(props: Props) {
   const theme = Color.theme(props.theme);
+  const caption = { fontSize: 11, fontFamily: 'sans-serif', marginBottom: 5 };
   const styles = {
     base: css({
       display: 'grid',
@@ -27,7 +28,7 @@ export function Overflow(props: Props) {
       fontSize: props.fontSize,
       color: theme.fg,
     }),
-    heading: css({ fontSize: 11, fontFamily: 'sans-serif', opacity: 0.65, marginBottom: 5 }),
+    intro: css(caption, { opacity: 0.65 }),
     line: css({ outline: `dotted 1px ${Color.alpha(theme.fg, 0.25)}` }),
     prefix: css({ display: 'inline-block', width: 'calc(100% - 2em)' }),
     code: css({ font: 'inherit' }),
@@ -165,11 +166,11 @@ export function Overflow(props: Props) {
 
   return (
     <div className={styles.base.class}>
-      <div className={styles.heading.class}>Synthetic sample paths — not repository locations.</div>
+      <div className={styles.intro.class}>Synthetic sample paths — not repository locations.</div>
       {rows.map(({ title, content }) => {
         return (
           <section key={title}>
-            <div className={styles.heading.class}>{title}</div>
+            <Dev.Caption style={caption}>{title}</Dev.Caption>
             <div className={styles.line.class}>{content}</div>
           </section>
         );

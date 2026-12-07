@@ -3,7 +3,7 @@ import { Anchor } from '../../Anchor/mod.ts';
 import { BulletList } from '../../BulletList/mod.ts';
 import { Button } from '../../Button/mod.ts';
 import { TextLabel } from '../mod.ts';
-import { Color, css, D, type t } from './common.ts';
+import { Color, css, D, Dev, type t } from './common.ts';
 
 type Props = Pick<t.TextLabel.Props, 'value' | 'overflow' | 'debug'> & {
   theme?: t.CommonTheme;
@@ -17,6 +17,7 @@ export function Samples(props: Props) {
   const theme = Color.theme(props.theme);
   const [activations, setActivations] = useState(0);
   const activate = () => setActivations((count) => count + 1);
+  const caption = { font: '11px sans-serif', marginBottom: 5 };
   const styles = {
     base: css({
       display: 'grid',
@@ -27,7 +28,7 @@ export function Samples(props: Props) {
       fontSize: props.fontSize,
       color: theme.fg,
     }),
-    heading: css({ font: '11px sans-serif', opacity: 0.65, marginBottom: 5 }),
+    intro: css(caption, { opacity: 0.65 }),
     line: css({ outline: `dotted 1px ${Color.alpha(theme.fg, 0.25)}` }),
     prefix: css({ display: 'inline-block', width: 'calc(100% - 2em)' }),
   };
@@ -108,11 +109,11 @@ export function Samples(props: Props) {
 
   return (
     <div className={styles.base.class}>
-      <div className={styles.heading.class}>Synthetic sample paths. Activations: {activations}</div>
+      <div className={styles.intro.class}>Synthetic sample paths. Activations: {activations}</div>
       {rows.map(({ title, content }) => {
         return (
           <section key={title}>
-            <div className={styles.heading.class}>{title}</div>
+            <Dev.Caption style={caption}>{title}</Dev.Caption>
             <div className={styles.line.class}>{content}</div>
           </section>
         );

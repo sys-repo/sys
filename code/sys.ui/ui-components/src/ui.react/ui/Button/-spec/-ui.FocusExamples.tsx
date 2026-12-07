@@ -17,7 +17,6 @@ export function FocusExamples(props: FocusExamplesProps) {
   const styles = {
     base: css({ display: 'grid', color: theme.fg }),
     example: css({ display: 'grid', justifyItems: 'start', gap: '10px' }),
-    label: css({ fontSize: 12, opacity: 0.25 }),
     openLabel: css({ display: 'inline-flex', alignItems: 'center', gap: 4 }),
     icon: css({ display: 'grid' }),
     prose: css({ fontSize: 12, lineHeight: 1.5, maxWidth: '32ch' }),
@@ -35,14 +34,14 @@ export function FocusExamples(props: FocusExamplesProps) {
   return (
     <div className={styles.base.class}>
       <section className={styles.example.class}>
-        <div className={styles.label.class}>default · bare text</div>
+        <Dev.Caption>default · bare text</Dev.Caption>
         <Button {...buttonProps}>👋 Hello Button</Button>
       </section>
 
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>default · rounded / icon</div>
+        <Dev.Caption>default · rounded / icon</Dev.Caption>
         <Button {...buttonProps} padding={[6, 10]} style={{ borderRadius: 6 }}>
           <div className={styles.openLabel.class}>
             Open
@@ -56,7 +55,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>custom root · complete focus block</div>
+        <Dev.Caption>custom root · complete focus block</Dev.Caption>
         <Button
           {...buttonProps}
           padding={[6, 10]}
@@ -72,7 +71,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>child-owned · css inheritance through a wrapper</div>
+        <Dev.Caption>child-owned · css inheritance through a wrapper</Dev.Caption>
         <Button
           {...buttonProps}
           block
@@ -90,7 +89,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section className={styles.example.class}>
-        <div className={styles.label.class}>shared arrival · child-owned through a wrapper</div>
+        <Dev.Caption>shared arrival · child-owned through a wrapper</Dev.Caption>
         <Button
           {...buttonProps}
           block
@@ -108,7 +107,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Compact text actions' className={styles.stack.class}>
-        <div className={styles.label.class}>compact · blue at rest</div>
+        <Dev.Caption>compact · blue at rest</Dev.Caption>
         <Button {...buttonProps} tone='accent'>First action</Button>
         <Button {...buttonProps} tone='accent'>Second action</Button>
       </section>
@@ -116,7 +115,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Inline text action' className={styles.example.class}>
-        <div className={styles.label.class}>inline · 12px text</div>
+        <Dev.Caption>inline · 12px text</Dev.Caption>
         <div className={styles.prose.class}>
           You can <Button {...buttonProps} tone='accent'>edit this note</Button>{' '}
           before sharing it with the rest of your team.
@@ -126,7 +125,7 @@ export function FocusExamples(props: FocusExamplesProps) {
       <Dev.Divider theme={theme.name} />
 
       <section aria-label='Focus fallback' className={styles.example.class}>
-        <div className={styles.label.class}>focus fallback</div>
+        <Dev.Caption>focus fallback</Dev.Caption>
         <Button
           {...buttonProps}
           tone='accent'
