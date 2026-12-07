@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Color, css, type t } from './common.ts';
+import { Button } from '../../Button/mod.ts';
 import { KeyValue } from '../mod.ts';
 
 type Props =
@@ -36,7 +37,9 @@ export function SharedCursor({ reorder, ...props }: Props) {
   return (
     <div className={styles.base.class}>
       <div className={styles.host.class}>
-        <button type='button' onClick={() => setReadout(initial)}>Reset cursor to B: status</button>
+        <Button theme={theme.name} tone='accent' onClick={() => setReadout(initial)}>
+          Reset cursor to B: status
+        </Button>
         <small className={styles.counts.class}>
           Cursor requests: {readout.changes} · Save presses: {readout.saves}
         </small>
