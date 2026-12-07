@@ -11,6 +11,7 @@ export declare namespace Dev {
   export type Lib = {
     readonly Help: t.DevHelp.Lib;
     readonly Button: t.FC<Button.Props>;
+    readonly Caption: t.FC<Caption.Props>;
     readonly Divider: t.FC<Divider.Props>;
     readonly ObjectView: t.FC<ObjectView.Props>;
     readonly Link: t.FC<Link.Props>;
@@ -46,6 +47,11 @@ export declare namespace Dev {
    */
   export namespace Button {
     export type Props = ButtonProps;
+  }
+
+  /** Quiet text that inherits its foreground; the surrounding layout owns spacing. */
+  export namespace Caption {
+    export type Props = { children: t.ReactNode; style?: t.Style.Input };
   }
 
   /**

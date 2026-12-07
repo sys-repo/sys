@@ -1,0 +1,47 @@
+import { Dev } from '@sys/ui-components/react/dev';
+import {
+  act,
+  afterAll,
+  beforeAll,
+  describe,
+  DomMock,
+  expect,
+  expectTypeOf,
+  it,
+  TestReact,
+} from '../../-test.ts';
+import { Is, Style, type t } from '../common.ts';
+
+describe('@sys/ui-components/react/dev: Dev.Caption', () => {
+  DomMock.init({ beforeAll, afterAll });
+
+  it('renders caption content without adding semantics, paint or spacing', async () => {
+    expectTypeOf(Dev.Caption).toEqualTypeOf<t.FC<t.Dev.Caption.Props>>();
+    const res = await TestReact.render(
+      <>
+        <Dev.Caption>
+          Saved <strong>locally</strong>
+        </Dev.Caption>
+        <Dev.Caption style={{ fontSize: 16 }}>Larger text</Dev.Caption>
+      </>,
+    );
+    try {
+      const [caption, larger] = res.container.children;
+      expect(caption.tagName).to.eql('DIV');
+      expect(caption.hasAttribute('role')).to.eql(false);
+      expect(caption.hasAttribute('aria-hidden')).to.eql(false);
+      expect(caption.textContent).to.eql('Saved locally');
+      expect(caption.firstElementChild?.tagName).to.eql('STRONG');
+      expect(declarations(caption)).to.eql({ fontSize: 12 });
+      expect(declarations(larger).fontSize).to.eql(16);
+    } finally {
+      act(() => res.dispose());
+    }
+  });
+});
+
+function declarations(el: Element) {
+  const rule = Style.Dom.stylesheet().rules.items.find((e) => e.selector === `.${el.className}`);
+  if (Is.nil(rule)) throw new Error('Missing caption style');
+  return rule.style;
+}

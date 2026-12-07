@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from '../../-test.ts';
 import type { t } from '../common.ts';
 import { Dev } from '../mod.ts';
 import { DevButton } from '../m.Button/mod.ts';
+import { DevCaption } from '../ui.Caption.tsx';
 import { DevDivider } from '../m.Divider/mod.ts';
 import { DevLink } from '../m.Link/mod.ts';
 import { DevList } from '../m.List/mod.ts';
@@ -27,6 +28,7 @@ describe('@sys/ui-components/react/dev: exports', () => {
     const production = await import('@sys/ui-components/react/anchor');
     expect(m.Dev).to.equal(Dev);
     expect(m.Dev.Button).to.equal(DevButton);
+    expect(m.Dev.Caption).to.equal(DevCaption);
     expect(m.Dev.Divider).to.equal(DevDivider);
     expect(m.Dev.Link).to.equal(DevLink);
     expect(m.Dev.List).to.equal(DevList);
