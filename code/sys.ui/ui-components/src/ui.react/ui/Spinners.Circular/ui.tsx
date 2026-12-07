@@ -7,8 +7,8 @@ const center = D.viewBoxSize / 2;
 
 /** Render the shaded glyph even when motion is unavailable. */
 export const CircularSpinner: t.FC<t.CircularSpinner.Props> = (props) => {
-  const { size = D.size, theme, style } = props;
-  const micro = size <= D.micro.maxSize;
+  const { diameter = D.diameter, theme, style } = props;
+  const micro = diameter <= D.micro.maxDiameter;
   const count = micro ? D.micro.spokes : D.spokes;
   const innerY = micro ? D.micro.innerY : D.spoke.innerY;
   const selector = `[data-component="${D.displayName}"] > g > line`;
@@ -28,8 +28,8 @@ export const CircularSpinner: t.FC<t.CircularSpinner.Props> = (props) => {
       focusable='false'
       className={css(base, style).class}
       data-component={D.displayName}
-      width={size}
-      height={size}
+      width={diameter}
+      height={diameter}
       viewBox={`0 0 ${D.viewBoxSize} ${D.viewBoxSize}`}
     >
       {/* A different petal count needs one fresh animation start time for the whole ring. */}

@@ -7,7 +7,7 @@ export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 export type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 const defaults: Storage = {};
-const sizes = [D.micro.maxSize, 16, 20, D.size, 32, 64] as const;
+const diameters = [D.micro.maxDiameter, 16, 20, D.diameter, 32, 64] as const;
 
 /** Persist the selected theme while the specimen is attached. */
 export function createDebugSignals() {
@@ -15,7 +15,7 @@ export function createDebugSignals() {
   const snap = store.current;
   const props = {
     theme: Signal.create<Props['theme']>(snap.theme),
-    size: Signal.create<number>(D.size),
+    diameter: Signal.create<t.Pixels>(D.diameter),
   };
   const { attach } = Spec.attachments({
     shared() {
@@ -32,7 +32,7 @@ export function createDebugSignals() {
   function reset() {
     Signal.batch(() => {
       props.theme.value = defaults.theme;
-      props.size.value = D.size;
+      props.diameter.value = D.diameter;
     });
   }
 
@@ -41,7 +41,7 @@ export function createDebugSignals() {
 
 const title = css({ fontWeight: 'bold', marginBottom: 4 });
 
-/** Inspect the spinner props and preview the size samples. */
+/** Inspect the spinner props and preview the diameter samples. */
 export const Debug: t.FC<DebugProps> = (props) => {
   const { debug, style } = props;
   const p = debug.props;
@@ -61,11 +61,11 @@ export const Debug: t.FC<DebugProps> = (props) => {
       <div className={title.class}>Sample States</div>
       <Dev.List
         theme={theme.name}
-        selected={String(v.size)}
-        items={sizes.map((size) => ({
-          id: String(size),
-          label: `${size}px${size === D.size ? ' (default)' : ''}`,
-          onActivate: () => p.size.value = size,
+        selected={String(v.diameter)}
+        items={diameters.map((diameter) => ({
+          id: String(diameter),
+          label: `${diameter}px${diameter === D.diameter ? ' (default)' : ''}`,
+          onActivate: () => p.diameter.value = diameter,
         }))}
       />
       <hr />

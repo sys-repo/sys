@@ -5,6 +5,13 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+
+@sys.ui-components
+spinners-ring.plan.md
+- [ ] chore(ui-components): scaffold the ring spinner module
+- [ ] feat(ui-components): add Spinners.Ring with a standalone specimen
+
+
 @sys.ui-components
 bullet-halo.plan.md
 - [ ] feat(ui-components): add selected color samples to the Bullet specimen

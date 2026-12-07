@@ -28,11 +28,11 @@ describe('Spinners.Circular: first paint', () => {
 describe('Spinners.Circular: styling', () => {
   DomMock.init({ beforeAll, afterAll });
 
-  it('scales the same drawing and resolves color from host → theme → caller style', async () => {
+  it('sets both axes from diameter and resolves color from host → theme → caller style', async () => {
     const res = await TestReact.render(
       <>
         <Spinners.Circular />
-        <Spinners.Circular size={32} theme='Dark' />
+        <Spinners.Circular diameter={32} theme='Dark' />
         <Spinners.Circular theme='Dark' style={{ color: 'rebeccapurple' }} />
       </>,
     );
@@ -50,11 +50,11 @@ describe('Spinners.Circular: styling', () => {
   });
 
   it('micro → standard starts all petal clocks together; resizing within standard keeps them', async () => {
-    let resize!: (size: number) => void;
+    let resize!: (diameter: number) => void;
     function Probe() {
-      const [size, setSize] = useState(12);
-      resize = setSize;
-      return <Spinners.Circular size={size} />;
+      const [diameter, setDiameter] = useState(12);
+      resize = setDiameter;
+      return <Spinners.Circular diameter={diameter} />;
     }
     const res = await TestReact.render(<Probe />);
     const petals = () => Array.from(res.container.querySelectorAll('line'));
@@ -75,8 +75,8 @@ describe('Spinners.Circular: styling', () => {
   it('pulses fixed petals out of phase only when motion is enabled', async () => {
     const res = await TestReact.render(
       <>
-        <Spinners.Circular size={12} />
-        <Spinners.Circular size={16} />
+        <Spinners.Circular diameter={12} />
+        <Spinners.Circular diameter={16} />
       </>,
     );
     try {
