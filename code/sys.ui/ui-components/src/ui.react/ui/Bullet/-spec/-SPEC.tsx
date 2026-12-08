@@ -18,7 +18,8 @@ export default Spec.describe(D.name, (e) => {
         render() {
           const v = Signal.toObject(p);
           const fill = visibleFill(v, Color.theme(v.theme));
-          return <Bullet.UI theme={v.theme} dot={{ diameter: v.size, fill }} />;
+          const halo = v.halo && { mode: v.halo };
+          return <Bullet.UI theme={v.theme} dot={{ diameter: v.size, fill }} halo={halo} />;
         },
       },
       effects: [

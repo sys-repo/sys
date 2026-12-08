@@ -1,34 +1,69 @@
-import { Color, css, D, type t } from './common.ts';
+import { RingSpinner } from '../Spinners.Ring/mod.ts';
+import { Color, css, D, Num, type t } from './common.ts';
 
-type P = t.Bullet.Props;
+const layer = { gridArea: '1 / 1', placeSelf: 'center' } as const;
 
-/** Paint one dot; its body fills the caller-sized root. */
-export const Bullet: t.FC<P> = (props) => {
+/** Paint a dot, with an optional decorative halo. */
+export const Bullet: t.FC<t.Bullet.Props> = (props) => {
+  const { dot, halo } = props;
   const theme = Color.theme(props.theme);
-  const { dot } = props;
   const diameter = dot?.diameter ?? D.diameter;
   const fill = dot?.fill ?? theme.bg;
   const borderOpacity = dot?.borderOpacity ?? D.borderOpacity[theme.name];
   const colorTransition = dot?.colorTransition ?? 0;
+  const ring = halo && {
+    ...haloGeometry(diameter, halo.gap),
+    arc: halo.mode === 'spin',
+    arcColor: haloArcColor(fill, theme),
+  };
+  const outer = ring?.diameter ?? diameter;
+
   const styles = {
     base: css({
-      Size: diameter,
+      Size: outer,
       position: 'relative',
       borderRadius: '50%',
-      backgroundColor: theme.bg,
+      backgroundColor: ring ? undefined : theme.bg,
       display: 'grid',
     }),
+    // Caller styles size the root, but cannot shrink it below the ring.
+    floor: ring && { minWidth: outer, minHeight: outer },
+    ring: css(layer, { color: theme.fg, pointerEvents: 'none' }),
+    center: css(layer, {
+      Size: diameter,
+      display: 'grid',
+      borderRadius: '50%',
+      backgroundColor: theme.bg,
+    }),
     body: css({
+      backgroundColor: fill,
       borderRadius: '50%',
       border: `solid 1px ${Color.alpha(theme.fg, borderOpacity)}`,
-      backgroundColor: fill,
       transition: colorTransition ? `background-color ${colorTransition}ms ease` : undefined,
     }),
   };
 
+  const body = <div className={styles.body.class} />;
   return (
-    <div className={css(styles.base, props.style).class}>
-      <div className={styles.body.class}></div>
+    <div className={css(styles.base, props.style, styles.floor).class}>
+      {ring && <RingSpinner.UI {...ring} style={styles.ring} />}
+      {ring ? <div className={styles.center.class}>{body}</div> : body}
     </div>
   );
 };
+
+/**
+ * Helpers:
+ */
+function haloArcColor(fill: t.Color.AlphaInput, theme: t.Color.Theme) {
+  const hue = Color.toHex(fill);
+  return hue === Color.WHITE || hue === theme.bg ? theme.fg : hue;
+}
+
+function haloGeometry(center: t.Pixels, gap?: t.Pixels) {
+  // Keep the 8px mark's 4:3 clearance/stroke balance without magnifying its surround at 64px.
+  const naturalGap = Num.clamp(4, 7, Math.ceil(4 * Math.sqrt(Math.max(0, center) / D.diameter)));
+  const thickness = Num.round(naturalGap * 3 / 4);
+  const clearance = Num.Is.finite(gap) && gap >= 0 ? gap : naturalGap;
+  return { diameter: center + 2 * (clearance + thickness), thickness };
+}

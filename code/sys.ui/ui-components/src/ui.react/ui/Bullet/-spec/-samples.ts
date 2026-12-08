@@ -30,6 +30,13 @@ export const samples: readonly Sample[] = [
   })),
 ];
 
+// The supplied reference pair has a 10px center inside a 28px surround at image scale.
+export const referenceDiameter = 10;
+export const referenceSamples: readonly Sample[] = [
+  { id: 'Reference · Green', selected: true, selectedColor: Color.GREEN },
+  { id: 'Reference · White', filled: true, filledColor: Color.WHITE },
+];
+
 export function visibleFill(center: Center, theme: t.Color.Theme): t.Bullet.Dot.Props['fill'] {
   if (center.selected) return center.selectedColor ?? Color.BLUE;
   if (center.filled) return center.filledColor ?? Color.alpha(theme.fg, 0.16);

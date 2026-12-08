@@ -8,6 +8,8 @@ export declare namespace Bullet {
 
   export type Props = {
     dot?: Dot.Props;
+    /** Decorative ring around the dot. Omit to keep the dot-only footprint. */
+    halo?: Halo.Props;
     theme?: t.CommonTheme;
     style?: t.Style.Input;
   };
@@ -17,7 +19,7 @@ export declare namespace Bullet {
    */
   export namespace Dot {
     export type Props = {
-      /** Natural diameter in CSS pixels; defaults to 8. Caller styles may size the root. */
+      /** Natural diameter in CSS pixels; defaults to 8. Without a halo the dot fills the root. */
       diameter?: t.Pixels;
       /** Center paint over the theme background. Omit for the theme background itself. */
       fill?: t.Color.AlphaInput;
@@ -25,6 +27,19 @@ export declare namespace Bullet {
       borderOpacity?: t.Percent;
       /** Background-color transition in milliseconds; omitted or zero means none. */
       colorTransition?: t.Msecs;
+    };
+  }
+
+  /**
+   * The halo reserves its outside diameter on both axes. A larger root centers the drawing
+   * without resizing it. The caller owns any accessible activity status.
+   */
+  export namespace Halo {
+    export type Props = {
+      /** Quiet track or track with an activity arc. The arc stays visible under reduced motion. */
+      mode: 'ring' | 'spin';
+      /** Radial clearance in CSS pixels. Omit for a size-based gap (4px on the default dot). */
+      gap?: t.Pixels;
     };
   }
 }

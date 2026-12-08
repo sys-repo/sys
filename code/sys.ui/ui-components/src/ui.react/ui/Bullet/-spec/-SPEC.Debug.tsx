@@ -1,9 +1,20 @@
 import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
-import { activeSampleId, type Center, plainSelected, samples } from './-samples.ts';
+import {
+  activeSampleId,
+  type Center,
+  plainSelected,
+  referenceDiameter,
+  referenceSamples,
+  samples,
+} from './-samples.ts';
 
-type Storage = Center & { theme?: t.CommonTheme; size?: t.Pixels };
+type Storage = Center & {
+  theme?: t.CommonTheme;
+  size?: t.Pixels;
+  halo?: t.Bullet.Halo.Props['mode'];
+};
 type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 type DebugSignals = ReturnType<typeof createDebugSignals>;
 
@@ -20,6 +31,7 @@ export function createDebugSignals() {
   const props = {
     theme: s(snap.theme ?? initialStorage.theme),
     size: s(snap.size),
+    halo: s(snap.halo),
     selected: s(snap.selected),
     filled: s(snap.filled),
     filledColor: s(snap.filledColor),
@@ -31,6 +43,7 @@ export function createDebugSignals() {
       store.change((d) => {
         d.theme = p.theme.value;
         d.size = p.size.value;
+        d.halo = p.halo.value;
         d.selected = p.selected.value;
         d.filled = p.filled.value;
         d.filledColor = p.filledColor.value;
@@ -54,15 +67,24 @@ export function createDebugSignals() {
     Signal.batch(() => applyCenter(center));
   }
 
+  function selectReference(center: Center) {
+    Signal.batch(() => {
+      p.size.value = referenceDiameter;
+      p.halo.value = 'ring';
+      applyCenter(center);
+    });
+  }
+
   function reset() {
     Signal.batch(() => {
       p.theme.value = initialStorage.theme;
       p.size.value = undefined;
+      p.halo.value = undefined;
       applyCenter(plainSelected);
     });
   }
 
-  return { props, listen, reset, attach, selectSample };
+  return { props, listen, reset, attach, selectSample, selectReference };
 }
 
 /**
@@ -92,7 +114,12 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <Dev.Button
         block
         label={() => `diameter: ${v.size ?? `(undefined) ← default: ${D.diameter}`}`}
-        onClick={() => Signal.cycle(p.size, [16, 22, 64, undefined])}
+        onClick={() => Signal.cycle(p.size, [referenceDiameter, 16, 22, 64, undefined])}
+      />
+      <Dev.Button
+        block
+        label={() => `halo: ${v.halo ?? '(undefined) ← default: off'}`}
+        onClick={() => Signal.cycle(p.halo, ['ring', 'spin', undefined])}
       />
       <Dev.Button
         block
@@ -114,6 +141,16 @@ export const Debug: React.FC<DebugProps> = (props) => {
           id: recipe.id,
           label: recipe.id,
           onActivate: () => debug.selectSample(recipe),
+        }))}
+      />
+
+      <Dev.DebugPanel.Caption>Reference size · 10px dot / 28px ring</Dev.DebugPanel.Caption>
+      <Dev.List
+        theme={theme.name}
+        items={referenceSamples.map((recipe) => ({
+          id: recipe.id,
+          label: recipe.id,
+          onActivate: () => debug.selectReference(recipe),
         }))}
       />
 

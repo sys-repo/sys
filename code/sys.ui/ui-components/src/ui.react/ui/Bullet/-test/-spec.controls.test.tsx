@@ -21,6 +21,7 @@ describe('Bullet specimen', () => {
     const saved = {
       theme: 'Light',
       size: 22,
+      halo: 'spin',
       selected: false,
       filled: true,
       filledColor: Color.WHITE,
@@ -33,6 +34,7 @@ describe('Bullet specimen', () => {
     expect((await host.subject()).props).to.eql({
       theme: 'Light',
       dot: { diameter: 22, fill: Color.WHITE },
+      halo: { mode: 'spin' },
     });
 
     const { Debug, createDebugSignals } = await import('../-spec/-SPEC.Debug.tsx');
@@ -41,16 +43,28 @@ describe('Bullet specimen', () => {
     expect((await host.subject()).props).to.eql({
       theme: 'Light',
       dot: { diameter: 22, fill: Color.RED },
+      halo: { mode: 'spin' },
     });
     using panel = await TestReact.render(<Debug debug={debug} />);
-    const reset = [...panel.container.querySelectorAll<HTMLElement>('[role="button"]')]
-      .find((el) => el.textContent === '(reset)');
-    if (Is.nil(reset)) throw new Error('Missing Reset control');
-    await act(async () => reset.click());
+    const click = async (label: string) => {
+      const button = [...panel.container.querySelectorAll<HTMLElement>('[role="button"]')]
+        .find((el) => el.textContent === label);
+      if (Is.nil(button)) throw new Error(`Missing control: ${label}`);
+      await act(async () => button.click());
+    };
+    await click('Reference · Green');
+    await click('halo: ring');
+    expect((await host.subject()).props).to.eql({
+      theme: 'Light',
+      dot: { diameter: 10, fill: Color.GREEN },
+      halo: { mode: 'spin' },
+    });
+    await click('(reset)');
 
     expect((await host.subject()).props).to.eql({
       theme: 'Dark',
       dot: { diameter: undefined, fill: Color.BLUE },
+      halo: undefined,
     });
     expect(storage.read(key)).to.eql({ theme: 'Dark', selected: true, filled: false });
   });
