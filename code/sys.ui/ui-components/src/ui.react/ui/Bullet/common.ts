@@ -8,7 +8,8 @@ const name = 'Bullet';
 export const DEFAULTS = {
   name,
   displayName: Pkg.toString(pkg, name, false),
-  size: 8,
+  diameter: 8,
+  colorTransition: 0,
   borderOpacity: { Light: 0.16, Dark: 0.22 },
   selected: false,
   filled: false,

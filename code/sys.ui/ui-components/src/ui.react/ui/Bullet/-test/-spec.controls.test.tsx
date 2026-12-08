@@ -30,10 +30,18 @@ describe('Bullet specimen', () => {
     const { default: suite } = await SpecsComponents[`${ns}: Bullet`]();
     using host = await hostFixture(suite);
     await host.run();
-    expect((await host.subject()).props).to.eql(saved);
+    expect((await host.subject()).props).to.eql({
+      theme: 'Light',
+      dot: { diameter: 22, fill: Color.WHITE },
+    });
 
     const { Debug, createDebugSignals } = await import('../-spec/-SPEC.Debug.tsx');
     const debug = await host.debug<ReturnType<typeof createDebugSignals>>();
+    debug.props.selected.value = true;
+    expect((await host.subject()).props).to.eql({
+      theme: 'Light',
+      dot: { diameter: 22, fill: Color.RED },
+    });
     using panel = await TestReact.render(<Debug debug={debug} />);
     const reset = [...panel.container.querySelectorAll<HTMLElement>('[role="button"]')]
       .find((el) => el.textContent === '(reset)');
@@ -42,11 +50,7 @@ describe('Bullet specimen', () => {
 
     expect((await host.subject()).props).to.eql({
       theme: 'Dark',
-      size: undefined,
-      selected: true,
-      filled: false,
-      filledColor: undefined,
-      selectedColor: undefined,
+      dot: { diameter: undefined, fill: Color.BLUE },
     });
     expect(storage.read(key)).to.eql({ theme: 'Dark', selected: true, filled: false });
   });

@@ -30,7 +30,7 @@ export const StatusTitle: React.FC<P> = (props) => {
   return (
     <div className={css(styles.base, props.style).class}>
       {showLabel && <span className={styles.label.class}>{status}</span>}
-      <Bullet
+      <Bullet.UI
         theme={theme.name}
         size={7}
         selected

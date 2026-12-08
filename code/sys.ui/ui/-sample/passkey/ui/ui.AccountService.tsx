@@ -49,7 +49,7 @@ export function AccountService(
       <div className={css({ display: 'inline-flex', alignItems: 'center', gap: 8 }).class}>
         {title}
         <div role='img' aria-label={label} title={label}>
-          <Bullet
+          <Bullet.UI
             selected={color !== undefined}
             selectedColor={color}
             borderOpacity={color === undefined ? 0.6 : undefined}

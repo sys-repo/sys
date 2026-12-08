@@ -3,7 +3,7 @@ import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 import { activeSampleId, type Center, plainSelected, samples } from './-samples.ts';
 
-type Storage = Pick<t.BulletProps, 'theme' | 'size'> & Center;
+type Storage = Center & { theme?: t.CommonTheme; size?: t.Pixels };
 type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 type DebugSignals = ReturnType<typeof createDebugSignals>;
 
@@ -91,7 +91,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
       <Dev.Button
         block
-        label={() => `size: ${v.size ?? `(undefined) ← default: ${D.size}`}`}
+        label={() => `diameter: ${v.size ?? `(undefined) ← default: ${D.diameter}`}`}
         onClick={() => Signal.cycle(p.size, [16, 22, 64, undefined])}
       />
       <Dev.Button

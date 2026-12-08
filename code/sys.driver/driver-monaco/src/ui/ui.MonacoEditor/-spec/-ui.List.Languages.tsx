@@ -63,7 +63,7 @@ function Language(props: {
   };
   return (
     <div key={language} className={styles.base.class}>
-      <Bullet selected={isSelected} />
+      <Bullet.UI selected={isSelected} />
       <Dev.Button block label={() => language} onClick={() => onSelect?.({ language })} />
     </div>
   );

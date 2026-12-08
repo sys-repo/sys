@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Bullet, Color, css, dur, Icons, PlaybackDriver, Timecode } from './common.ts';
+import { Bullet, Color, css, dur, Icons, PlaybackDriver, type t, Timecode } from './common.ts';
 import { A } from './ui.A.tsx';
 
 export type GridProps = {
@@ -211,8 +211,8 @@ export const Grid: React.FC<GridProps> = (props) => {
     const urlColor = isSelected
       ? theme.fg
       : row.is.segmentStart
-        ? ui.color.segHeaderText
-        : ui.color.dimText;
+      ? ui.color.segHeaderText
+      : ui.color.dimText;
     const dimColor = ui.color.dimText;
 
     const isActiveRow = isSelected;
@@ -265,7 +265,7 @@ export const Grid: React.FC<GridProps> = (props) => {
         onPointerDown={() => props.onSelect?.({ index })}
       >
         <div className={styles.cell.bullet.class}>
-          <Bullet
+          <Bullet.UI
             theme={theme.name}
             selected={isSelected}
             filled={isSelected || isVttBright}

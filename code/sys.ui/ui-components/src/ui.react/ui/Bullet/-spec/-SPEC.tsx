@@ -1,6 +1,7 @@
 import { Harness, Spec } from '../../-test.ui.ts';
 import { Bullet } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
+import { visibleFill } from './-samples.ts';
 import { Color, D, Signal } from './common.ts';
 
 export default Spec.describe(D.name, (e) => {
@@ -14,7 +15,11 @@ export default Spec.describe(D.name, (e) => {
       subject: {
         size: undefined,
         display: 'grid',
-        render: () => <Bullet {...Signal.toObject(p)} />,
+        render() {
+          const v = Signal.toObject(p);
+          const fill = visibleFill(v, Color.theme(v.theme));
+          return <Bullet.UI theme={v.theme} dot={{ diameter: v.size, fill }} />;
+        },
       },
       effects: [
         () => {

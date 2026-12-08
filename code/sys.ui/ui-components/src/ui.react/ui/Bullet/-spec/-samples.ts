@@ -1,6 +1,12 @@
-import { Color, D, type t } from './common.ts';
+import { Color, type t } from './common.ts';
 
-export type Center = Pick<t.BulletProps, 'selected' | 'filled' | 'filledColor' | 'selectedColor'>;
+/** A specimen recipe remembers both paints while only one is visible. */
+export type Center = {
+  selected?: boolean;
+  filled?: boolean;
+  selectedColor?: t.Color.AlphaInput;
+  filledColor?: t.Color.AlphaInput;
+};
 type Sample = Readonly<Center & { id: string }>;
 
 export const plainSelected: Sample = { id: 'Selected', selected: true, filled: false };
@@ -24,11 +30,17 @@ export const samples: readonly Sample[] = [
   })),
 ];
 
+export function visibleFill(center: Center, theme: t.Color.Theme): t.Bullet.Dot.Props['fill'] {
+  if (center.selected) return center.selectedColor ?? Color.BLUE;
+  if (center.filled) return center.filledColor ?? Color.alpha(theme.fg, 0.16);
+  return undefined;
+}
+
 /** Match visible paint, ignoring the selection color while the dot is unselected. */
 export function activeSampleId(center: Center) {
-  if (center.selected ?? D.selected) {
+  if (center.selected) {
     return samples.find((s) => s.selected && s.selectedColor === center.selectedColor)?.id;
   }
-  if (!(center.filled ?? D.filled)) return 'Outline';
+  if (!center.filled) return 'Outline';
   return center.filledColor === Color.WHITE ? 'Solid white' : 'Filled';
 }

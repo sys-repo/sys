@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Bullet, Button, css, D } from './common.ts';
+import { Bullet, Button, css, D, type t } from './common.ts';
 
 export type ItemProps = {
   index: t.Index;
@@ -33,7 +33,7 @@ export const Item: React.FC<ItemProps> = (props) => {
 
   return (
     <div className={css(styles.base, props.style).class}>
-      <Bullet
+      <Bullet.UI
         size={bulletSize}
         selected={props.selected}
         filled={props.filled}

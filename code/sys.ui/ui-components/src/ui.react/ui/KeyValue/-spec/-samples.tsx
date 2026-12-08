@@ -77,7 +77,7 @@ function comprehensive(): t.KeyValue.Item[] {
     { k: Str.lorem, v: '← value for long key' },
     {
       k: 'status',
-      v: <Bullet selected={true} filled={true} selectedColor={Color.GREEN} />,
+      v: <Bullet.UI selected={true} filled={true} selectedColor={Color.GREEN} />,
     },
 
     { kind: 'hr', y: [25, 10] },

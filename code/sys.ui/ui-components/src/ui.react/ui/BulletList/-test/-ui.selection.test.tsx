@@ -24,7 +24,7 @@ describe('BulletList controlled selection', () => {
     const res = await TestReact.render(
       <>
         <Root />
-        <Bullet borderOpacity={D.bullet.borderOpacity} filled />
+        <Bullet.UI borderOpacity={D.bullet.borderOpacity} filled />
       </>,
     );
     try {
@@ -75,9 +75,9 @@ describe('BulletList controlled selection', () => {
           <BulletList.UI theme={theme} items={items} selected={[]} />
           <BulletList.UI theme={theme} items={items} selected={['a', 'disabled']} />
           <div data-reference='markers'>
-            <Bullet theme={theme} borderOpacity={D.bullet.borderOpacity} filled />
-            <Bullet theme={theme} borderOpacity={D.bullet.borderOpacity} />
-            <Bullet theme={theme} borderOpacity={D.bullet.borderOpacity} selected />
+            <Bullet.UI theme={theme} borderOpacity={D.bullet.borderOpacity} filled />
+            <Bullet.UI theme={theme} borderOpacity={D.bullet.borderOpacity} />
+            <Bullet.UI theme={theme} borderOpacity={D.bullet.borderOpacity} selected />
           </div>
         </>,
       );

@@ -64,7 +64,7 @@ export const BulletList: t.BulletList.Lib['UI'] = (props) => {
             >
               <div className={styles.row.class}>
                 <div aria-hidden='true' className={styles.bullet.class}>
-                  <Bullet
+                  <Bullet.UI
                     theme={theme.name}
                     selected={isSelected(selected, id)}
                     filled={selected === undefined}

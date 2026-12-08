@@ -1,22 +1,14 @@
-import React from 'react';
 import { Color, css, D, type t } from './common.ts';
 
-type P = t.BulletProps;
+type P = t.Bullet.Props;
 
-/** Small status bullet with selected and filled states. */
-export const Bullet: React.FC<P> = (props) => {
-  const { colorTransition = 0 } = props;
-  const Size = props.size ?? D.size;
-
-  /**
-   * Render:
-   */
+/** Paint one dot; its body fills the caller-sized root. */
+export const Bullet: t.FC<P> = (props) => {
   const theme = Color.theme(props.theme);
-  const borderOpacity = props.borderOpacity ?? D.borderOpacity[theme.name];
-  const backgroundColor = wrangle.backgroundColor(props, theme);
+  const { diameter, fill, borderOpacity, colorTransition } = resolveDot(props, theme);
   const styles = {
     base: css({
-      Size,
+      Size: diameter,
       position: 'relative',
       borderRadius: '50%',
       backgroundColor: theme.bg,
@@ -25,7 +17,7 @@ export const Bullet: React.FC<P> = (props) => {
     body: css({
       borderRadius: '50%',
       border: `solid 1px ${Color.alpha(theme.fg, borderOpacity)}`,
-      backgroundColor,
+      backgroundColor: fill,
       transition: colorTransition ? `background-color ${colorTransition}ms ease` : undefined,
     }),
   };
@@ -37,14 +29,19 @@ export const Bullet: React.FC<P> = (props) => {
   );
 };
 
-/**
- * Helpers:
- */
-const wrangle = {
-  backgroundColor(props: P, theme: t.Color.Theme) {
-    const { selected = D.selected, filled = D.filled } = props;
-    if (selected) return props.selectedColor ?? Color.BLUE;
-    if (filled) return props.filledColor ?? Color.alpha(theme.fg, 0.16);
-    return theme.bg;
-  },
-} as const;
+/** Normalize per field so a caller can migrate geometry without changing paint. */
+function resolveDot(props: P, theme: t.Color.Theme): Required<t.Bullet.Dot.Props> {
+  const { dot } = props;
+  return {
+    diameter: dot?.diameter ?? props.size ?? D.diameter,
+    fill: dot?.fill ?? legacyFill(props, theme),
+    borderOpacity: dot?.borderOpacity ?? props.borderOpacity ?? D.borderOpacity[theme.name],
+    colorTransition: dot?.colorTransition ?? props.colorTransition ?? D.colorTransition,
+  };
+}
+
+function legacyFill(props: P, theme: t.Color.Theme) {
+  if (props.selected) return props.selectedColor ?? Color.BLUE;
+  if (props.filled) return props.filledColor ?? Color.alpha(theme.fg, 0.16);
+  return theme.bg;
+}

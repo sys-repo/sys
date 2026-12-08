@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Bullet, Color } from './common.ts';
+import { Bullet, Color, type t } from './common.ts';
 import { getStatus } from './u.status.ts';
 
 type P = t.Repo.StatusBullet.Props;
@@ -12,7 +12,7 @@ export const StatusBullet: React.FC<P> = (props) => {
   if (online && !repo?.status.stalled) color = Color.GREEN;
 
   return (
-    <Bullet
+    <Bullet.UI
       style={props.style}
       theme={props.theme}
       selected={true}

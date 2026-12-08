@@ -38,7 +38,7 @@ export declare namespace BulletList {
     /** Action-button padding; omitted keeps Button defaults. Content cells are unchanged. */
     itemPadding?: t.Button.Props['padding'];
     /** Bullet appearance overrides. */
-    bullet?: Pick<t.BulletProps, 'borderOpacity'>;
+    bullet?: Pick<t.Bullet.Dot.Props, 'borderOpacity'>;
     /**
      * Equal-width, row-major columns (default 1); no automatic collapse.
      * Finite values are floored and clamped to 1..cell count (1 when empty).
