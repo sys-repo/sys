@@ -7,10 +7,7 @@ export declare namespace BulletList {
   /** Public renderer and pure caller-owned selection helper. */
   export type Lib = {
     readonly UI: <Id extends string = string>(props: Props<Id>) => t.ReactNode;
-    readonly toggle: <Id extends string = string>(
-      selected: Selected<Id> | undefined,
-      id: Id,
-    ) => readonly Id[];
+    readonly toggle: Toggle;
   };
 
   /** Host-relative text and marker sizes; md retains the host's text size. */
@@ -18,6 +15,12 @@ export declare namespace BulletList {
 
   /** A controlled choice or set; undefined omits selection semantics, while [] selects nothing. */
   export type Selected<Id extends string = string> = Id | readonly Id[];
+
+  /** Return the caller's selection with the given id toggled. */
+  export type Toggle = <Id extends string = string>(
+    selected: Selected<Id> | undefined,
+    id: Id,
+  ) => readonly Id[];
 
   /** One grid cell; actionable IDs and content keys must be unique and stable across the list. */
   export type Item<Id extends string = string> = Item.Action<Id> | Item.Content;
