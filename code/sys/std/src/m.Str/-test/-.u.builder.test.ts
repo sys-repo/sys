@@ -192,6 +192,18 @@ describe('Str.builder', () => {
       expect(out).to.eql('  A\n    B');
     });
 
+    it('keeps the current indentation for non-positive or non-finite widths', () => {
+      const out = Str.builder()
+        .indent(2, (b) => {
+          for (const width of [0, -2, NaN, Infinity]) {
+            b.indent(width, (nested) => nested.line('A'));
+          }
+        })
+        .toString();
+
+      expect(out).to.eql('  A\n  A\n  A\n  A');
+    });
+
     it('blank() inside indent emits visually nested whitespace', () => {
       const out = Str.builder()
         .indent(2, (b) => {

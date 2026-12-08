@@ -5,11 +5,11 @@ const arcSelector = `[data-component="${D.displayName}"] > [data-part="arc"]`;
 
 export const RingSpinner: t.FC<t.RingSpinner.Props> = (props) => {
   const { arc = D.arc, arcColor, trackColor, theme, style } = props;
-  const diameter = positive(props.diameter, D.geometry.diameter);
+  const diameter = Num.positiveOr(props.diameter, D.geometry.diameter);
   const center = diameter / 2;
   // Scale stroke weight more slowly than the diameter to keep large rings open.
   const optical = D.geometry.thickness * Math.sqrt(diameter / D.geometry.diameter);
-  const thickness = Math.min(positive(props.thickness, optical), center);
+  const thickness = Math.min(Num.positiveOr(props.thickness, optical), center);
   const circle = { cx: center, cy: center, r: center - thickness / 2, strokeWidth: thickness };
   const color = Is.nil(theme) ? undefined : Color.theme(theme).fg;
   const base = css({ color, flexShrink: 0, verticalAlign: 'middle' });
@@ -50,10 +50,3 @@ export const RingSpinner: t.FC<t.RingSpinner.Props> = (props) => {
     </svg>
   );
 };
-
-/**
- * Helpers:
- */
-function positive(value: t.Pixels | undefined, fallback: t.Pixels): t.Pixels {
-  return Num.Is.finite(value) && value > 0 ? value : fallback;
-}

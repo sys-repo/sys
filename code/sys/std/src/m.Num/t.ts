@@ -46,6 +46,9 @@ export declare namespace Num {
     /** Clamps a number between a minimum and maximum value. */
     clamp(min: number, max: number, value: number): number;
 
+    /** Returns `value` if it is a finite number greater than zero; otherwise returns `fallback` unchanged. */
+    positiveOr(value: unknown, fallback: number): number;
+
     /** Sum a list of numbers (empty list → 0). */
     sum(values: t.Ary<number>): number;
 

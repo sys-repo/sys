@@ -1,4 +1,4 @@
-import { SPACE, type t } from '../common.ts';
+import { Num, SPACE, type t } from '../common.ts';
 
 export const builder: t.Str.Lib['builder'] = (options = {}) => {
   const {
@@ -61,7 +61,7 @@ export const builder: t.Str.Lib['builder'] = (options = {}) => {
       },
 
       indent(spaces, fn) {
-        const width = Number.isFinite(spaces) && spaces > 0 ? spaces : 0;
+        const width = Num.positiveOr(spaces, 0);
         if (width === 0) {
           fn(self);
           return self;

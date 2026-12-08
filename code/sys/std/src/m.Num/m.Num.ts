@@ -21,6 +21,7 @@ export const Num: t.Num.Lib = Object.freeze({
   sum,
   round,
   clamp,
+  positiveOr: (value, fallback) => Is.finite(value) && value > 0 ? value : fallback,
   random,
 
   toString,

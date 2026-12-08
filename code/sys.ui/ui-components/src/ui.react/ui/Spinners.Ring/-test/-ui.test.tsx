@@ -25,6 +25,13 @@ describe('Spinners.Ring: first paint', () => {
     expect(arc).to.include('stroke="currentColor"').and.to.include('stroke-dasharray');
   });
 
+  it('uses default diameter and optical thickness for invalid dimensions', () => {
+    const defaultSize = renderToStaticMarkup(<Ring diameter={0} thickness={-1} />);
+    const largeSize = renderToStaticMarkup(<Ring diameter={88} thickness={Infinity} />);
+    expect(defaultSize).to.include('viewBox="0 0 22 22"').and.to.include('stroke-width="2.5"');
+    expect(largeSize).to.include('viewBox="0 0 88 88"').and.to.include('stroke-width="5"');
+  });
+
   it('removes only the arc and ignores its paint when absent', () => {
     for (const arcColor of [undefined, 'red']) {
       const markup = renderToStaticMarkup(<Ring arc={false} arcColor={arcColor} />);
