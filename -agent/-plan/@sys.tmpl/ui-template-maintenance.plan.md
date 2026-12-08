@@ -34,17 +34,19 @@ ui-template-maintenance.plan.md
 - [x] 831f7a77d fix(ui): bind Files.InfoPanel specimen effects to attachments
 - [x] aef5d349b fix(ui): bind Files.InfoPanel.Config specimen effects to attachments
 - [x] 3c99955c8 fix(ui-dev): retire the MySample keyboard subscription with its attachment
-- [ ] docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
-- [ ] fix(driver-automerge): bind Repo, Layout, and Binary specimen effects to attachments
-- [ ] fix(driver-automerge): retire Card specimen effects and its document observer
-- [ ] fix(driver-automerge): retire worker Repo and Document specimen observers
-- [ ] fix(driver-automerge): retire Document.Id specimen effects and its document observer
-- [ ] fix(driver-monaco): bind MonacoEditor, YamlEditor.Footer, and Notes specimen effects to attachments
-- [ ] fix(driver-monaco): retire Prompt specimen effects and its shared Escape handler
-- [ ] fix(driver-monaco): retire CRDT binding and YamlEditor specimen observers
-- [ ] fix(driver-monaco): retire Sample specimen effects and stale layout callbacks
-- [ ] fix(driver-prosemirror): bind TextEditor and TextPanel specimen effects to attachments
-- [ ] fix(driver-stripe): bind PaymentElement specimen effects to attachments
+- [x] 74f77a140 docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
+- [x] 8cc6f3234 fix(driver-automerge): bind Repo, Layout, and Binary specimen effects to attachments
+- [x] 41f441995 fix(driver-automerge): retire Card specimen effects and its document observer
+- [x] 758dc9130 fix(driver-automerge): retire worker Repo, Document, and Document.Id specimen
+- [x] 67ced822c fix(driver-monaco): bind MonacoEditor, YamlEditor.Footer, and Notes specimen effects to attachments
+- [x] 86ece3ee4 test(driver-monaco): verify the browser guard and shared YAML cursor observer lifetime
+- [x] 3446489c3 fix(driver-monaco): retire Prompt specimen effects and its shared Escape handler
+- [x] 087f271a9 fix(driver-monaco): retire CRDT binding and YamlEditor specimen observers
+- [x] 22f8a94bf fix(driver-monaco): route CRDT create links to their originating editor model
+- [x] e1d9c5031 fix(driver-monaco): retire Sample specimen effects and stale layout callbacks
+- [x] db41f06e5 fix(driver-prosemirror): bind TextEditor and TextPanel specimen effects to attachments
+- [x] f88ddd16d fix(driver-specimens): replace native disposal stacks in Automerge and Monaco browser specimens
+- [x] 2929a2a39 fix(driver-stripe): bind PaymentElement specimen effects to attachments
 
 ## Specimen lifecycle migration inventory
 
@@ -214,8 +216,9 @@ scope.
 
 ## Re-entry boundary
 
-The opening arc is the sole landing ledger. Each remaining group requires bounded human selection
-and explicit implementation authorization. Readiness does not authorize implementation.
+The opening arc records the migration landings. Use the cohorts below as references, not a work
+queue. The [deploy inventory decision](#todo--deploy-inventory-decision) is separate; it does not
+reopen the UI or driver migrations.
 
 ### Sheet, Slider, Spinners.Bar, and Splash unit
 
@@ -586,10 +589,20 @@ Do not repeatedly commission broad reviews or preserve new test residue merely b
 in response to review. Carry unresolved retention decisions explicitly; do not call cleanup
 complete.
 
+**Clean as you go:** Fix verified, narrowly scoped findings while the affected code is still in
+context. Include corrections needed by the migration in that unit; when an inherited finding has a
+separate owner or proof, schedule a small adjacent follow-on rather than mixing it into the
+specimen change. This does not authorize unrelated cleanup or starting a follow-on without approval.
+
 When the review result is pasted back, adjudicate it against the current candidate and distinguish
 blockers from separate follow-ups. End the response with one line: **GO** and why the reviewed
 unit can land, or **NO-GO** and what must change or be verified first. This is a recommendation,
 not authorization to stage or commit.
+
+**Commit Status (GO / NO-GO):** Always exclude every path ending in `.plan.md` before inspecting
+open changes. Never list, count, or group those paths, even as unattributed changes. Plan-only edits
+must not affect the verdict. Report the actual implementation changes and their landing blockers;
+assess plans only in a separate, explicitly requested task.
 
 ## Purpose and boundaries
 
@@ -1096,14 +1109,15 @@ are not additional registrations.
 
 ### Driver migration units and closing proof
 
-The ten units below follow the opening arc in order. For each, use the actual registered suite to
-check pre-init projection, repeat init, two-host reset isolation, last detach, and reconnect with
-retained state. Count writes, redraws, and theme changes separately. Keep repo/worker, editor,
-React, and explicit command lifetimes independent of harness reset. Use isolated storage and fake
-or local transports; don't contact a sync server or payment provider to prove specimen wiring.
+The driver units below follow the opening arc in order.
+For each specimen migration, use the actual registered suite to check pre-init projection, repeat
+init, two-host reset isolation, last detach, and reconnect with retained state. Count writes,
+redraws, and theme changes separately. Keep repo/worker, editor, React, and explicit command
+lifetimes independent of harness reset. Use isolated storage and fake or local transports; don't
+contact a sync server or payment provider to prove specimen wiring.
 Apply the workbook's temporary-probe and owner-test retention rules.
 
-**How to use the three READY notes:** when `ready?` is run for that unit, reopen the named source,
+**How to use the remaining READY notes:** when `ready?` is run for that unit, reopen the named source,
 identify the owner and the observation that distinguishes correct behavior from the failure, and
 check that the proposed proof can exercise it. If the ownership decision or proof path is still
 ambiguous, report `not ready` and name what is missing. Run the closing proof during authorized
@@ -1115,45 +1129,62 @@ implementation; these notes are not separate arc items or claims that the proof 
 2. **Automerge — Card.** Retire the document-change observer separately from the preference writer.
    Switch documents and patch both: only the current one should redraw while attached; after last
    detach neither should. Preserve `window.repo`, the repo identity, and the header's shared signals.
-3. **Automerge — worker Repo and Document.** Retire the two specimens' repo-event subscriptions,
-   not their worker proxies. **READY attention — queued events at reset:** trace
-   `repo.events(life).$.pipe(Rx.debounceTime(100))` in `ui.Repo/-spec.worker/-SPEC.Debug.tsx` and
-   `ui.Document/-spec/-SPEC.Debug.tsx`. Distinguish unsubscribing from merely completing the
-   upstream stream: queue an event before reset, observe through the debounce window, and count
-   revisions as well as redraws. A retired host must stay silent, a surviving host must still
-   receive the event once, and last detach must not flush a stale revision or terminate the worker.
-   Reconnect against the same proxy.
-4. **Automerge — Document.Id.** Preserve the controlled hook vs. controller-args handoff and the
-   stored `'ƒ'` URL-factory marker. Switch the document under its 50 ms observer; verify a stale
-   patch cannot redraw after replacement or last detach without recreating the worker.
-5. **Monaco — MonacoEditor, YamlEditor.Footer, Notes.** Preserve the mounted editor's path observer
-   (`onMounted` / `e.dispose$`), Footer's nested CRDT preferences and repo toggle, and Notes' async
-   setup. Verify path delivery and disposal at the editor, not by counting harness redraws alone.
-6. **Monaco — Prompt.** Migrate the host effects without taking over React's subject/footer editor
-   bindings. **READY attention — Escape across two hosts:** trace `keyboardLife` in
-   `m.Prompt/-spec/-SPEC.tsx` and footer ref publication/clearing in `-ui.Root.tsx`. The current
-   listener and footer ref are suite-wide, not per host. Establish which mounted footer is eligible
-   after re-init, reset, and unmount before choosing how to retire the handler. Prove one Escape
-   focuses and consumes once with an eligible footer, does neither without one, and stays silent
-   after last detach. Don't infer focus ownership from the last harness init.
-7. **Monaco — CRDT binding and YamlEditor.** Separate preference projection from the CRDT specimen's
+3. **Automerge — worker Repo, Document, and Document.Id.** The planned item
+   `fix(driver-automerge): retire worker Repo, Document, and Document.Id specimen observers`
+   landed as `758dc9130`, `fix(driver-automerge): retire worker Repo, Document, and Document.Id specimen`.
+   [Closing proof](./ui-template-maintenance.plan/evidence.md#automerge-worker-repo-document-and-documentid-attachment-proof)
+   distinguishes the 100 ms repo-event observers from the 50 ms selected-document observer. Both
+   cancel queued revisions at last detach, and Document.Id also cancels them at document replacement.
+   Reconnect retains each worker proxy. The controlled hook vs. controller-args handoff and stored
+   `'ƒ'` URL-factory marker remain unchanged; the proof did not mount the React controller.
+4. **Monaco — MonacoEditor, YamlEditor.Footer, Notes.**
+   [Closing proof](./ui-template-maintenance.plan/evidence.md#monacoeditor-yamleditorfooter-and-notes-attachment-proof)
+   distinguishes the editor's `onMounted` / `e.dispose$` observer lifetime from harness redraw and
+   retirement. It covers Footer's nested CRDT preferences and repo toggle, and Notes' async setup.
+5. **Monaco — browser guard and shared YAML cursor observer lifetime (tests only).**
+   [Closing proof](./ui-template-maintenance.plan/evidence.md#monaco-browser-guard-and-shared-yaml-cursor-observer-tests)
+   covers the exact browser diagnostic with the mock DOM still usable, nonce-matched replies
+   (`1 / 1 / 0 / 1`), fresh caret delivery after first release and reopening, and consumer
+   completion. The existing owner tests caught missing or wrong diagnostics, duplicate or lingering
+   replies, and incorrect caret delivery. They do not establish physical Monaco listener removal
+   or a new contract for direct native `editor.dispose()` calls. No production change or specimen
+   matrix landed.
+6. **Monaco — Prompt.** Attachments own preference projection, host effects, and one shared
+   Escape subscription; React owns subject/footer editor bindings. Only Escape keydown can focus
+   a footer or consume input. A sole eligible footer wins even from outside its host; with several,
+   focus selects the host, not init order. With no target, the event passes through. Reset excludes
+   the host before unmount; late cleanup cannot clear a replacement editor. Last detach removes
+   the subscription. [Two-host closing proof](./ui-template-maintenance.plan/evidence.md#monaco-prompt-attachment-and-escape-proof).
+7. <a id="monaco-crdt-and-yamleditor"></a>**Monaco — CRDT binding and YamlEditor.** Separate preference projection from the CRDT specimen's
    filtered bus logger and both specimens' document observers. Change document and path; verify
    only current events are observed. Preserve React/editor-owned binding, link and cursor events,
    parsed-YAML routing, and diagnostics. Do not dispose the shared bus or repo on reset.
-8. **Monaco — Sample.** Preserve document-driven debug width (390 or 0) and fill margin (100 or 0).
+8. <a id="monaco-crdt-create-links"></a>**Monaco — CRDT create links.** At `Monaco.Crdt.Link`, a foreign opener must return `false`
+   before dispatch so the originating editor gets the click. Validate the current model before
+   `repo.create({})` to avoid a foreign allocation, and recheck after the await before editing.
+   At the link owner, use one ordered opener service and two distinct model URIs: opening either
+   token must allocate once, replace only its own token, and still work when the other registration
+   leaves. Switch models while creation is pending and verify that the replacement model is not
+   edited. Keep this proof out of the specimen regression.
+9. <a id="monaco-sample"></a>**Monaco — Sample.** Preserve document-driven debug width (390 or 0) and fill margin (100 or 0).
    **READY attention — retained layout callback:** trace `updateLayout` / `onRequestRedraw` from
    `src/-sample/-spec/-SPEC.tsx` into the React-owned document observer in `src/-sample/ui.tsx`.
    Establish how to exercise the old callback after reset or replacement without relying on React
    unmount. It must no longer write host geometry; the current callback must still resize in
    response to document changes. Do not transfer the component's document subscription to the host.
-9. **ProseMirror — TextEditor and TextPanel.** TextEditor owns a specimen document observer and
+10. <a id="prosemirror-texteditor-and-textpanel"></a>**ProseMirror — TextEditor and TextPanel.** TextEditor owns a specimen document observer and
    switches between `fill` and `fill-x` with margin 100; TextPanel uses a fixed 350 × 200 grid.
    Verify document replacement, both scroll branches, and panel-to-editor handoff. Leave the
    editor binding and repo/network lifecycle unchanged.
-10. **Stripe — PaymentElement.** Preserve saved `loadSession: false`, stable Root identity, and the
-    React-owned session request and abort. Use a fake session endpoint to distinguish harness
-    redraw from a new request, and unmount/disable from harness retirement. Keep bundle-safety
-    coverage; no real credentials, PaymentIntent, or provider traffic.
+11. <a id="browser-disposal-compatibility"></a>**Automerge and Monaco — browser disposal compatibility.** Replace the eight remaining native
+    `DisposableStack` constructions in Automerge Card, worker Repo, Document, DocumentId (two), and
+    Monaco CRDT binding, Prompt, YamlEditor. Use `Dispose.stackWith(setup)` to roll back registered
+    cleanups, preserving reverse teardown order and debounced unsubscribe-before-dispose. Verify
+    registered specimens without the native constructor. Deno-only tests/tooling and an async stack API are out of scope.
+12. <a id="stripe-paymentelement"></a>**Stripe — PaymentElement.** Preserve saved `loadSession: false`, stable Root identity, and the
+   React-owned session request and abort. Use a fake session endpoint to distinguish harness
+   redraw from a new request, and unmount/disable from harness retirement. Keep bundle-safety
+   coverage; no real credentials, PaymentIntent, or provider traffic.
 
 ## TODO — deploy inventory decision
 
