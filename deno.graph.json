@@ -1,21 +1,21 @@
 {
   ".meta": {
-    "createdAt": 1796433474230,
+    "createdAt": 1796715298831,
     "schemaVersion": 2,
     "hash": {
       "/graph": "sha256-0019d9d7a096de4bee7ebd9d2c2e789315895f05763b62260a8319b3d8a27db4",
-      "/graph:policy": "https://jsr.io/@sys/workspace/0.0.165/src/m.graph/m.snapshot/m.Hash.ts"
+      "/graph:policy": "https://jsr.io/@sys/workspace/0.0.166/src/m.graph/m.snapshot/m.Hash.ts"
     },
     "generator": {
       "pkg": {
         "name": "@sys/workspace",
-        "version": "0.0.165"
+        "version": "0.0.166"
       },
       "types": {
-        "/graph": "https://jsr.io/@sys/workspace/0.0.165/src/m.graph/t.ts"
+        "/graph": "https://jsr.io/@sys/workspace/0.0.166/src/m.graph/t.ts"
       }
     },
-    "modifiedAt": 1796433474236
+    "modifiedAt": 1796715298837
   },
   "graph": {
     "orderedPaths": [

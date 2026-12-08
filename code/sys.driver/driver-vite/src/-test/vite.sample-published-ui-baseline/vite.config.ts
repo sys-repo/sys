@@ -1,4 +1,4 @@
-import { Vite } from 'jsr:@sys/driver-vite@0.0.487';
+import { Vite } from 'jsr:@sys/driver-vite@0.0.488';
 
 export default Vite.Config.define(async () =>
   await Vite.Config.app({
