@@ -16,7 +16,9 @@
   "exports": {
     ".": "./src/mod.ts",
     "./t": "./src/types.ts",
+    "./specs": "./src/-test/-specs.ts",
     "./style/focus": "./src/m.style/m.FocusStyle/mod.ts",
+    "./fonts": "./src/m.webfonts/mod.ts",
     "./react": "./src/ui.react/mod.ts",
     "./react/action-probe": "./src/ui.react/ui/ActionProbe/mod.ts",
     "./react/admonition": "./src/ui.react/ui/Admonition/mod.ts",
@@ -63,9 +65,7 @@
     "./react/text": "./src/ui.react/ui/Text/mod.ts",
     "./react/tree-view": "./src/ui.react/ui/TreeView/mod.ts",
     "./react/tree-view/index": "./src/ui.react/ui/TreeView.Index/mod.ts",
-    "./react/vimeo-background": "./src/ui.react/ui/VimeoBackground/mod.ts",
-    "./fonts": "./src/m.webfonts/mod.ts",
-    "./specs": "./src/-test/-specs.ts"
+    "./react/vimeo-background": "./src/ui.react/ui/VimeoBackground/mod.ts"
   },
   "permissions": {
     "clean": { "read": true, "write": true, "env": true },

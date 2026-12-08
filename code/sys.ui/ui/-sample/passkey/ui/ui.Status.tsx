@@ -92,10 +92,11 @@ function AuthenticationValue(props: Pick<t.Passkey.StatusProps, 'authentication'
       <div className={styles.text.class}>{content}</div>
       <div aria-hidden='true'>
         <Bullet.UI
-          selected={signedIn}
-          borderOpacity={signedIn ? undefined : 0.6}
-          selectedColor={Color.GREEN}
           theme={theme.name}
+          dot={{
+            fill: signedIn ? Color.GREEN : undefined,
+            borderOpacity: signedIn ? undefined : 0.6,
+          }}
         />
       </div>
     </div>

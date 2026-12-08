@@ -50,10 +50,8 @@ export function AccountService(
         {title}
         <div role='img' aria-label={label} title={label}>
           <Bullet.UI
-            selected={color !== undefined}
-            selectedColor={color}
-            borderOpacity={color === undefined ? 0.6 : undefined}
             theme={theme}
+            dot={{ fill: color, borderOpacity: Is.nil(color) ? 0.6 : undefined }}
           />
         </div>
       </div>

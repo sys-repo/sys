@@ -13,6 +13,8 @@ export const BulletList: t.BulletList.Lib['UI'] = (props) => {
    * Render:
    */
   const theme = Color.theme(props.theme);
+  const commandFill = Color.alpha(theme.fg, 0.16);
+  const borderOpacity = props.bullet?.borderOpacity ?? D.bullet.borderOpacity;
   const styles = {
     base: css({
       backgroundColor: Color.ruby(debug),
@@ -48,6 +50,8 @@ export const BulletList: t.BulletList.Lib['UI'] = (props) => {
         }
 
         const id = item.id;
+        const pressed = Is.nil(selected) ? undefined : isSelected(selected, id);
+        const fill = Is.nil(pressed) ? commandFill : pressed ? Color.BLUE : undefined;
         const enabled = item.enabled ?? true;
         const label = Is.string(item.label)
           ? <TextLabel.UI value={item.label} />
@@ -59,16 +63,14 @@ export const BulletList: t.BulletList.Lib['UI'] = (props) => {
               theme={theme.name}
               enabled={enabled}
               padding={props.itemPadding}
-              aria-pressed={selected === undefined ? undefined : isSelected(selected, id)}
+              aria-pressed={pressed}
               onClick={(e) => props.onActivate?.(toActivateEvent(id, Keyboard.modifiers(e)))}
             >
               <div className={styles.row.class}>
                 <div aria-hidden='true' className={styles.bullet.class}>
                   <Bullet.UI
                     theme={theme.name}
-                    selected={isSelected(selected, id)}
-                    filled={selected === undefined}
-                    borderOpacity={props.bullet?.borderOpacity ?? D.bullet.borderOpacity}
+                    dot={{ fill, borderOpacity }}
                     style={{ width: D.markerSize, height: D.markerSize }}
                   />
                 </div>
@@ -92,8 +94,7 @@ const wrangle = {
   },
 };
 
-function isSelected(selected: t.BulletList.Selected | undefined, id: string): boolean {
-  if (selected === undefined) return false;
+function isSelected(selected: t.BulletList.Selected, id: string): boolean {
   return Is.string(selected) ? selected === id : selected.includes(id);
 }
 

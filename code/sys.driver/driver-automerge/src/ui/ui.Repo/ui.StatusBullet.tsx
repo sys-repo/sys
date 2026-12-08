@@ -11,13 +11,5 @@ export const StatusBullet: React.FC<P> = (props) => {
   let color = Color.YELLOW;
   if (online && !repo?.status.stalled) color = Color.GREEN;
 
-  return (
-    <Bullet.UI
-      style={props.style}
-      theme={props.theme}
-      selected={true}
-      selectedColor={color}
-      filled={true}
-    />
-  );
+  return <Bullet.UI style={props.style} theme={props.theme} dot={{ fill: color }} />;
 };

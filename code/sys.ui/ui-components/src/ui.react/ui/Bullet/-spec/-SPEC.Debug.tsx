@@ -96,12 +96,12 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
       <Dev.Button
         block
-        label={() => `selected: ${v.selected ?? `(undefined) ← default: ${D.selected}`}`}
+        label={() => `selected: ${v.selected ?? '(undefined) ← default: false'}`}
         onClick={() => Signal.toggle(p.selected)}
       />
       <Dev.Button
         block
-        label={() => `filled: ${v.filled ?? `(undefined) ← default: ${D.filled}`}`}
+        label={() => `filled: ${v.filled ?? '(undefined) ← default: false'}`}
         onClick={() => Signal.toggle(p.filled)}
       />
 

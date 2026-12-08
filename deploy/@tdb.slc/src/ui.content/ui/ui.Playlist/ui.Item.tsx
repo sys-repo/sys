@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bullet, Button, css, D, type t } from './common.ts';
+import { Bullet, Button, Color, css, D, type t } from './common.ts';
 
 export type ItemProps = {
   index: t.Index;
@@ -15,9 +15,13 @@ export type ItemProps = {
  * Component:
  */
 export const Item: React.FC<ItemProps> = (props) => {
-  const { media, index } = props;
+  const { media, index, theme, selected = false, filled = false } = props;
   const label = media.title ?? 'Untitled';
-  const bulletSize = D.bulletSize;
+  const fill = selected
+    ? Color.BLUE
+    : filled
+    ? Color.alpha(Color.theme(theme).fg, 0.16)
+    : undefined;
 
   /**
    * Render:
@@ -33,12 +37,7 @@ export const Item: React.FC<ItemProps> = (props) => {
 
   return (
     <div className={css(styles.base, props.style).class}>
-      <Bullet.UI
-        size={bulletSize}
-        selected={props.selected}
-        filled={props.filled}
-        theme={props.theme}
-      />
+      <Bullet.UI theme={theme} dot={{ diameter: D.bulletSize, fill }} />
       <Button onClick={() => props.onClick?.({ item: media, index })}>
         <div>{label}</div>
       </Button>

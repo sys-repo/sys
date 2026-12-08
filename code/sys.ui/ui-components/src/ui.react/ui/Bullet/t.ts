@@ -10,7 +10,7 @@ export declare namespace Bullet {
     dot?: Dot.Props;
     theme?: t.CommonTheme;
     style?: t.Style.Input;
-  } & LegacyProps;
+  };
 
   /**
    * Geometry and paint of the center mark.
@@ -28,14 +28,3 @@ export declare namespace Bullet {
     };
   }
 }
-
-/** Input bridge until existing callers express their paint through `dot`. */
-type LegacyProps = {
-  size?: t.Pixels;
-  selected?: boolean;
-  filled?: boolean;
-  selectedColor?: t.StringHex;
-  filledColor?: t.StringHex;
-  borderOpacity?: t.Percent;
-  colorTransition?: t.Msecs;
-};

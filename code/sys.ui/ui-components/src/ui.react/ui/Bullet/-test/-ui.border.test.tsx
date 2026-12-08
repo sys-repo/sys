@@ -41,23 +41,14 @@ describe('Bullet border opacity', () => {
     }
   });
 
-  it('resolves mixed legacy and dot inputs per field, including zero', async () => {
-    const legacy = { selected: true, selectedColor: Color.RED, size: 22, colorTransition: 180 };
+  it('sets natural diameter and explicit paint without enabling a zero transition', async () => {
     using res = await TestReact.render(
-      <>
-        <Bullet.UI {...legacy} dot={{ diameter: 16 }} />
-        <Bullet.UI {...legacy} dot={{ fill: Color.GREEN, colorTransition: 0 }} />
-      </>,
+      <Bullet.UI dot={{ diameter: 16, fill: Color.GREEN, colorTransition: 0 }} />,
     );
-    const [sized, painted] = res.container.children;
-    expect(paint(sized).width).to.eql(16);
-    expect(paint(sized.firstElementChild!)).to.include({
-      backgroundColor: Color.RED,
-      transition: 'background-color 180ms ease',
-    });
-    expect(paint(painted).width).to.eql(22);
-    expect(paint(painted.firstElementChild!).backgroundColor).to.eql(Color.GREEN);
-    expect(paint(painted.firstElementChild!).transition).to.eql(undefined);
+    const dot = res.container.firstElementChild!;
+    expect(paint(dot)).to.include({ width: 16, height: 16 });
+    expect(paint(dot.firstElementChild!).backgroundColor).to.eql(Color.GREEN);
+    expect(paint(dot.firstElementChild!).transition).to.eql(undefined);
   });
 });
 

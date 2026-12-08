@@ -206,6 +206,11 @@ export const Grid: React.FC<GridProps> = (props) => {
     const isSelected = row.index === selectedIndex;
     const isBeforeSelected = selectedIndex !== undefined && row.index < selectedIndex;
     const isVttBright = isBeforeSelected && !isSelected;
+    const markerFill = isSelected
+      ? Color.BLUE
+      : isVttBright
+      ? Color.alpha(Color.BLUE, 0.5)
+      : undefined;
     const isNewSegmentRow = row.is.segmentStart && row.index > 0; // segment divider only
 
     const urlColor = isSelected
@@ -265,13 +270,7 @@ export const Grid: React.FC<GridProps> = (props) => {
         onPointerDown={() => props.onSelect?.({ index })}
       >
         <div className={styles.cell.bullet.class}>
-          <Bullet.UI
-            theme={theme.name}
-            selected={isSelected}
-            filled={isSelected || isVttBright}
-            filledColor={Color.alpha(Color.BLUE, 0.5)}
-            colorTransition={0}
-          />
+          <Bullet.UI theme={theme.name} dot={{ fill: markerFill }} />
         </div>
 
         <div className={rowStyles.vtt.class}>{row.vtt}</div>

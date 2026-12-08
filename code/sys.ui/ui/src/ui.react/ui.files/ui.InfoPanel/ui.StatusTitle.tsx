@@ -30,13 +30,7 @@ export const StatusTitle: React.FC<P> = (props) => {
   return (
     <div className={css(styles.base, props.style).class}>
       {showLabel && <span className={styles.label.class}>{status}</span>}
-      <Bullet.UI
-        theme={theme.name}
-        size={7}
-        selected
-        filled
-        selectedColor={statusColor(status, theme)}
-      />
+      <Bullet.UI theme={theme.name} dot={{ diameter: 7, fill: statusColor(status, theme) }} />
     </div>
   );
 };

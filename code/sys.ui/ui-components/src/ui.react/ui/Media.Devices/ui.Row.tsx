@@ -59,7 +59,7 @@ export const Row: React.FC<RowProps> = (props) => {
   const Icon = wrangle.icon(device);
   const elBody = (
     <div className={styles.body.class}>
-      <Bullet.UI theme={theme.name} selected={selected} />
+      <Bullet.UI theme={theme.name} dot={{ fill: selected ? Color.BLUE : undefined }} />
       <div className={styles.label.class}>{device.label}</div>
       <Icon color={color} size={18} />
     </div>

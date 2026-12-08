@@ -29,8 +29,8 @@ export declare namespace BulletList {
   export type Props<Id extends string = string> = {
     items: readonly Item<Id>[];
     /**
-     * Omitted/undefined: Bullet's subtle filled markers, without pressed state.
-     * Defined (including []): Bullet's inactive/selected markers with controlled aria-pressed.
+     * Omitted/undefined: command markers use a subtle fill, without pressed state.
+     * Defined (including []): choice markers and aria-pressed reflect caller selection.
      */
     selected?: Selected<Id>;
     /** Default md; xs/sm are opt-in dense presentations, not minimum target-size guarantees. */

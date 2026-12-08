@@ -5,7 +5,11 @@ type P = t.Bullet.Props;
 /** Paint one dot; its body fills the caller-sized root. */
 export const Bullet: t.FC<P> = (props) => {
   const theme = Color.theme(props.theme);
-  const { diameter, fill, borderOpacity, colorTransition } = resolveDot(props, theme);
+  const { dot } = props;
+  const diameter = dot?.diameter ?? D.diameter;
+  const fill = dot?.fill ?? theme.bg;
+  const borderOpacity = dot?.borderOpacity ?? D.borderOpacity[theme.name];
+  const colorTransition = dot?.colorTransition ?? 0;
   const styles = {
     base: css({
       Size: diameter,
@@ -28,20 +32,3 @@ export const Bullet: t.FC<P> = (props) => {
     </div>
   );
 };
-
-/** Normalize per field so a caller can migrate geometry without changing paint. */
-function resolveDot(props: P, theme: t.Color.Theme): Required<t.Bullet.Dot.Props> {
-  const { dot } = props;
-  return {
-    diameter: dot?.diameter ?? props.size ?? D.diameter,
-    fill: dot?.fill ?? legacyFill(props, theme),
-    borderOpacity: dot?.borderOpacity ?? props.borderOpacity ?? D.borderOpacity[theme.name],
-    colorTransition: dot?.colorTransition ?? props.colorTransition ?? D.colorTransition,
-  };
-}
-
-function legacyFill(props: P, theme: t.Color.Theme) {
-  if (props.selected) return props.selectedColor ?? Color.BLUE;
-  if (props.filled) return props.filledColor ?? Color.alpha(theme.fg, 0.16);
-  return theme.bg;
-}
