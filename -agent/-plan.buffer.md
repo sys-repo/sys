@@ -5,43 +5,9 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
-@sys.std
-dispose-stack.plan.md
-- [x] d113e0db8 feat(std): add a synchronous disposal stack
-- [x] b0714eacd fix(ui-dev): use Dispose.stack for specimen attachment lifetimes
-
-
 @sys.ui-components
-bullet-halo.plan.md
-- [x] d92b3bb33 feat(ui-components): add selected color samples to the Bullet specimen
-- [x] [spinners-ring.plan.md](./spinners-ring.plan.md)
-- [x] a206b666b refactor(ui-components)!: clean up the Bullet API
-- [x] 9760a47c4 refactor(ui-components)!: migrate Bullet callers and remove legacy sizing and paint props
-- [x] d4016c961  feat(ui-components): add Dev.DebugPanel.Caption for grouped controls
-- [x] c1d0c6478 feat(ui-components): add ring and spin halos to Bullet and its specimen
-- [x] 6bd943e17 feat(ui-components): add overlay layout for Bullet halos
-- [x] a25c04824 feat(ui-components): support per-item marker halos in BulletList
-- [x] 7d2c79829 feat(ui-components): add Dev.DebugPanel.Title for specimen section headings
-
-
-@sys.workspace
-json-boundary-ci-recovery.plan.md
-- [x] 6262fcbe9 fix(model-slug): omit absent values from derived JSON manifests
-- [x] 15b535baa fix(ui): return JSON-safe passkey begin options
-- [x] 050fe436f test(ui): assert passkey runtime redaction directly
-- [x] d302ed9e6 test(tools): use staged manifest bytes for R2 equality fixtures
-- [x] 248c4bd7f feat(std): centralize checked media clock parsing in Timecode
-- [x] 41caeaeb3 test(driver-pi): exercise absent GUI package labels
-
-
-
-@sys.driver-pi
-pdf-page-bundle.plan.md
-- [x] 725e7e060 feat(driver-pi): expose bounded PDF page rendering for visual inspection
-- [x] 186171b2b feat(process): support bounded stdin in command capture
-- [x] f627800ee feat(driver-pi): publish page Markdown bundles with optional PNG companions
-- [x] c0ab1e12d docs(driver-pi): guide page transcription and selective image retention
-
+ring-pulse.plan.md
+- [ ] feat(ui-components): add a pulsing ring mode for indeterminate activity
 
 
 
