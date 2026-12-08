@@ -7,7 +7,9 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 @sys.ui-components
 ring-pulse.plan.md
-- [ ] feat(ui-components): add a pulsing ring mode for indeterminate activity
+- [x] f5299b201 feat(ui-components): add a pulsing ring mode for indeterminate activity
+
+
 
 
 
