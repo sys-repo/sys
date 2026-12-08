@@ -60,7 +60,19 @@ export declare namespace Dev {
     export type Lib = {
       /** Label the controls that follow. Default margins: 12px above, 4px below. */
       readonly Caption: t.FC<Dev.Caption.Props>;
+      /** Title a specimen section. */
+      readonly Title: t.FC<Title.Props>;
     };
+
+    export namespace Title {
+      export type Props = {
+        /** The whole title, including any inline markup. */
+        children: t.ReactNode;
+        /** Optional supporting content at the inline end. */
+        detail?: t.ReactNode;
+        style?: t.Style.Input;
+      };
+    }
   }
 
   /**

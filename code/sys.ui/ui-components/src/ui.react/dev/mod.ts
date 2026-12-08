@@ -5,8 +5,8 @@
 import type { t } from './common.ts';
 import { DevHelp as Help } from './m.Help/mod.ts';
 import { DevButton as Button } from './m.Button/mod.ts';
-import { DevCaption as Caption } from './ui.Caption.tsx';
-import { DevDebugPanel as DebugPanel } from './ui.DebugPanel.tsx';
+import { DevCaption as Caption } from './ui/ui.Caption.tsx';
+import { DevDebugPanel as DebugPanel } from './ui/ui.DebugPanel.tsx';
 import { DevDivider as Divider } from './m.Divider/mod.ts';
 import { ObjectView } from '../ui/ObjectView/mod.ts';
 import { DevLink as Link } from './m.Link/mod.ts';

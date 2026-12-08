@@ -48,16 +48,6 @@ export async function createDebugSignals() {
   return { props, listen, reset, attach };
 }
 
-const Styles = {
-  title: css({
-    fontWeight: 'bold',
-    marginBottom: 4,
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  }),
-};
-
 /**
  * Component:
  */
@@ -73,12 +63,11 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
-    vcenter: css({ display: 'flex', alignItems: 'center', gap: 6 }),
   };
 
   return (
     <div className={css(styles.base, props.style).class}>
-      <div className={Styles.title.class}>{D.name}</div>
+      <Dev.DebugPanel.Title>{D.name}</Dev.DebugPanel.Title>
 
       <Dev.Button
         block

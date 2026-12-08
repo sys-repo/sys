@@ -59,6 +59,7 @@ describe('Template: UI debug controls', () => {
         expect(common, template).to.include(`export { Dev } from '../../-test.ui.ts'`);
         expect(common, template).not.to.include(devSpecifier);
         expect(source, template).not.to.include(devSpecifier);
+        expect(source, template).to.include('<Dev.DebugPanel.Title');
         expect(source, template).to.include('<Dev.Button');
         expect(source, template).to.include('<Dev.ObjectView');
         expect(source, template).not.to.include('<Button');

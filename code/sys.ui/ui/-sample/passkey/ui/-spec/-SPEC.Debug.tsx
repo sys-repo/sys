@@ -137,10 +137,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <div className={Styles.title.class}>
-        <div>Property States</div>
-        <div>(Simulated)</div>
-      </div>
+      <Dev.DebugPanel.Title detail='(Simulated)'>Property States</Dev.DebugPanel.Title>
       <Dev.List theme={theme.name} selected={v.fixture.id} items={items} />
       <hr />
       <div className={Styles.title.class}>Action callbacks</div>

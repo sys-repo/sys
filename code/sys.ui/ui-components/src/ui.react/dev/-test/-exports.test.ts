@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from '../../-test.ts';
 import type { t } from '../common.ts';
 import { Dev } from '../mod.ts';
 import { DevButton } from '../m.Button/mod.ts';
-import { DevCaption } from '../ui.Caption.tsx';
+import { DevCaption } from '../ui/ui.Caption.tsx';
 import { DevDivider } from '../m.Divider/mod.ts';
 import { DevLink } from '../m.Link/mod.ts';
 import { DevList } from '../m.List/mod.ts';

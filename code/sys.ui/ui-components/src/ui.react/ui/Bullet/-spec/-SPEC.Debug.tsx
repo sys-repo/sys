@@ -130,7 +130,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <div className={styles.title.class}>Samples</div>
+      <Dev.DebugPanel.Title>Samples</Dev.DebugPanel.Title>
       <Dev.List
         theme={theme.name}
         selected={samples.find(({ paint }) => paint === v.paint)?.id ?? []}
