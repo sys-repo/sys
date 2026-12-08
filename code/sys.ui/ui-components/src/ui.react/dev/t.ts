@@ -12,6 +12,7 @@ export declare namespace Dev {
     readonly Help: t.DevHelp.Lib;
     readonly Button: t.FC<Button.Props>;
     readonly Caption: t.FC<Caption.Props>;
+    readonly DebugPanel: DebugPanel.Lib;
     readonly Divider: t.FC<Divider.Props>;
     readonly ObjectView: t.FC<ObjectView.Props>;
     readonly Link: t.FC<Link.Props>;
@@ -52,6 +53,14 @@ export declare namespace Dev {
   /** Quiet text that inherits its foreground; the surrounding layout owns spacing. */
   export namespace Caption {
     export type Props = { children: t.ReactNode; style?: t.Style.Input };
+  }
+
+  /** Layout conventions for specimen debug panels. */
+  export namespace DebugPanel {
+    export type Lib = {
+      /** Label the controls that follow. Default margins: 12px above, 4px below. */
+      readonly Caption: t.FC<Dev.Caption.Props>;
+    };
   }
 
   /**

@@ -38,6 +38,20 @@ describe('@sys/ui-components/react/dev: Dev.Caption', () => {
       act(() => res.dispose());
     }
   });
+
+  it('debug panel caption → keeps caption styling and adds overridable group margins', async () => {
+    using res = await TestReact.render(
+      <>
+        <Dev.Caption>Plain caption</Dev.Caption>
+        <Dev.DebugPanel.Caption>Reference size</Dev.DebugPanel.Caption>
+        <Dev.DebugPanel.Caption style={{ marginTop: 0 }}>Adjacent group</Dev.DebugPanel.Caption>
+      </>,
+    );
+    const [plain, group, adjacent] = res.container.children;
+    expect(group.textContent).to.eql('Reference size');
+    expect(declarations(group)).to.eql({ ...declarations(plain), marginTop: 12, marginBottom: 4 });
+    expect(declarations(adjacent)).to.include({ marginTop: 0, marginBottom: 4 });
+  });
 });
 
 function declarations(el: Element) {
