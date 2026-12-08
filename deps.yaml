@@ -17,13 +17,13 @@ deno.json:
   - import: npm:@simplewebauthn/server@14.1.0
     subpaths: [ helpers ]
   - import: npm:chai@6.3.0
-  - import: npm:fake-indexeddb@6.2.8
+  - import: npm:fake-indexeddb@6.2.9
     subpaths: [ auto ]
   - import: npm:@vitejs/plugin-react@6.3.1
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.3
+  - import: npm:rollup@4.70.0
     dev: true
   - import: npm:vite@8.4.1
     dev: true
@@ -54,12 +54,12 @@ deno.json:
   - import: npm:monaco-editor@0.58.0
   - import: npm:prosemirror-model@1.25.13
   - import: npm:prosemirror-state@1.4.4
-  - import: npm:prosemirror-view@1.44.0
+  - import: npm:prosemirror-view@1.44.1
   - import: npm:prosemirror-example-setup@1.2.4
   - import: npm:prosemirror-schema-basic@1.2.5
   - import: npm:yaml@2.9.1
   - import: npm:mdast-util-from-markdown@2.1.0
-  - import: npm:mdast-util-to-markdown@2.2.5
+  - import: npm:mdast-util-to-markdown@2.2.6
   - import: npm:mdast-util-gfm@3.1.0
   - import: npm:mdast-util-to-hast@13.2.2
   - import: npm:hast-util-sanitize@5.0.2
@@ -84,9 +84,9 @@ deno.json:
     subpaths: [ cors, types ]
   - import: npm:ignore@7.0.17
   - import: npm:ora@9.4.1
-  - import: npm:@earendil-works/pi-coding-agent@1.7.0
+  - import: npm:@earendil-works/pi-coding-agent@1.8.0
   - import: npm:@standard-schema/spec@1.1.0
-  - import: npm:typebox@1.4.7
+  - import: npm:typebox@1.4.8
     subpaths: [ error, value ]
   - import: npm:@preact/signals-core@1.14.5
   - import: npm:pretty-bytes@7.2.0
@@ -112,7 +112,7 @@ package.json:
     dev: true
   - import: npm:@deno/vite-plugin@2.0.4
     dev: true
-  - import: npm:rollup@4.69.3
+  - import: npm:rollup@4.70.0
     dev: true
   - import: npm:vite@8.4.1
     dev: true
@@ -130,7 +130,7 @@ package.json:
   - import: npm:monaco-editor@0.58.0
   - import: npm:react-icons@5.7.0
     subpaths: [ bs, fa, fa6, fi, gr, hi, lia, lu, md, pi, ri, tb, vsc ]
-  - import: npm:prettier@3.10.1
+  - import: npm:prettier@3.10.2
     dev: true
   - import: npm:react@19.3.1
   - import: npm:react-dom@19.3.1
