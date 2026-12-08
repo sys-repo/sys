@@ -1,3 +1,5 @@
+
+
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -5,16 +7,29 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+@sys.std
+dispose-stack.plan.md
+- [ ] feat(std): add a synchronous disposal stack
+- [ ] fix(ui-dev): use Dispose.stack for specimen attachment lifetimes
+
 
 @sys.ui-components
 spinners-ring.plan.md
-- [ ] chore(ui-components): scaffold the ring spinner module
-- [ ] feat(ui-components): add Spinners.Ring with a standalone specimen
+- [x] 67051a657 refactor(ui-components)!: rename Spinners.Circular size to diameter
+- [x] 12ff90169 chore(ui-components): scaffold the ring spinner module
+- [x] 6d009914d feat(ui-components): add Dev.Caption
+- [x] f8357b5ce refactor(ui-components): use Dev.Caption in specimen comparisons
+- [x] 398522ac4 fix(ui-components): mute Dev.Caption by default
+- [x] 4e29bf707 docs(tmpl): distinguish shared preferences from per-opening specimen controls
+- [x] 6365d535a feat(ui-components): add Spinners.Ring for indeterminate activity
 
 
 @sys.ui-components
 bullet-halo.plan.md
-- [ ] feat(ui-components): add selected color samples to the Bullet specimen
+- [x] d92b3bb33 feat(ui-components): add selected color samples to the Bullet specimen
+- [x] [spinners-ring.plan.md](./spinners-ring.plan.md)
+- [ ] refactor(ui-components): clean up the Bullet API
+- [ ] refactor(ui-components)!: migrate Bullet callers and remove legacy sizing and paint props
 - [ ] feat(ui-components): add an optional ring or spinning halo to Bullet
 - [ ] feat(ui-components): expose the halo control in the Bullet specimen
 
