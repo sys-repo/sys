@@ -69,6 +69,11 @@ export declare namespace BulletList {
        */
       label?: t.ReactNode;
       enabled?: boolean;
+      /**
+       * Decorative overlay, independent of selection. It does not reserve space. Use `itemPadding`
+       * to clear focus outlines as needed, and leave room for the paint at the chosen text size.
+       */
+      halo?: Pick<t.Bullet.Halo.Props, 'mode' | 'trackColor'>;
     };
     /** Content outside a row button; descendants retain their own interaction. */
     export type Content = {

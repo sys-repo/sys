@@ -10,10 +10,11 @@ export function Root(props: { debug: t.DebugSignals }) {
     customContent: css({ backgroundColor: Color.ruby(0.3), textAlign: 'center' }),
   };
 
+  const halo = v.halo && { mode: v.halo };
   const samples: Record<typeof v.sample, readonly t.BulletList.Item[]> = {
     standard: [
       { id: 'localhost' },
-      { id: 'production' },
+      { id: 'production', halo },
       { id: 'foobar' },
       {
         kind: 'content',
@@ -35,7 +36,7 @@ export function Root(props: { debug: t.DebugSignals }) {
     ],
     stress: [
       { id: 'short', label: 'Short' },
-      { id: 'wrapped', label: 'A longer label that wraps beside its short neighbor' },
+      { id: 'wrapped', label: 'A longer label that wraps beside its short neighbor', halo },
       { id: 'token', label: 'LongUnbrokenToken'.repeat(6) },
       { id: 'code', label: '`/-sample/long-directory-name/example.bundle.js.map`' },
       {
@@ -79,6 +80,7 @@ export function Root(props: { debug: t.DebugSignals }) {
         selected={v.selected ?? []}
         columns={v.columns}
         size={v.size}
+        itemPadding={[3, 5]}
         items={samples[v.sample]}
         onActivate={(e) => {
           if (v.multiple || e.is.command) {

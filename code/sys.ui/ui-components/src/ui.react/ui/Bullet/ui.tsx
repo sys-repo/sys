@@ -5,9 +5,8 @@ const borderWidth = 1;
 const layer = { gridArea: '1 / 1', placeSelf: 'center' } as const;
 const overlayLayer = {
   position: 'absolute',
-  left: '50%',
-  top: '50%',
-  transform: 'translate(-50%, -50%)',
+  overflow: 'visible',
+  placeSelf: 'center',
 } as const;
 
 /** Paint a dot, with an optional decorative halo. */
@@ -25,7 +24,7 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
     ? Math.max(size.width, size.height) + 2 * borderWidth
     : diameter;
   const ring = halo && {
-    ...haloGeometry(center, halo.gap),
+    ...haloGeometry(center, halo),
     arc: halo.mode === 'spin',
     arcColor: haloArcColor(fill, theme),
     trackColor: halo.trackColor,
@@ -52,6 +51,7 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
     }),
     body: css({
       position: overlay ? 'relative' : undefined,
+      display: overlay ? 'grid' : undefined,
       backgroundColor: fill,
       borderRadius: '50%',
       border: `solid ${borderWidth}px ${Color.alpha(theme.fg, borderOpacity)}`,
@@ -81,12 +81,12 @@ function haloArcColor(fill: t.Color.AlphaInput, theme: t.Color.Theme) {
   return hue === Color.WHITE || hue === theme.bg ? theme.fg : hue;
 }
 
-function haloGeometry(center: t.Pixels, gap?: t.Pixels) {
-  // Below the default dot size, tighten clearance without thinning the ring.
+function haloGeometry(center: t.Pixels, { weight, gap }: t.Bullet.Halo.Props) {
   const naturalGap = center <= D.diameter
     ? Math.max(3, center / 2)
     : Math.min(7, Math.ceil(4 * Math.sqrt(center / D.diameter)));
-  const thickness = Math.max(3, Num.round(naturalGap * 3 / 4));
+  const naturalThickness = Math.max(3, Num.round(naturalGap * 3 / 4));
+  const thickness = weight === 'thin' ? Math.min(2, naturalThickness) : naturalThickness;
   const clearance = Num.Is.finite(gap) && gap >= 0 ? gap : naturalGap;
   return { diameter: center + 2 * (clearance + thickness), thickness };
 }

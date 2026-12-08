@@ -43,6 +43,33 @@ describe('BulletList controlled selection', () => {
     expect(marker(a)).to.eql({ pressed: null, fill: Color.alpha(theme.fg, 0.16) });
   });
 
+  it('activity on an unselected action → halo paint without changing selection or activation', async () => {
+    const events: string[] = [];
+    using view = await TestReact.render(
+      <BulletList.UI
+        theme='Dark'
+        items={[
+          { id: 'idle' },
+          { id: 'working', halo: { mode: 'spin', trackColor: Color.YELLOW } },
+        ]}
+        selected='idle'
+        onActivate={({ id }) => events.push(id)}
+      />,
+    );
+    const [idle, working] = view.container.querySelectorAll<HTMLElement>('[role="button"]');
+    expect(idle.querySelector('svg')).to.eql(null);
+    const halo = working.querySelector('svg[aria-hidden="true"]')!;
+    const track = halo.querySelector('[data-part="track"]');
+    expect(track?.getAttribute('stroke')).to.eql(Color.YELLOW);
+    expect(track?.getAttribute('stroke-width')).to.eql('2');
+    expect(halo.querySelector('[data-part="arc"]')).to.exist;
+    expect(halo.ownerDocument.defaultView!.getComputedStyle(halo).position).to.eql('absolute');
+    React.act(() => working.click());
+    expect(events).to.eql(['working']);
+    expect(marker(idle)).to.eql({ pressed: 'true', fill: Color.BLUE });
+    expect(marker(working)).to.eql({ pressed: 'false', fill: Color.theme('Dark').bg });
+  });
+
   it('mixed list → content retains its own interaction outside row buttons', async () => {
     const events: string[] = [];
     using view = await TestReact.render(

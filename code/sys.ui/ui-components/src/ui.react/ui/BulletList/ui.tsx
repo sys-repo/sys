@@ -4,7 +4,7 @@ import { Bullet, Button, Color, css, D, Is, Keyboard, Num, type t } from './comm
 /**
  * Render actions or controlled pressed choices in ordinary list and Tab order.
  */
-export const BulletList: t.BulletList.Lib['UI'] = (props) => {
+export function BulletList<Id extends string = string>(props: t.BulletList.Props<Id>) {
   const { debug = false, selected, size = D.size } = props;
   const items = props.items ?? [];
   const columns = wrangle.columns(props.columns, items.length);
@@ -36,53 +36,56 @@ export const BulletList: t.BulletList.Lib['UI'] = (props) => {
       minWidth: 0,
       gridTemplateColumns: 'auto minmax(0, 1fr)',
       alignItems: 'start',
-      gap: D.markerGap,
+      gap: D.marker.labelGap[size],
     }),
     label: css({ minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }),
     bullet: css({ height: '1lh', display: 'grid', placeItems: 'center' }),
   };
 
-  return (
-    <ul role='list' className={css(styles.base, props.style).class}>
-      {items.map((item) => {
-        if (item.kind === 'content') {
-          return <li key={item.key} className={styles.cell.class}>{item.render()}</li>;
-        }
+  const cells = items.map((item) => {
+    const isContent = item.kind === 'content';
+    const key = isContent ? item.key : item.id;
+    const body = isContent ? item.render() : renderAction(item);
+    return <li key={key} className={styles.cell.class}>{body}</li>;
+  });
+  return <ul role='list' className={css(styles.base, props.style).class}>{cells}</ul>;
 
-        const id = item.id;
-        const pressed = Is.nil(selected) ? undefined : isSelected(selected, id);
-        const fill = Is.nil(pressed) ? commandFill : pressed ? Color.BLUE : undefined;
-        const enabled = item.enabled ?? true;
-        const label = Is.string(item.label)
-          ? <TextLabel.UI value={item.label} />
-          : item.label ?? id;
-        return (
-          <li key={id} className={styles.cell.class}>
-            <Button
-              block
-              theme={theme.name}
-              enabled={enabled}
-              padding={props.itemPadding}
-              aria-pressed={pressed}
-              onClick={(e) => props.onActivate?.(toActivateEvent(id, Keyboard.modifiers(e)))}
-            >
-              <div className={styles.row.class}>
-                <div aria-hidden='true' className={styles.bullet.class}>
-                  <Bullet.UI
-                    theme={theme.name}
-                    dot={{ fill, borderOpacity }}
-                    style={{ width: D.markerSize, height: D.markerSize }}
-                  />
-                </div>
-                <div className={styles.label.class}>{label}</div>
-              </div>
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-};
+  function renderAction(item: t.BulletList.Item.Action<Id>) {
+    const { id, halo, label } = item;
+    const pressed = Is.nil(selected) ? undefined : isSelected(selected, id);
+    const fill = Is.nil(pressed) ? commandFill : pressed ? Color.BLUE : undefined;
+    const marker = (
+      <Bullet.UI
+        theme={theme.name}
+        style={{ width: D.marker.diameter, height: D.marker.diameter }}
+        dot={{ fill, borderOpacity }}
+        halo={halo && {
+          mode: halo.mode,
+          trackColor: halo.trackColor,
+          layout: 'overlay',
+          weight: 'thin',
+          gap: 2,
+        }}
+      />
+    );
+    const content = Is.string(label) ? <TextLabel.UI value={label} /> : label ?? id;
+    return (
+      <Button
+        block
+        theme={theme.name}
+        enabled={item.enabled ?? true}
+        padding={props.itemPadding}
+        aria-pressed={pressed}
+        onClick={(e) => props.onActivate?.(toActivateEvent(id, Keyboard.modifiers(e)))}
+      >
+        <div className={styles.row.class}>
+          <div aria-hidden='true' className={styles.bullet.class}>{marker}</div>
+          <div className={styles.label.class}>{content}</div>
+        </div>
+      </Button>
+    );
+  }
+}
 
 /**
  * Helpers:

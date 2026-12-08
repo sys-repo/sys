@@ -72,7 +72,7 @@ describe('BulletList layout declarations (not browser geometry)', () => {
       expect(style(row).gridTemplateColumns).to.eql('auto minmax(0, 1fr)');
       expect(style(row).minWidth).to.eql('0px');
       expect(style(row).alignItems).to.eql('start');
-      expect(style(row).gap).to.eql(D.markerGap);
+      expect(style(row).gap).to.eql(D.marker.labelGap.md);
       // The mock's CSS parser does not support lh; inspect the actual insertion receipt.
       expect(emitted(marker)).to.include('height: 1lh;');
       expect(style(marker).placeItems).to.eql('center');
@@ -82,8 +82,8 @@ describe('BulletList layout declarations (not browser geometry)', () => {
       expect(style(label).overflow).not.to.eql('hidden');
       expect(style(list).overflow).not.to.eql('hidden');
       const glyph = marker.firstElementChild!;
-      expect(emitted(glyph)).to.include(`width: ${D.markerSize};`);
-      expect(emitted(glyph)).to.include(`height: ${D.markerSize};`);
+      expect(emitted(glyph)).to.include(`width: ${D.marker.diameter};`);
+      expect(emitted(glyph)).to.include(`height: ${D.marker.diameter};`);
     } finally {
       React.act(() => res.dispose());
     }
@@ -153,8 +153,9 @@ describe('BulletList layout declarations (not browser geometry)', () => {
           expect(style(list).columnGap).to.eql(D.columnGap);
           expect(emitted(list)).to.include(`row-gap: ${D.rowGap};`);
           for (const marker of list.querySelectorAll('[aria-hidden="true"]')) {
-            expect(emitted(marker.firstElementChild!)).to.include(`width: ${D.markerSize};`);
-            expect(style(marker.parentElement!).gap).to.eql(D.markerGap);
+            expect(emitted(marker.firstElementChild!)).to.include(`width: ${D.marker.diameter};`);
+            const gap = size === 'xs' || size === 'sm' ? 'calc(0.5em + 2px)' : '0.5em';
+            expect(emitted(marker.parentElement!)).to.include(`gap: ${gap};`);
             expect(emitted(marker)).to.include('height: 1lh;');
           }
         } finally {

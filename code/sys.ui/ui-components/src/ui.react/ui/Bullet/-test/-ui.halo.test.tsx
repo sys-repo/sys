@@ -73,6 +73,26 @@ describe('Bullet halo', () => {
     }
   });
 
+  it('thin weight and explicit gap change stroke and clearance independently', async () => {
+    // Halo options, radial gap, stroke (CSS px) for an 8px dot.
+    const cases = [
+      [{ weight: 'thin' }, 4, 2],
+      [{ gap: 2 }, 2, 3],
+      [{ weight: 'thin', gap: 2 }, 2, 2],
+    ] as const;
+    for (const [options, gap, stroke] of cases) {
+      using res = await TestReact.render(
+        <Bullet.UI dot={{ diameter: 8 }} halo={{ mode: 'spin', ...options }} />,
+      );
+      const ring = res.container.querySelector('svg')!;
+      const track = ring.querySelector('[data-part="track"]')!;
+      const arc = ring.querySelector('[data-part="arc"]')!;
+      expect(Number(track.getAttribute('stroke-width'))).to.eql(stroke);
+      expect(Number(arc.getAttribute('stroke-width'))).to.eql(stroke);
+      expect(Number(ring.getAttribute('width'))).to.eql(8 + 2 * (gap + stroke));
+    }
+  });
+
   it('explicit track paint → full color independent of the contrasting white-dot arc', async () => {
     using res = await TestReact.render(
       <Bullet.UI

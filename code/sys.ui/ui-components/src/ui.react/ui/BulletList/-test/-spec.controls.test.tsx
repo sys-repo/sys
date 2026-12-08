@@ -61,6 +61,11 @@ describe('BulletList specimen controls', () => {
       const debugHeading = children.find((el) => el.textContent === 'Debug');
       expect(debugHeading?.nextElementSibling?.textContent).to.eql('debug: false');
 
+      const halo = buttons.find((el) => el.textContent === 'marker halo: off');
+      if (Is.nil(halo)) throw new Error('Missing marker halo control');
+      await React.act(() => halo.click());
+      expect(halo.textContent).to.eql('marker halo: ring');
+
       const activations = [
         ['stress', 'Layout stress', 'Enter'],
         ['empty', '(empty)', ' '],
@@ -71,7 +76,7 @@ describe('BulletList specimen controls', () => {
       for (const [sample, label, input] of activations) {
         const button = samples.find((el) => el.textContent === label);
         if (Is.nil(button)) throw new Error(`Missing sample: ${sample}`);
-        await React.act(async () => {
+        await React.act(() => {
           if (Is.str(input)) {
             button.focus();
             key(button, 'keydown', input);
@@ -80,17 +85,11 @@ describe('BulletList specimen controls', () => {
             button.click();
           }
         });
-        expect(Signal.toObject(p)).to.eql({ ...baseline, sample });
+        expect(Signal.toObject(p)).to.eql({ ...baseline, sample, halo: 'ring' });
         expect(pressed()).to.eql(samples.map((el) => String(el === button)));
       }
-      await React.act(async () => void (p.selected.value = 'standard'));
+      await React.act(() => void (p.selected.value = 'standard'));
       expect(pressed()).to.eql(['false', 'false', 'true', 'false']);
-      const halo = buttons.find((el) => el.textContent === 'marker halo: off');
-      if (Is.nil(halo)) throw new Error('Missing marker halo control');
-      await React.act(async () => samples[1].click());
-      await React.act(async () => halo.click());
-      expect(halo.textContent).to.eql('marker halo: ring');
-      await React.act(async () => samples[2].click());
       const reopened = await createDebugSignals();
       expect(Signal.toObject(reopened.props)).to.eql({
         ...baseline,
@@ -100,7 +99,7 @@ describe('BulletList specimen controls', () => {
       });
       const reset = buttons.find((el) => el.textContent === '(reset)');
       if (Is.nil(reset)) throw new Error('Missing reset control');
-      await React.act(async () => reset.click());
+      await React.act(() => reset.click());
       expect(pressed()).to.eql(['false', 'true', 'false', 'false']);
       expect(p.selected.value).to.eql('localhost');
       expect(p.size.value).to.eql('sm');
@@ -108,7 +107,7 @@ describe('BulletList specimen controls', () => {
 
       const rtl = buttons.find((el) => el.textContent === 'rtl: false');
       if (Is.nil(rtl)) throw new Error('Missing rtl control');
-      await React.act(async () => rtl.click());
+      await React.act(() => rtl.click());
       expect(p.rtl.value).to.eql(true);
       expect(rtl.textContent).to.eql('rtl: true');
     } finally {

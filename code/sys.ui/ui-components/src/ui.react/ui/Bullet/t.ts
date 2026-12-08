@@ -40,7 +40,9 @@ export declare namespace Bullet {
       mode: 'ring' | 'spin';
       /** Defaults to reserve. Overlay leaves the dot's layout unchanged; the host provides clearance. */
       layout?: 'reserve' | 'overlay';
-      /** Radial clearance in CSS pixels. Omit for a size-based gap (4px on the default dot). */
+      /** 'thin' caps track and arc strokes at 2 CSS px. Omit for a stroke based on dot diameter. */
+      weight?: 'thin';
+      /** Distance in CSS pixels from the dot’s outer edge to the ring’s inner edge. Defaults by dot diameter. */
       gap?: t.Pixels;
       /** Paint the full track. Omit for a subdued theme foreground. */
       trackColor?: t.Color.AlphaInput;
