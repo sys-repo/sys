@@ -38,6 +38,7 @@ const leaves = {
     { path: 'spinners', names: ['Spinners'] },
     { path: 'spinners/bar', names: ['BarSpinner'] },
     { path: 'spinners/circular', names: ['CircularSpinner'] },
+    { path: 'spinners/ring', names: ['RingSpinner'] },
     { path: 'text', names: ['Text'] },
   ],
   content: [

@@ -4,6 +4,7 @@
  */
 import { BarSpinner } from '../Spinners.Bar/mod.ts';
 import { CircularSpinner } from '../Spinners.Circular/mod.ts';
+import { RingSpinner } from '../Spinners.Ring/mod.ts';
 import type { t } from './common.ts';
 
 /**
@@ -12,4 +13,5 @@ import type { t } from './common.ts';
 export const Spinners: t.Spinners.Lib = {
   Bar: BarSpinner.UI,
   Circular: CircularSpinner.UI,
+  Ring: RingSpinner.UI,
 };

@@ -8,5 +8,6 @@ export declare namespace Spinners {
   export type Lib = {
     readonly Bar: t.BarSpinner.Lib['UI'];
     readonly Circular: t.CircularSpinner.Lib['UI'];
+    readonly Ring: t.RingSpinner.Lib['UI'];
   };
 }
