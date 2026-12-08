@@ -121,7 +121,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <Dev.Button
         block
         label={() => `halo: ${v.halo ?? '(undefined) ← default: off'}`}
-        onClick={() => Signal.cycle(p.halo, ['ring', 'solid', 'spin', undefined])}
+        onClick={() => Signal.cycle(p.halo, ['ring', 'solid', 'spin', 'pulse', undefined])}
       />
       <Dev.Button
         block

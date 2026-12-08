@@ -68,6 +68,12 @@ describe('Bullet specimen', () => {
     await click('halo: solid');
     await expectMark({ theme: 'Light', dot: { fill: Color.GREEN }, halo: spin });
     await click('halo: spin');
+    await expectMark({
+      theme: 'Light',
+      dot: { fill: Color.GREEN },
+      halo: { mode: 'pulse', trackColor: Color.GREEN },
+    });
+    await click('halo: pulse');
     await click('halo.layout: (undefined) ← default: reserve');
     await expectMark({ theme: 'Light', dot: { fill: Color.GREEN } });
     await click('Yellow · spinning ring');
@@ -76,6 +82,13 @@ describe('Bullet specimen', () => {
     expect(createDebugSignals().props.haloLayout.value).to.eql(layout);
     await click('White · quiet ring');
     await expectMark({ theme: 'Light', dot: { fill: Color.WHITE }, halo: { ...ring, layout } });
+
+    await click('Blue · pulsing ring');
+    await expectMark({
+      theme: 'Light',
+      dot: { fill: Color.BLUE },
+      halo: { mode: 'pulse', layout, trackColor: Color.BLUE },
+    });
 
     await click('(reset)');
     await expectMark({ theme: 'Dark', dot: { fill: Color.BLUE } });

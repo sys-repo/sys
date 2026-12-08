@@ -15,15 +15,20 @@ export declare namespace RingSpinner {
      * The opening is `diameter - 2 * thickness`. When omitted, the stroke auto-scales.
      */
     thickness?: t.Pixels;
-    /** Show the activity arc (default: true). It stays visible under reduced motion. */
+    /** Defaults to spin unless `arc` is false. When set, overrides `arc`. */
+    mode?: Mode;
+    /** Legacy fallback: false shows only the track; true or omitted shows the arc. */
     arc?: boolean;
-    /** CSS arc color; defaults to the foreground. */
+    /** CSS arc color, used only in spin mode; defaults to the foreground. */
     arcColor?: string;
-    /** CSS track color; defaults to a subdued foreground, independent of `arcColor`. */
+    /** CSS track color; defaults to full foreground in pulse and subdued foreground otherwise. */
     trackColor?: string;
     /** Foreground source; omit to inherit the host's text color. */
     theme?: t.CommonTheme;
     /** Overrides the root style. */
     style?: t.Style.Input;
   };
+
+  /** Static track, rotating arc, or pulsing track. Reduced motion keeps the indicator still. */
+  export type Mode = 'ring' | 'spin' | 'pulse';
 }

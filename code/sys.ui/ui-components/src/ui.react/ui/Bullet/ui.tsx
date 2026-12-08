@@ -25,7 +25,7 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
     : diameter;
   const ring = halo && {
     ...haloGeometry(center, halo),
-    arc: halo.mode === 'spin',
+    mode: halo.mode,
     arcColor: haloArcColor(fill, theme),
     trackColor: halo.trackColor,
   };

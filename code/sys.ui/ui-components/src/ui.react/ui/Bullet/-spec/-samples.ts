@@ -19,6 +19,7 @@ export type ReferenceSample = Sample & { readonly halo: HaloMode };
 export const referenceSamples: readonly ReferenceSample[] = [
   { id: 'Green · solid ring', paint: Color.GREEN, halo: 'solid' },
   { id: 'Yellow · spinning ring', paint: Color.YELLOW, halo: 'spin' },
+  { id: 'Blue · pulsing ring', paint: Color.BLUE, halo: 'pulse' },
   { id: 'White · quiet ring', paint: Color.WHITE, halo: 'ring' },
 ];
 

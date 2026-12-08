@@ -26,7 +26,7 @@ export function createDebugSignals() {
     theme: Signal.create(store.current.theme),
     diameter: Signal.create<t.Pixels>(D.geometry.diameter),
     thickness: Signal.create<Props['thickness']>(undefined),
-    arc: Signal.create<Props['arc']>(undefined),
+    mode: Signal.create<t.RingSpinner.Mode>(D.mode),
     view: Signal.create<t.RingView>('standalone'),
   };
   const { attach } = Spec.attachments({
@@ -45,7 +45,7 @@ export function createDebugSignals() {
     Signal.batch(() => {
       if (sample === 'standalone' || sample === 'track-only') {
         props.view.value = 'standalone';
-        props.arc.value = sample === 'track-only' ? false : undefined;
+        props.mode.value = sample === 'track-only' ? 'ring' : D.mode;
         if (sample === 'standalone') {
           props.diameter.value = D.geometry.diameter;
           props.thickness.value = undefined;
@@ -62,7 +62,7 @@ export function createDebugSignals() {
       props.theme.value = defaults.theme;
       props.diameter.value = D.geometry.diameter;
       props.thickness.value = undefined;
-      props.arc.value = undefined;
+      props.mode.value = D.mode;
       props.view.value = 'standalone';
     });
   }
@@ -87,7 +87,7 @@ export const Debug: t.FC<DebugProps> = (props) => {
    * Render:
    */
   const theme = Color.theme();
-  const selected = v.view === 'standalone' && v.arc === false ? 'track-only' : v.view;
+  const selected = v.view === 'standalone' && v.mode === 'ring' ? 'track-only' : v.view;
   const styles = {
     base: css({ color: theme.fg }),
   };
@@ -118,8 +118,8 @@ export const Debug: t.FC<DebugProps> = (props) => {
       )}
       <Dev.Button
         block
-        label={() => `arc: ${v.arc ?? '(undefined)'}`}
-        onClick={() => Signal.cycle(p.arc, [undefined, false, true])}
+        label={() => `mode: ${v.mode}`}
+        onClick={() => Signal.cycle(p.mode, ['ring', 'spin', 'pulse'])}
       />
 
       <hr />

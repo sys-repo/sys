@@ -135,7 +135,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         block
         enabled={v.sample === 'standard' || v.sample === 'stress'}
         label={() => `marker halo: ${v.halo ?? 'off'}`}
-        onClick={() => Signal.cycle(p.halo, ['ring', 'spin', undefined])}
+        onClick={() => Signal.cycle(p.halo, ['ring', 'spin', 'pulse', undefined])}
       />
 
       <hr />

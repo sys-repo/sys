@@ -14,7 +14,7 @@ export default Spec.describe(D.name, (e) => {
     const fill = visibleFill(paint, palette);
     const halo: t.Bullet.Props['halo'] = mode === 'solid'
       ? { mode: 'ring', layout, trackColor: fill ?? palette.fg }
-      : mode && { mode, layout };
+      : mode && { mode, layout, trackColor: mode === 'pulse' ? fill : undefined };
     return <Bullet.UI theme={theme} dot={{ diameter, fill }} halo={halo} />;
   }
 

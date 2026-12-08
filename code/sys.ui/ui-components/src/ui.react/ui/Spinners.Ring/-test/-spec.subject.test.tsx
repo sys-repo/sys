@@ -12,7 +12,7 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
-import { STORAGE_KEY } from '../common.ts';
+import { Color, STORAGE_KEY } from '../common.ts';
 import type { DebugSignals } from '../-spec/-SPEC.Debug.tsx';
 
 describe('Spinners.Ring specimen', () => {
@@ -32,11 +32,11 @@ describe('Spinners.Ring specimen', () => {
     const controls = within(panel.container);
     const click = (name: string) => act(async () => controls.getByRole('button', { name }).click());
 
-    await click('arc: (undefined)');
-    expect(await render()).not.to.include('data-part="arc"');
-    await click('arc: false');
-    expect(await render()).to.include('data-part="arc"');
-    await click('arc: true');
+    await click('mode: spin');
+    expect(await render()).to.include('data-mode="pulse"').and.not.to.include('data-part="arc"');
+    await click('mode: pulse');
+    expect(await render()).to.include('data-mode="ring"').and.not.to.include('data-part="arc"');
+    await click('mode: ring');
     expect(await render()).to.eql(initial);
 
     await click('diameter: 22');
@@ -51,6 +51,21 @@ describe('Spinners.Ring specimen', () => {
     expect(controls.queryByRole('button', { name: /^diameter:/ })).to.eql(null);
     expect(controls.queryByRole('button', { name: /^thickness:/ })).to.eql(null);
     expect((await render()).match(/<svg\b/g)?.length).to.be.greaterThan(1);
+    const samples = [
+      { mode: 'spin', label: 'yellow arc', part: 'arc', stroke: Color.YELLOW },
+      { mode: 'pulse', label: 'yellow track', part: 'track', stroke: Color.YELLOW },
+      { mode: 'ring', label: 'subdued foreground', part: 'track', stroke: 'currentColor' },
+    ];
+    for (const { mode, label, part, stroke } of samples) {
+      using subject = await TestReact.render(await host.subject());
+      const paint = within(subject.container).getByRole('region', {
+        name: 'Paint on a custom surface',
+      });
+      expect(paint.textContent).to.include(label);
+      const sample = [...paint.querySelectorAll('svg')].at(-1);
+      expect(sample?.querySelector(`[data-part="${part}"]`)?.getAttribute('stroke')).to.eql(stroke);
+      await click(`mode: ${mode}`);
+    }
     await click('(reset)');
     expect(await render()).to.eql(initial);
   });
@@ -70,7 +85,7 @@ describe('Spinners.Ring specimen', () => {
           'theme: Dark',
           'diameter: 22',
           'thickness: (undefined)',
-          'arc: (undefined)',
+          'mode: spin',
           'Comparison',
         ];
         for (const name of steps) {
@@ -89,7 +104,7 @@ describe('Spinners.Ring specimen', () => {
       expect(subject).to.include('width="22"').and.to.include('data-part="arc"');
       using panel = await TestReact.render(<Debug debug={await reopened.debug<DebugSignals>()} />);
       const controls = within(panel.container);
-      for (const name of ['theme: Light', 'arc: (undefined)', 'thickness: (undefined)']) {
+      for (const name of ['theme: Light', 'mode: spin', 'thickness: (undefined)']) {
         controls.getByRole('button', { name });
       }
     });

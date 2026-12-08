@@ -12,6 +12,6 @@ export function Subject({ view, ...props }: Props) {
     case 'paint':
       return <CustomPaint {...props} />;
     case 'comparison':
-      return <Comparison theme={props.theme} arc={props.arc} />;
+      return <Comparison theme={props.theme} mode={props.mode} />;
   }
 }

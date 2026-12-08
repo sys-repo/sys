@@ -14,7 +14,7 @@ export type Props<Id extends string = string> =
 
 /** Stable unique ID and explicit non-interactive label; callers supply a non-empty name. */
 export type Item<Id extends string = string> =
-  & Pick<t.BulletList.Item.Action<Id>, 'id' | 'enabled'>
+  & Pick<t.BulletList.Item.Action<Id>, 'id' | 'enabled' | 'halo'>
   & {
     /**
      * Forwarded unchanged to BulletList: strings use Text.Label's inline Markdown subset, including

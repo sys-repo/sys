@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RingSpinner } from '@sys/ui-components/react/spinners/ring';
 import {
@@ -10,7 +11,7 @@ import {
   it,
   TestReact,
 } from '../../../-test.ts';
-import { Color, Is, Style } from '../common.ts';
+import { Color, Is, Style, type t } from '../common.ts';
 
 const { UI: Ring } = RingSpinner;
 
@@ -39,6 +40,21 @@ describe('Spinners.Ring: first paint', () => {
       expect(circles).to.have.length(1);
       expect(circles[0]).to.include('stroke="currentColor"').and.not.to.include('stroke-dasharray');
     }
+  });
+
+  it('explicit mode wins; pulse first paints a full-strength, undashed track', () => {
+    const paint = 'rgba(20, 90, 180, 0.65)';
+    for (const trackColor of [undefined, paint]) {
+      const markup = renderToStaticMarkup(
+        <Ring mode='pulse' arc={true} arcColor='red' trackColor={trackColor} />,
+      );
+      const circles = markup.match(/<circle\b[^>]*>/g) ?? [];
+      expect(circles).to.have.length(1);
+      expect(circles[0]).to.include(`stroke="${trackColor ?? 'currentColor'}"`);
+      expect(circles[0]).to.include('stroke-opacity="1"').and.not.to.include('stroke-dasharray');
+    }
+    expect(renderToStaticMarkup(<Ring mode='spin' arc={false} />)).to.include('data-part="arc"');
+    expect(renderToStaticMarkup(<Ring mode='ring' arc={true} />)).not.to.include('data-part="arc"');
   });
 });
 
@@ -110,29 +126,36 @@ describe('Spinners.Ring: geometry, paint and motion', () => {
     }
   });
 
-  it('rotates only the arc and only with no motion preference', async () => {
-    const res = await TestReact.render(<Ring />);
-    try {
-      const svg = res.container.querySelector('svg')!;
-      const [track, arc] = svg.querySelectorAll('circle');
-      const rules = Style.Dom.stylesheet().rules.items;
-      const motion = rules.filter((e) => !Is.nil(e.style.animation));
-      const matched = motion.filter((e) => arc.matches(e.selector));
-      expect(matched).to.have.length(1);
-      expect(matched[0].rule).to.include('@media (prefers-reduced-motion: no-preference)');
-      const movesWithArc = motion.some((e) => svg.matches(e.selector) || track.matches(e.selector));
-      expect(movesWithArc).to.eql(false);
-
-      const tokens = String(matched[0].style.animation).split(/\s+/);
-      const rotates = rules.some((e) => {
-        const name = /^@keyframes\s+(\S+)/.exec(e.rule)?.[1];
-        if (Is.nil(name) || !tokens.includes(name)) return false;
-        return /rotate\(/.test(String(e.style.transform));
-      });
-      expect(rotates).to.eql(true);
-    } finally {
-      act(() => res.dispose());
+  it('motion declarations target only the spin arc and pulse track, even after a mode switch', async () => {
+    function Fixture() {
+      const [mode, setMode] = useState<t.RingSpinner.Mode>('pulse');
+      return (
+        <>
+          <Ring mode='ring' />
+          <Ring mode='spin' />
+          <Ring mode={mode} />
+          <button onClick={() => setMode('spin')}>Spin</button>
+        </>
+      );
     }
+    using view = await TestReact.render(<Fixture />);
+    const rings = [...view.container.querySelectorAll('svg')];
+    const targets = () => {
+      const rules = Style.Dom.stylesheet().rules.items.filter((e) => !Is.nil(e.style.animation));
+      return rings.map((svg) => {
+        const elements = [svg, ...svg.querySelectorAll('circle')];
+        return elements.filter((el) => {
+          const matched = rules.filter((e) => el.matches(e.selector));
+          for (const { rule } of matched) {
+            expect(rule).to.include('@media (prefers-reduced-motion: no-preference)');
+          }
+          return matched.length > 0;
+        }).map((el) => el.getAttribute('data-part') ?? 'root');
+      });
+    };
+    expect(targets()).to.eql([[], ['arc'], ['track']]);
+    act(() => view.container.querySelector('button')!.click());
+    expect(targets()).to.eql([[], ['arc'], ['arc']]);
   });
 });
 

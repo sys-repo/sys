@@ -89,6 +89,12 @@ describe('@sys/ui-components/react/dev: Dev.List', () => {
     expect(DevList({ items, itemPadding: undefined }).props.itemPadding).to.eql([0, 8, 0, 5]);
   });
 
+  it('row halo → forwards the same pulse recipe to the production list', () => {
+    const halo = { mode: 'pulse', trackColor: 'dodgerblue' } as const;
+    const rows = [{ id: 'run', label: 'Run', halo, onActivate: () => {} }];
+    expect(DevList({ items: rows }).props.items[0].halo).to.equal(halo);
+  });
+
   it('labels → unchanged forwarding and shared formatting, with explicit literal/rich nodes', () => {
     const literal = <span>{'**literal** `code`'}</span>;
     const rich = <strong>Explicit rich label</strong>;

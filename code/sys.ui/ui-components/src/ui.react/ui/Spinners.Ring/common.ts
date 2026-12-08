@@ -10,7 +10,7 @@ export const D = {
   name,
   displayName: Pkg.toString(pkg, name, false),
   geometry: { diameter: 22, thickness: 2.5 },
-  arc: true,
+  mode: 'spin',
   arcPercent: 27,
   period: 900,
   trackOpacity: 0.22,

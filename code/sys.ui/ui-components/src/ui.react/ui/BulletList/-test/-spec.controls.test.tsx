@@ -65,6 +65,9 @@ describe('BulletList specimen controls', () => {
       if (Is.nil(halo)) throw new Error('Missing marker halo control');
       await React.act(() => halo.click());
       expect(halo.textContent).to.eql('marker halo: ring');
+      await React.act(() => halo.click());
+      await React.act(() => halo.click());
+      expect(halo.textContent).to.eql('marker halo: pulse');
 
       const activations = [
         ['stress', 'Layout stress', 'Enter'],
@@ -85,7 +88,7 @@ describe('BulletList specimen controls', () => {
             button.click();
           }
         });
-        expect(Signal.toObject(p)).to.eql({ ...baseline, sample, halo: 'ring' });
+        expect(Signal.toObject(p)).to.eql({ ...baseline, sample, halo: 'pulse' });
         expect(pressed()).to.eql(samples.map((el) => String(el === button)));
       }
       await React.act(() => void (p.selected.value = 'standard'));
@@ -95,7 +98,7 @@ describe('BulletList specimen controls', () => {
         ...baseline,
         sample: 'markdown',
         selected: 'standard',
-        halo: 'ring',
+        halo: 'pulse',
       });
       const reset = buttons.find((el) => el.textContent === '(reset)');
       if (Is.nil(reset)) throw new Error('Missing reset control');

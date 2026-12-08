@@ -1,6 +1,6 @@
 import type { RingSpinner } from '../t.ts';
 
-export type RingSampleProps = Pick<RingSpinner.Props, 'theme' | 'arc' | 'diameter' | 'thickness'>;
+export type RingSampleProps = Pick<RingSpinner.Props, 'theme' | 'mode' | 'diameter' | 'thickness'>;
 export type RingView = 'standalone' | 'paint' | 'comparison';
 export type RingSample = RingView | 'track-only';
 

@@ -36,15 +36,15 @@ export declare namespace Bullet {
    */
   export namespace Halo {
     export type Props = {
-      /** Full track, with an activity arc in spin mode. Under reduced motion the arc does not rotate. */
-      mode: 'ring' | 'spin';
+      /** Full track, with motion determined by Ring. */
+      mode: t.RingSpinner.Mode;
       /** Defaults to reserve. Overlay leaves the dot's layout unchanged; the host provides clearance. */
       layout?: 'reserve' | 'overlay';
       /** 'thin' caps track and arc strokes at 2 CSS px. Omit for a stroke based on dot diameter. */
       weight?: 'thin';
       /** Distance in CSS pixels from the dot’s outer edge to the ring’s inner edge. Defaults by dot diameter. */
       gap?: t.Pixels;
-      /** Paint the full track. Omit for a subdued theme foreground. */
+      /** Track paint; defaults to full theme foreground in pulse and subdued foreground otherwise. */
       trackColor?: t.Color.AlphaInput;
     };
   }

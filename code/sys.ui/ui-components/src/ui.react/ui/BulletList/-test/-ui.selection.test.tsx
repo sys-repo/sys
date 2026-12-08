@@ -50,7 +50,7 @@ describe('BulletList controlled selection', () => {
         theme='Dark'
         items={[
           { id: 'idle' },
-          { id: 'working', halo: { mode: 'spin', trackColor: Color.YELLOW } },
+          { id: 'working', halo: { mode: 'pulse', trackColor: Color.YELLOW } },
         ]}
         selected='idle'
         onActivate={({ id }) => events.push(id)}
@@ -62,7 +62,7 @@ describe('BulletList controlled selection', () => {
     const track = halo.querySelector('[data-part="track"]');
     expect(track?.getAttribute('stroke')).to.eql(Color.YELLOW);
     expect(track?.getAttribute('stroke-width')).to.eql('2');
-    expect(halo.querySelector('[data-part="arc"]')).to.exist;
+    expect(halo.getAttribute('data-mode')).to.eql('pulse');
     expect(halo.ownerDocument.defaultView!.getComputedStyle(halo).position).to.eql('absolute');
     React.act(() => working.click());
     expect(events).to.eql(['working']);
