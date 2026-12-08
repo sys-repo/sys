@@ -1,11 +1,21 @@
 import type React from 'react';
 import { YamlObjectView } from '../../-dev/mod.ts';
-
 import { editorHosts } from '../../-spec.editorHosts.ts';
 import { observeDocumentPatches } from '../../-spec.observeDocumentPatches.ts';
 import { createUiRepo, Spec } from '../../-test.ui.ts';
-import { Crdt, css, D, Dev, LocalStorage, Obj, Signal, STORAGE_KEY, type t } from './common.ts';
 import { normalizeSourcePath } from '../u.ts';
+import {
+  Crdt,
+  css,
+  D,
+  Dev,
+  Dispose,
+  LocalStorage,
+  Obj,
+  Signal,
+  STORAGE_KEY,
+  type t,
+} from './common.ts';
 
 type P = t.YamlEditorProps;
 type Storage = Pick<P, 'theme' | 'debug' | 'path' | 'diagnostics'> & {
@@ -28,6 +38,7 @@ const defaults: Storage = {
   path: ['foo'],
   diagnostics: D.diagnostics,
   documentId: { visible: true, readOnly: false, urlKey: undefined },
+  footer: { visible: true, repo: true },
   editor: {
     margin: 0,
     minimap: false,
@@ -36,7 +47,6 @@ const defaults: Storage = {
     debounce: D.debounce,
     wordWrap: true,
   },
-  footer: { visible: true, repo: true },
 };
 
 /**
@@ -87,12 +97,10 @@ export function createDebugSignals() {
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
-      using setup = new DisposableStack();
-      setup.defer(Signal.effect(() => store.change(writePreferences)));
-      setup.defer(observeDocumentPatches(doc));
-
-      const resources = setup.move();
-      return () => resources.dispose();
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
+        defer(observeDocumentPatches(doc));
+      }).dispose;
     },
   });
 

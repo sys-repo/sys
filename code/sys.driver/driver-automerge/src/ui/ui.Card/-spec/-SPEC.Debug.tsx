@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { createUiRepo, Spec } from '../../-test.ui.ts';
-import { Color, css, D, Dev, Is, LocalStorage, Obj, Signal, type t } from './common.ts';
+import { Color, css, D, Dev, Dispose, Is, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 type P = t.CardProps;
 type Storage = Pick<P, 'theme' | 'debug'> & { textbox?: string };
@@ -42,24 +42,23 @@ export async function createDebugSignals() {
   const { attach } = Spec.attachments({
     shared() {
       // The shared lifetime owns two independent dependency sets.
-      using effects = new DisposableStack();
-      effects.defer(Signal.effect(() => {
-        store.change((d) => {
-          d.theme = p.theme.value;
-          d.debug = p.debug.value;
-          d.textbox = p.textbox.value;
-        });
-      }));
-      effects.defer(Signal.effect(() => {
-        const events = p.doc.value?.events();
-        if (Is.nil(events)) return;
-        events.$.subscribe(() => p.redraw.value++);
-        return () => events.dispose();
-      }));
-      const owned = effects.move();
-      return () => owned.dispose();
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
+        defer(Signal.effect(() => {
+          const events = p.doc.value?.events();
+          if (Is.nil(events)) return;
+          events.$.subscribe(() => p.redraw.value++);
+          return () => events.dispose();
+        }));
+      }).dispose;
     },
   });
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.textbox = p.textbox.value;
+  }
 
   function listen() {
     Signal.listen(props);

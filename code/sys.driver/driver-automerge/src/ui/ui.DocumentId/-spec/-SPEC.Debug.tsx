@@ -2,7 +2,19 @@ import React from 'react';
 
 import { spawnUiRepoWorker, Spec } from '../../-test.ui.ts';
 import { Repo } from '../../ui.Repo/mod.ts';
-import { css, D, Dev, Is, LocalStorage, Obj, Rx, Signal, STORAGE_KEY, type t } from './common.ts';
+import {
+  css,
+  D,
+  Dev,
+  Dispose,
+  Is,
+  LocalStorage,
+  Obj,
+  Rx,
+  Signal,
+  STORAGE_KEY,
+  type t,
+} from './common.ts';
 
 type Doc = { count?: number };
 type P = t.DocumentId.Props;
@@ -74,41 +86,41 @@ export async function createDebugSignals() {
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
-      using effects = new DisposableStack();
-      effects.defer(Signal.effect(() => {
-        store.change((d) => {
-          d.theme = p.theme.value;
-          d.label = p.label.value;
-          d.placeholder = p.placeholder.value;
-          d.autoFocus = p.autoFocus.value;
-          d.passRepo = p.passRepo.value;
-          d.enabled = p.enabled.value;
-          d.readOnly = p.readOnly.value;
-          d.controlled = p.controlled.value;
-          d.storageKey = p.storageKey.value;
-
-          const url = p.url.value;
-          d.url = Is.func(url) ? 'ƒ' : url;
-          d.urlKey = p.urlKey.value;
-        });
-      }));
-      effects.defer(Signal.effect(() => {
-        const doc = p.doc.value;
-        if (Is.nil(doc)) return;
-
-        using observer = new DisposableStack();
-        const events = doc.events();
-        // Unsubscribe before completing the event lease: debounce flushes on completion.
-        observer.defer(() => events.dispose());
-        const sub = events.$.pipe(Rx.debounceTime(50)).subscribe(redraw);
-        observer.defer(() => sub.unsubscribe());
-        const owned = observer.move();
-        return () => owned.dispose();
-      }));
-      const owned = effects.move();
-      return () => owned.dispose();
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
+        defer(Signal.effect(observeDocument));
+      }).dispose;
     },
   });
+
+  function writePreferences(d: Storage) {
+    d.theme = p.theme.value;
+    d.label = p.label.value;
+    d.placeholder = p.placeholder.value;
+    d.autoFocus = p.autoFocus.value;
+    d.passRepo = p.passRepo.value;
+    d.enabled = p.enabled.value;
+    d.readOnly = p.readOnly.value;
+    d.controlled = p.controlled.value;
+    d.storageKey = p.storageKey.value;
+
+    const url = p.url.value;
+    d.url = Is.func(url) ? 'ƒ' : url;
+    d.urlKey = p.urlKey.value;
+  }
+
+  function observeDocument() {
+    const doc = p.doc.value;
+    if (Is.nil(doc)) return;
+
+    return Dispose.stackWith((defer) => {
+      const events = doc.events();
+      defer(() => events.dispose());
+      // Unsubscribe first so completing the event lease cannot flush a pending redraw.
+      const sub = events.$.pipe(Rx.debounceTime(50)).subscribe(redraw);
+      defer(() => sub.unsubscribe());
+    }).dispose;
+  }
 
   function listen() {
     Signal.listen(props, true);

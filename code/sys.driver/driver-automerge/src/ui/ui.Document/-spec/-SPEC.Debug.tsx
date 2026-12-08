@@ -6,6 +6,7 @@ import {
   css,
   D,
   Dev,
+  Dispose,
   LocalStorage,
   Obj,
   Rx,
@@ -48,23 +49,22 @@ export async function createDebugSignals() {
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
-      using effects = new DisposableStack();
-      effects.defer(Signal.effect(() => {
-        store.change((d) => {
-          d.theme = p.theme.value;
-          d.debug = p.debug.value;
-        });
-      }));
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
 
-      const events = repo.events();
-      // Unsubscribe before completing the event lease: debounce flushes on completion.
-      effects.defer(() => events.dispose());
-      const sub = events.$.pipe(Rx.debounceTime(100)).subscribe(redraw);
-      effects.defer(() => sub.unsubscribe());
-      const owned = effects.move();
-      return () => owned.dispose();
+        const events = repo.events();
+        defer(() => events.dispose());
+        // Unsubscribe first so completing the event lease cannot flush a pending redraw.
+        const sub = events.$.pipe(Rx.debounceTime(100)).subscribe(redraw);
+        defer(() => sub.unsubscribe());
+      }).dispose;
     },
   });
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+  }
 
   function listen() {
     Signal.listen(props);

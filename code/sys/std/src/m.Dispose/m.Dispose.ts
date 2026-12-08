@@ -3,7 +3,7 @@ import type { t } from './common.ts';
 import { done } from './u.done.ts';
 import { lifecycle, lifecycleAsync, toLifecycle } from './u.lifecycle.ts';
 import { omitDispose } from './u.omitDispose.ts';
-import { stack } from './u.stack.ts';
+import { stack, stackWith } from './u.stack.ts';
 import { until } from './u.until.ts';
 import { abortable } from './u.abortable.ts';
 
@@ -18,6 +18,7 @@ export const Dispose: t.Dispose.Lib = Object.freeze({
   until,
 
   stack,
+  stackWith,
   abortable,
   lifecycle,
   lifecycleAsync,

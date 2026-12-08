@@ -12,6 +12,7 @@ import {
   css,
   D,
   Dev,
+  Dispose,
   EditorFolding,
   LocalStorage,
   Obj,
@@ -69,18 +70,16 @@ export async function createDebugSignals() {
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
-      using setup = new DisposableStack();
-      setup.defer(Signal.effect(() => store.change(writePreferences)));
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
 
-      const logger = log$
-        .pipe(Rx.filter(() => !!p.logEventBus.value))
-        .subscribe((e) => console.info(`💦 [bus]:`, e));
-      setup.defer(() => logger.unsubscribe());
+        const logger = log$
+          .pipe(Rx.filter(() => !!p.logEventBus.value))
+          .subscribe((e) => console.info(`💦 [bus]:`, e));
+        defer(() => logger.unsubscribe());
 
-      setup.defer(observeDocumentPatches(p.doc));
-
-      const resources = setup.move();
-      return () => resources.dispose();
+        defer(observeDocumentPatches(p.doc));
+      }).dispose;
     },
   });
 

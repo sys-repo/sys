@@ -1,6 +1,17 @@
 import React from 'react';
 import { Spec } from '../../-test.ui.ts';
-import { Color, css, D, Dev, Keyboard, LocalStorage, Obj, Signal, type t } from './common.ts';
+import {
+  Color,
+  css,
+  D,
+  Dev,
+  Dispose,
+  Keyboard,
+  LocalStorage,
+  Obj,
+  Signal,
+  type t,
+} from './common.ts';
 
 type Storage = {
   debug?: boolean;
@@ -49,28 +60,29 @@ export async function createDebugSignals() {
   const attached = new Set<DebugSignals>();
   const { attach } = Spec.attachments({
     shared() {
-      using setup = new DisposableStack();
-      setup.defer(Signal.effect(() => {
-        store.change((d) => {
-          d.theme = p.theme.value;
-          d.debug = p.debug.value;
-          d.textSubject = p.textSubject.value;
-          d.textFooter = p.textFooter.value;
-          d.overflow = p.overflow.value;
-          d.maxLines = p.maxLines.value;
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
+
+        const escape = Keyboard.on('Escape', (e) => {
+          if (e.event.stage !== 'Down' || e.event.code !== 'Escape') return;
+          const footer = escapeTarget(attached);
+          if (!footer) return;
+          footer.focus();
+          e.consume();
         });
-      }));
-      setup.use(Keyboard.on('Escape', (e) => {
-        if (e.event.stage !== 'Down' || e.event.code !== 'Escape') return;
-        const footer = escapeTarget(attached);
-        if (!footer) return;
-        footer.focus();
-        e.consume();
-      }));
-      const resources = setup.move();
-      return () => resources.dispose();
+        defer(() => escape.dispose());
+      }).dispose;
     },
   });
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.textSubject = p.textSubject.value;
+    draft.textFooter = p.textFooter.value;
+    draft.overflow = p.overflow.value;
+    draft.maxLines = p.maxLines.value;
+  }
 
   function host(ctx: t.DevCtx) {
     let debug = hosts.get(ctx);

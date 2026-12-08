@@ -6,8 +6,15 @@ import type { t } from './common.ts';
 export declare namespace Dispose {
   /** Cleanup owners, lifecycle signals, and disposal authority projections. */
   export type Lib = {
-    /** Create a synchronous callback stack without requiring native disposal built-ins. */
+    /** Create an empty synchronous cleanup stack without requiring native disposal built-ins. */
     stack(): Stack;
+
+    /**
+     * Run synchronous setup and return a stack the caller owns and must dispose.
+     * If setup throws, run registered cleanups in reverse order and rethrow the original value.
+     * If rollback also throws, throw an `AggregateError` with the setup failure first.
+     */
+    stackWith(setup: (defer: Stack['defer']) => undefined): Stack;
 
     /** Create a synchronous lifecycle whose disposal also aborts its signal. */
     abortable(until?: t.UntilInput): t.Abortable;

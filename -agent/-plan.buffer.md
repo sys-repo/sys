@@ -130,11 +130,23 @@ ui-template-maintenance.plan.md
 - [x] 32af16902 fix(ui-components): bind tree, Vimeo, and Markdown help specimen effects to attachments
 - [x] 4c5e626b4 fix(ui-components): bind webfont and CSS specimen effects to attachments
 - [x] 6039ece20 fix(ui-components): bind pointer, size observer, and schedule specimen effects to attachments
-- [ ] docs(tmpl): inventory UI specimen lifecycle follow-ons across other sys packages
-- [ ] fix(ui): bind Files.InfoPanel specimen effects to attachments
-- [ ] fix(ui): bind Files.InfoPanel.Config specimen effects to attachments
-- [ ] fix(ui-dev): retire the MySample keyboard subscription with its attachment
-- [ ] docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
+- [x] 1c545d351 docs(tmpl): inventory UI specimen lifecycle follow-ons across other sys packages
+- [x] 831f7a77d fix(ui): bind Files.InfoPanel specimen effects to attachments
+- [x] aef5d349b fix(ui): bind Files.InfoPanel.Config specimen effects to attachments
+- [x] 3c99955c8 fix(ui-dev): retire the MySample keyboard subscription with its attachment
+- [x] 74f77a140 docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
+- [x] 8cc6f3234 fix(driver-automerge): bind Repo, Layout, and Binary specimen effects to attachments
+- [x] 41f441995 fix(driver-automerge): retire Card specimen effects and its document observer
+- [x] 758dc9130 fix(driver-automerge): retire worker Repo, Document, and Document.Id specimen
+- [x] 67ced822c fix(driver-monaco): bind MonacoEditor, YamlEditor.Footer, and Notes specimen effects to attachments
+- [x] 86ece3ee4 test(driver-monaco): verify the browser guard and shared YAML cursor observer lifetime
+- [x] 3446489c3 fix(driver-monaco): retire Prompt specimen effects and its shared Escape handler
+- [x] 087f271a9 fix(driver-monaco): retire CRDT binding and YamlEditor specimen observers
+- [x] 22f8a94bf fix(driver-monaco): route CRDT create links to their originating editor model
+- [x] e1d9c5031 fix(driver-monaco): retire Sample specimen effects and stale layout callbacks
+- [x] db41f06e5 fix(driver-prosemirror): bind TextEditor and TextPanel specimen effects to attachments
+- [ ] fix(driver-specimens): replace native disposal stacks in Automerge and Monaco browser specimens
+- [ ] fix(driver-stripe): bind PaymentElement specimen effects to attachments
 
 
 
