@@ -72,7 +72,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = (props) => {
   };
 
   const elCloseButton = (
-    <Buttons.Icons.Tools
+    <Buttons.Icons.Close
       theme={theme.name}
       style={{ Absolute: [7, 8, null, null] }}
       size={18}

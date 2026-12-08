@@ -9,11 +9,11 @@ export declare namespace ButtonsIcons {
   /** Public runtime surface. */
   export type Lib = {
     readonly Close: C;
+    readonly Tick: C;
     readonly Face: C;
     readonly MicOn: C;
     readonly MicOff: C;
     readonly Settings: C;
-    readonly Tools: C;
   };
 
   /** Icon button props. */
