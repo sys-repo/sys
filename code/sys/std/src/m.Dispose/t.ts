@@ -1,30 +1,14 @@
 import type { t } from './common.ts';
 
-/** Type contracts for observable disposal lifecycle helpers. */
+/**
+ * Type contracts for disposal helpers.
+ */
 export declare namespace Dispose {
-  /** Bounded capture of cancellation-input containers, retaining live leaf identities. */
-  export namespace Snapshot {
-    /** Synchronous server-runtime capture; invalid inputs throw `TypeError('Invalid UntilInput')`. */
-    export type Lib = {
-      /**
-       * Copy and freeze containers (256 nodes / 32 array levels); never subscribe or dispose.
-       * Throws a fixed-message TypeError: admission refusal has no own `cause`; exceptions from
-       * capture are retained by identity in an own `cause`, even when the thrown value is undefined.
-       */
-      readonly until: (input?: unknown) => Until;
-    };
-
-    /** Recursively readonly containers, not frozen leaves or captured cancellation state. */
-    export type Until = Exclude<t.UntilInput, readonly unknown[]> | readonly Until[];
-  }
-
-  /** Opt-in Deno/Node surface; the universal runtime does not expose Snapshot. */
-  export namespace Server {
-    export type Lib = Dispose.Lib & { readonly Snapshot: Dispose.Snapshot.Lib };
-  }
-
-  /** Lifecycle factories, signals, and authority-preserving or authority-free projections. */
+  /** Cleanup owners, lifecycle signals, and disposal authority projections. */
   export type Lib = {
+    /** Create a synchronous callback stack without requiring native disposal built-ins. */
+    stack(): Stack;
+
     /** Create a synchronous lifecycle whose disposal also aborts its signal. */
     abortable(until?: t.UntilInput): t.Abortable;
 
@@ -51,6 +35,49 @@ export declare namespace Dispose {
     /** Remove direct and protocol disposal authority while preserving the observable projection. */
     omitDispose<T extends t.Lifecycle | t.LifecycleAsync>(obj: T): t.OmitDisposable<T>;
   };
+
+  /** An explicit, synchronous owner of cleanup callbacks. */
+  export type Stack = {
+    /** Whether disposal has begun, including while callbacks are running. */
+    readonly disposed: boolean;
+
+    /**
+     * Register synchronous cleanup; throws `ReferenceError` if disposal has begun.
+     * Return values are ignored; `dispose()` reports only synchronous throws.
+     */
+    defer(callback: () => void): void;
+
+    /**
+     * Attempt every callback in reverse registration order, once. Rethrow a lone failure unchanged;
+     * multiple failures are reported in `AggregateError.errors` in callback execution order.
+     */
+    dispose(): void;
+  };
+
+  /**
+   * Bounded capture of cancellation-input containers, retaining live leaf identities.
+   */
+  export namespace Snapshot {
+    /** Synchronous server-runtime capture; invalid inputs throw `TypeError('Invalid UntilInput')`. */
+    export type Lib = {
+      /**
+       * Copy and freeze containers (256 nodes / 32 array levels); never subscribe or dispose.
+       * Throws a fixed-message TypeError: admission refusal has no own `cause`; exceptions from
+       * capture are retained by identity in an own `cause`, even when the thrown value is undefined.
+       */
+      readonly until: (input?: unknown) => Until;
+    };
+
+    /** Recursively readonly containers, not frozen leaves or captured cancellation state. */
+    export type Until = Exclude<t.UntilInput, readonly unknown[]> | readonly Until[];
+  }
+
+  /**
+   * Opt-in Deno/Node surface; the universal runtime does not expose Snapshot.
+   */
+  export namespace Server {
+    export type Lib = Dispose.Lib & { readonly Snapshot: Dispose.Snapshot.Lib };
+  }
 }
 
 /** Cleanup callback invoked by an asynchronous lifecycle owner. */
