@@ -28,7 +28,7 @@ event-view.plan.md
 - [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
 - [x] 3a4410398 refactor(tmpl): supply Dev from the generated package UI test barrel
 - [x] 0f80bc5d2 refactor(specimens): source Dev from package UI test barrels
-- [x] 28b3ff3b4  refactor(passkey): retain callback occurrences in the pure specimen
+- [x] 28b3ff3b4 refactor(passkey): retain callback occurrences in the pure specimen
 - [x] 55991a168 refactor(ui-components): rename the EventView scaffold to EventsView
 - [x] 80c40cc79 refactor(tmpl): drop the unused DEFAULTS alias from UI scaffolds
 - [x] 5bce8faaa feat(ui-components): add Anchor.Button for inline actions
@@ -39,12 +39,16 @@ event-view.plan.md
 - [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
 - [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
 - [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
-- [x] 6b4495efe  refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [x] 6b4495efe refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
 - [x] a5f30a6d3 fix(ui-components): strengthen the shared settled focus outline
 - [x] 79db0d8e9 feat(ui-components): show KeyValue root focus and allow arrow entry without a current row
-- [ ] fix(ui-components): inherit the shared stroke style in compact focus outlines
-- [ ] fix(ui-components): preserve link focus outlines in truncated KeyValue cells
+- [x] 27329fc85 fix(ui-components): inherit the shared stroke style in compact focus outlines
+- [x] 85fef99fb fix(ui-components): preserve link focus outlines in truncated KeyValue cells
+- [x] 1f775e15e fix(ui-components): resolve compact focus outlines in the control's inline direction
+- [ ] feat(ui-components): add Button.Copy with confirmed clipboard feedback
+- [ ] feat(ui-components): add Button.Disclosure for controlled icon-only disclosure
 - [ ] refactor(ui-components): show expanded EventsView history at full width
+- [ ] feat(ui-components): copy and inspect individual EventsView occurrences
 - [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
 

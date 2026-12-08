@@ -1,4 +1,5 @@
 import React from 'react';
+import { Spec } from '../../-test.ui.ts';
 import { readRuntimeConfig } from './-u.runtimeSession.ts';
 import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
 
@@ -30,11 +31,13 @@ export async function createDebugSignals() {
     loadSession: s(snap.loadSession),
   };
   const p = props;
-  const api = {
-    props,
-    listen,
-    reset,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      return Signal.effect(() => store.change(writePreferences));
+    },
+  });
+
+  return { props, attach, listen, reset };
 
   function listen() {
     Signal.listen(props, true);
@@ -44,15 +47,11 @@ export async function createDebugSignals() {
     Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.loadSession = p.loadSession.value;
-    });
-  });
-
-  return api;
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.loadSession = p.loadSession.value;
+  }
 }
 
 const Styles = {
