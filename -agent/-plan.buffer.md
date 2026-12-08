@@ -11,7 +11,6 @@ dispose-stack.plan.md
 - [x] b0714eacd fix(ui-dev): use Dispose.stack for specimen attachment lifetimes
 
 
-
 @sys.ui-components
 bullet-halo.plan.md
 - [x] d92b3bb33 feat(ui-components): add selected color samples to the Bullet specimen
@@ -21,8 +20,8 @@ bullet-halo.plan.md
 - [x] d4016c961  feat(ui-components): add Dev.DebugPanel.Caption for grouped controls
 - [x] c1d0c6478 feat(ui-components): add ring and spin halos to Bullet and its specimen
 - [x] 6bd943e17 feat(ui-components): add overlay layout for Bullet halos
-- [ ] feat(ui-components): support per-item marker halos in BulletList
-- [ ] feat(ui-components): add Dev.DebugPanel.Title for specimen section headings
+- [x] a25c04824 feat(ui-components): support per-item marker halos in BulletList
+- [x] 7d2c79829 feat(ui-components): add Dev.DebugPanel.Title for specimen section headings
 
 
 @sys.workspace
