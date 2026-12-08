@@ -24,13 +24,20 @@ export type SpecAttachmentsOptions = {
 /** Factory-local ownership; contexts and other factories remain independent. */
 export type SpecAttachments = {
   /**
-   * Replace this owner's attachment to ctx. Closed/missing admission returns a retired handle
-   * without acquisition or replacement. Retirement observes reset and context disposal.
-   * Synchronous same-owner reentry during shared acquisition throws before acquiring anything.
-   * Initial setup failure retires the candidate and preserves its thrown value, not prior writes.
-   * Running callbacks/async work are not cancelled; later reactive errors do not retire attachments.
-   * Dependency release and failed effect-run lifetimes retain Signal's exception-safety limits.
-   * External retirement follows normalized delivery, not upstream bridge teardown; no replay is added.
+   * Replace this owner's attachment to `ctx`. If `ctx.is.attachable` is not true, return a
+   * retired handle without acquiring resources or replacing the current attachment.
+   *
+   * **Setup.** Reentering this owner during shared effect acquisition throws before acquisition.
+   * If setup throws, retire the candidate and rethrow the original value even if cleanup fails.
+   * Subject writes already made are not rolled back.
+   *
+   * **Retirement.** Reset or context disposal retires the attachment. Unsubscribe first, dispose
+   * local effects, dispose shared effects on last detach, then notify completion. Each step is
+   * attempted even if an earlier step throws. External disposal follows the context's disposal
+   * notification, not upstream teardown; notifications are not replayed.
+   *
+   * Retirement does not cancel running callbacks or async work. Later reactive errors do not
+   * retire the attachment; dependency cleanup for a failed effect run remains Signal's responsibility.
    */
   attach<T extends O = O>(ctx: t.DevCtx, args: SpecAttachmentArgs<T>): t.Lifecycle;
 };

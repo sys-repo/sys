@@ -4,6 +4,26 @@ import { Harness } from '../../mod.ts';
 
 /** Real contexts/controllers; owner behavior is independent of generated specimen policy. */
 describe('Spec.attachments', () => {
+  it('without native DisposableStack → register a renderer, retire, and register its successor', async () => {
+    using host = await fixture();
+    const baseline = host.subscriptions;
+    const owner = Spec.attachments();
+    const key = 'DisposableStack';
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    // Change the global only across synchronous calls; restore it before yielding.
+    try {
+      expect(Reflect.deleteProperty(globalThis, key)).to.eql(true);
+      for (const render of [() => null, () => null]) {
+        using life = owner.attach(host.ctx, { subject: { render } });
+        expect(host.ctx.toObject().props.subject.renderer?.fn).to.equal(render);
+        life.dispose();
+        expect(host.subscriptions).to.eql(baseline);
+      }
+    } finally {
+      if (original) Object.defineProperty(globalThis, key, original);
+    }
+  });
+
   it('unused owner and closed admission → no acquisition or subject writes', async () => {
     using host = await fixture();
     const calls: string[] = [];
@@ -733,6 +753,22 @@ describe('Spec.attachments', () => {
     });
     expect(calls).to.eql({ shared: 2, a: 2, b: 1 });
     expect(retry.disposed).to.eql(false);
+  });
+
+  it('wiring cleanup throws → retire local and shared effects before publishing completion', async () => {
+    using host = await fixture();
+    const calls: string[] = [];
+    const dispose$ = new Rx.Observable<t.DisposeEvent>(() => () => {
+      calls.push('wiring');
+      throw new Error('unsubscribe failed');
+    });
+    const ctx = forwardContext(host.ctx, dispose$);
+    const owner = Spec.attachments({ shared: () => () => void calls.push('shared') });
+    using life = owner.attach(ctx, { effects: [() => () => void calls.push('local')] });
+    life.dispose$.subscribe(() => calls.push('completion'));
+
+    expect(() => life.dispose()).to.throw(/unsubscribe failed/);
+    expect(calls).to.eql(['wiring', 'local', 'shared', 'completion']);
   });
 
   it('setup and subscription cleanup both throw → initiating failure wins, resources are attempted', async () => {

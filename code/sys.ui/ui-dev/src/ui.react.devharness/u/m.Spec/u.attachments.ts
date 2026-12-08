@@ -1,4 +1,4 @@
-import { Is, Rx, Signal, type t } from '../common.ts';
+import { Dispose, Is, Rx, Signal, type t } from '../common.ts';
 import { BusEvents } from '../m.Bus/Bus.Events.ts';
 
 type Slot = { claim?: t.Lifecycle; incumbent?: t.Lifecycle };
@@ -27,8 +27,7 @@ export const attachments: t.SpecLib['attachments'] = (options = {}) => {
     let previousClaim = slot.claim;
     const completion = Rx.lifecycle();
     const effects = Signal.listeners();
-    // Own wiring separately: release it before effects and completion publication.
-    const subscriptions = new DisposableStack();
+    const subscriptions = Dispose.stack();
     let retired = false;
     let committed = false;
     let group: Shared | undefined;
@@ -54,13 +53,13 @@ export const attachments: t.SpecLib['attachments'] = (options = {}) => {
         last = released;
         if (generation === released) generation = undefined;
       }
-      // Detach ownership first: teardown may attach a successor to this very context.
-      // Native stack disposal attempts each resource; no general dependency-release claim.
-      using teardown = new DisposableStack();
+      // Ownership is clear before callbacks can reattach. Unwire first; notify completion last.
+      const teardown = Dispose.stack();
       teardown.defer(() => completion.dispose(reason));
       if (last) teardown.defer(() => last.effects.dispose());
       teardown.defer(() => effects.dispose());
       teardown.defer(() => subscriptions.dispose());
+      teardown.dispose();
     };
     const life: t.Lifecycle = {
       get disposed() {
