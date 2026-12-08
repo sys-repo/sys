@@ -1,5 +1,3 @@
-
-
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -9,29 +7,22 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 @sys.std
 dispose-stack.plan.md
-- [ ] feat(std): add a synchronous disposal stack
-- [ ] fix(ui-dev): use Dispose.stack for specimen attachment lifetimes
+- [x] d113e0db8 feat(std): add a synchronous disposal stack
+- [x] b0714eacd fix(ui-dev): use Dispose.stack for specimen attachment lifetimes
 
-
-@sys.ui-components
-spinners-ring.plan.md
-- [x] 67051a657 refactor(ui-components)!: rename Spinners.Circular size to diameter
-- [x] 12ff90169 chore(ui-components): scaffold the ring spinner module
-- [x] 6d009914d feat(ui-components): add Dev.Caption
-- [x] f8357b5ce refactor(ui-components): use Dev.Caption in specimen comparisons
-- [x] 398522ac4 fix(ui-components): mute Dev.Caption by default
-- [x] 4e29bf707 docs(tmpl): distinguish shared preferences from per-opening specimen controls
-- [x] 6365d535a feat(ui-components): add Spinners.Ring for indeterminate activity
 
 
 @sys.ui-components
 bullet-halo.plan.md
 - [x] d92b3bb33 feat(ui-components): add selected color samples to the Bullet specimen
 - [x] [spinners-ring.plan.md](./spinners-ring.plan.md)
-- [ ] refactor(ui-components): clean up the Bullet API
-- [ ] refactor(ui-components)!: migrate Bullet callers and remove legacy sizing and paint props
-- [ ] feat(ui-components): add an optional ring or spinning halo to Bullet
-- [ ] feat(ui-components): expose the halo control in the Bullet specimen
+- [x] a206b666b refactor(ui-components)!: clean up the Bullet API
+- [x] 9760a47c4 refactor(ui-components)!: migrate Bullet callers and remove legacy sizing and paint props
+- [x] d4016c961  feat(ui-components): add Dev.DebugPanel.Caption for grouped controls
+- [x] c1d0c6478 feat(ui-components): add ring and spin halos to Bullet and its specimen
+- [x] 6bd943e17 feat(ui-components): add overlay layout for Bullet halos
+- [ ] feat(ui-components): support per-item marker halos in BulletList
+- [ ] feat(ui-components): add Dev.DebugPanel.Title for specimen section headings
 
 
 @sys.workspace
