@@ -1,8 +1,8 @@
 import React from 'react';
 
 import { Crdt } from '@sys/driver-automerge/web';
-import { Lorem } from '../../-test.ui.ts';
-import { css, D, Dev, Is, LocalStorage, Obj, Signal, type t } from './common.ts';
+import { Lorem, Spec } from '../../-test.ui.ts';
+import { css, D, Dev, Dispose, Is, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 export type SampleDoc = { text?: string };
 type P = t.TextEditorProps;
@@ -60,36 +60,37 @@ export function createDebugSignals() {
     path: s<P['path']>(snap.path),
   };
   const p = props;
-  const api = {
-    props,
-    repo,
-    localstore: store,
-    listen() {
-      Signal.listen(props);
+  const { attach } = Spec.attachments({
+    shared() {
+      const effects = Dispose.stack();
+      try {
+        effects.defer(Signal.effect(() => store.change(writePreferences)));
+        effects.defer(Signal.effect((run) => {
+          p.doc.value?.events(run.life).$.subscribe(() => p.redraw.value++);
+        }));
+      } catch (error) {
+        effects.dispose();
+        throw error;
+      }
+      return effects.dispose;
     },
-  };
-
-  let events: t.Crdt.Events | undefined;
-  Signal.effect(() => {
-    const doc = p.doc.value;
-    events?.dispose();
-    events = doc?.events();
-    events?.$.subscribe(() => p.redraw.value++);
   });
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.debug = p.debug.value;
-      d.theme = p.theme.value;
-      d.autoFocus = p.autoFocus.value;
-      d.readOnly = p.readOnly.value;
-      d.scroll = p.scroll.value;
-      d.singleLine = p.singleLine.value;
-      d.path = p.path.value;
-    });
-  });
+  return { props, repo, localstore: store, listen, attach };
 
-  return api;
+  function listen() {
+    Signal.listen(props);
+  }
+
+  function writePreferences(draft: Storage) {
+    draft.debug = p.debug.value;
+    draft.theme = p.theme.value;
+    draft.autoFocus = p.autoFocus.value;
+    draft.readOnly = p.readOnly.value;
+    draft.scroll = p.scroll.value;
+    draft.singleLine = p.singleLine.value;
+    draft.path = p.path.value;
+  }
 }
 
 const Styles = {

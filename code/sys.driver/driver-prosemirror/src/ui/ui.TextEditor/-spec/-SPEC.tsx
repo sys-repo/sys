@@ -1,5 +1,5 @@
 import { DocumentId } from '@sys/driver-automerge/web/ui';
-import { Harness, Signal, Spec } from '../../-test.ui.ts';
+import { Harness, Spec } from '../../-test.ui.ts';
 
 import { D } from '../common.ts';
 import { TextEditor } from '../mod.ts';
@@ -9,6 +9,22 @@ export default Spec.describe(D.displayName, (e) => {
   const debug = createDebugSignals();
   const repo = debug.repo;
   const p = debug.props;
+
+  function Root() {
+    return (
+      <TextEditor
+        debug={p.debug.value}
+        theme={p.theme.value}
+        style={{ minHeight: 30 }}
+        doc={p.doc.value}
+        path={p.path.value}
+        autoFocus={p.autoFocus.value}
+        readOnly={p.readOnly.value}
+        scroll={p.scroll.value}
+        singleLine={p.singleLine.value}
+      />
+    );
+  }
 
   function DebugDocumentId() {
     const doc = p.doc;
@@ -28,45 +44,24 @@ export default Spec.describe(D.displayName, (e) => {
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
-    const updateSize = () => {
-      const scroll = p.scroll.value;
-      if (scroll) ctx.subject.size('fill');
-      else ctx.subject.size('fill-x', 100);
-      ctx.redraw();
-    };
-
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      updateSize();
+    const life = debug.attach(ctx, {
+      subject: { display: 'grid', render: () => <Root /> },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          if (p.scroll.value) ctx.subject.size('fill');
+          else ctx.subject.size('fill-x', 100);
+          ctx.redraw();
+        },
+      ],
     });
-
-    ctx.subject
-      .size('fill')
-      .display('grid')
-      .render(() => {
-        return (
-          <TextEditor
-            debug={p.debug.value}
-            theme={p.theme.value}
-            style={{ minHeight: 30 }}
-            doc={p.doc.value}
-            path={p.path.value}
-            autoFocus={p.autoFocus.value}
-            readOnly={p.readOnly.value}
-            scroll={p.scroll.value}
-            singleLine={p.singleLine.value}
-          />
-        );
-      });
+    if (life.disposed) return;
 
     ctx.debug.header
       .padding(0)
       .border(-0.1)
       .render(() => <DebugDocumentId />);
-
-    // Initialize:
-    updateSize();
   });
 
   e.it('ui:debug', (e) => {

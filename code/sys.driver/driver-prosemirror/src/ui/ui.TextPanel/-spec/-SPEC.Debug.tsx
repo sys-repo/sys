@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Crdt } from '@sys/driver-automerge/web';
+import { Spec } from '../../-test.ui.ts';
 import { css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 
 export type SampleDoc = { text?: string };
@@ -51,26 +52,26 @@ export function createDebugSignals() {
     path: s<P['path']>(snap.path),
   };
   const p = props;
-  const api = {
-    props,
-    repo,
-    listen() {
-      Signal.listen(props);
+  const { attach } = Spec.attachments({
+    shared() {
+      return Signal.effect(() => store.change(writePreferences));
     },
-  };
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.padding = p.padding.value;
-      d.label = p.label.value;
-      d.path = p.path.value;
-      d.scroll = p.scroll.value;
-    });
   });
 
-  return api;
+  return { props, repo, listen, attach };
+
+  function listen() {
+    Signal.listen(props);
+  }
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.padding = p.padding.value;
+    draft.label = p.label.value;
+    draft.path = p.path.value;
+    draft.scroll = p.scroll.value;
+  }
 }
 
 const Styles = {
