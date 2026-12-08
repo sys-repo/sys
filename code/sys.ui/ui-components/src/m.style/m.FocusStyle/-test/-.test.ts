@@ -141,6 +141,17 @@ describe('FocusStyle', () => {
     expect(Style.Dom.stylesheet().rules.length).to.eql(count);
   });
 
+  it('requires an outline declaration for forced colours', () => {
+    type ForcedColors = t.FocusStyle.Paint['forcedColors'];
+
+    // @ts-expect-error A fallback cannot omit the outline.
+    expectTypeOf({}).toMatchTypeOf<ForcedColors>();
+    // @ts-expect-error A shadow alone is not a forced-colours fallback.
+    expectTypeOf({ boxShadow: 'none' }).toMatchTypeOf<ForcedColors>();
+    // @ts-expect-error An explicitly undefined outline is not a declaration.
+    expectTypeOf({ outline: undefined }).toMatchTypeOf<ForcedColors>();
+  });
+
   it('isolates recipes differing only in forced-colour paint and preserves offset units', () => {
     const first = FocusStyle.compose({ paint: outline });
     const second = FocusStyle.compose({
@@ -242,8 +253,10 @@ describe('FocusStyle', () => {
     );
   });
 
-  it('binds ancestor entry/exit to the child animation as well as indicator visibility', () => {
-    const child = FocusStyle.compose({ paint: outline, via: '--run-focus' });
+  it('binds child animation and visibility even with a translucent settled stroke', () => {
+    const settled = { ...outline.settled, outline: `2px solid ${Color.alpha(Color.BLUE, 0.5)}` };
+    const paint = { ...outline, settled };
+    const child = FocusStyle.compose({ paint, via: '--run-focus' });
     expect(child.activation).to.eql({
       '--run-focus': 'none',
       '--run-focus-visible': 0,
@@ -257,7 +270,7 @@ describe('FocusStyle', () => {
     expect(base(child).animation).to.eql(
       '220ms ease-out 70ms 1 normal backwards running var(--sys-focus-animation)',
     );
-    expect(base(child)).to.include(outline.settled);
+    expect(base(child)).to.include(settled);
     expect(focus(child)).to.eql(undefined);
     const preferences = rules(child).filter((item) => item.rule.startsWith('@media'));
     expect(preferences.every((item) => item.selector === `.${child.class}`)).to.eql(true);
@@ -265,7 +278,7 @@ describe('FocusStyle', () => {
       outline: 'var(--sys-focus-forced-outline)',
       outlineOffset: 'var(--sys-focus-forced-offset)',
     });
-    const again = FocusStyle.compose({ paint: outline, via: '--run-focus' });
+    const again = FocusStyle.compose({ paint, via: '--run-focus' });
     expect(again).to.eql(child);
     const independent = FocusStyle.compose({ paint: halo, via: '--other-focus' });
     expect(independent.activation).to.have.property('--other-focus', 'none');

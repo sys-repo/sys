@@ -7,7 +7,8 @@
  * With `via`, an ancestor's native `:focus-visible` activates a separate indicator.
  *
  * Immediate arrival paint → 70ms hold → 220ms ease-out to ordinary settled paint.
- * Reduced motion skips arrival; forced colours uses the supplied static system-colour outline.
+ * Reduced motion skips arrival. Custom recipes must declare a visible outline in `forcedColors`,
+ * for example `2px solid Highlight`; a shadow alone is not a fallback.
  * Pass all indicator styling into `compose`, then apply its class directly. Recomposition
  * through `css(...)` cannot carry the final class's scoped preference rules.
  *
@@ -22,7 +23,8 @@
  *   base: { position: 'absolute', inset: 0, pointerEvents: 'none' },
  *   paint: {
  *     arrival: { outlineColor: 'blue' },
- *     settled: { outline: '2px solid currentColor', outlineOffset: '2px' },
+ *     // Dim the stroke colour, not the indicator element's opacity (reserved for activation).
+ *     settled: { outline: '2px solid rgb(0 0 255 / 55%)', outlineOffset: '2px' },
  *     forcedColors: { outline: '2px solid Highlight', outlineOffset: '2px' },
  *   },
  * });

@@ -17,6 +17,8 @@ export declare namespace FocusStyle {
      * Compose an indicator activated by an ancestor's native :focus-visible binding.
      * `via` names an application-owned custom property; reserve it and `${via}-visible`
      * for the returned activation declarations. Do not use the internal `--sys-focus-*` prefix.
+     * Do not set or animate the child indicator's `opacity`, including in pseudo-classes;
+     * the binding uses it for visibility. Dim the outline or shadow colour instead.
      */
     compose(input: Input & { via: `--${string}` }): Child;
     /**
@@ -50,8 +52,10 @@ export declare namespace FocusStyle {
     defaults?: { [key: `--${string}`]: string | number };
     arrival: Pick<t.Style.Props, 'outlineColor' | 'boxShadow'>;
     settled: Pick<t.Style.Props, 'outline' | 'outlineOffset' | 'boxShadow' | 'textDecoration'>;
-    /** A visible system-colour outline, not shadow alone; normal UA adjustment remains enabled. */
-    forcedColors: Pick<t.Style.Props, 'outline' | 'outlineOffset' | 'boxShadow'>;
+    /** Supply a visible system-colour outline; normal UA adjustment remains enabled. */
+    forcedColors: Pick<t.Style.Props, 'outlineOffset' | 'boxShadow'> & {
+      outline: NonNullable<t.Style.Props['outline']>;
+    };
   };
 
   /** Terminal presentation result, not a recomposable CSS fragment. */
