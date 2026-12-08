@@ -9,12 +9,12 @@ export default Spec.describe(D.name, (e) => {
   const p = debug.props;
 
   function Root() {
-    const { diameter, halo: mode, paint, theme } = Signal.toObject(p);
+    const { diameter, halo: mode, haloLayout: layout, paint, theme } = Signal.toObject(p);
     const palette = Color.theme(theme);
     const fill = visibleFill(paint, palette);
     const halo: t.Bullet.Props['halo'] = mode === 'solid'
-      ? { mode: 'ring', trackColor: fill ?? palette.fg }
-      : mode && { mode };
+      ? { mode: 'ring', layout, trackColor: fill ?? palette.fg }
+      : mode && { mode, layout };
     return <Bullet.UI theme={theme} dot={{ diameter, fill }} halo={halo} />;
   }
 

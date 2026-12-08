@@ -67,8 +67,15 @@ describe('Bullet specimen', () => {
     });
     await click('halo: solid');
     await expectMark({ theme: 'Light', dot: { fill: Color.GREEN }, halo: spin });
+    await click('halo: spin');
+    await click('halo.layout: (undefined) ← default: reserve');
+    await expectMark({ theme: 'Light', dot: { fill: Color.GREEN } });
+    await click('Yellow · spinning ring');
+    const layout = 'overlay' as const;
+    await expectMark({ theme: 'Light', dot: { fill: Color.YELLOW }, halo: { ...spin, layout } });
+    expect(createDebugSignals().props.haloLayout.value).to.eql(layout);
     await click('White · quiet ring');
-    await expectMark({ theme: 'Light', dot: { fill: Color.WHITE }, halo: ring });
+    await expectMark({ theme: 'Light', dot: { fill: Color.WHITE }, halo: { ...ring, layout } });
 
     await click('(reset)');
     await expectMark({ theme: 'Dark', dot: { fill: Color.BLUE } });

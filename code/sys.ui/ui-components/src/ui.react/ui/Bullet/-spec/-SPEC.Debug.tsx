@@ -6,7 +6,8 @@ import { type Paint, type ReferenceSample, referenceSamples, samples } from './-
 type Storage = {
   theme?: t.CommonTheme;
   diameter?: t.Pixels;
-  halo?: t.Bullet.Halo.Props['mode'] | 'solid';
+  halo?: ReferenceSample['halo'];
+  haloLayout?: t.Bullet.Halo.Props['layout'];
   paint?: Paint;
 };
 
@@ -42,6 +43,7 @@ export function createDebugSignals() {
     theme: s(snap.theme ?? initialStorage.theme),
     diameter: s(snap.diameter ?? snap.size),
     halo: s(snap.halo),
+    haloLayout: s(snap.haloLayout),
     paint: s(snap.paint ?? legacyPaint(snap)),
   };
   const p = props;
@@ -51,6 +53,7 @@ export function createDebugSignals() {
         d.theme = p.theme.value;
         d.diameter = p.diameter.value;
         d.halo = p.halo.value;
+        d.haloLayout = p.haloLayout.value;
         d.paint = p.paint.value;
         delete d.size;
         delete d.selected;
@@ -78,6 +81,7 @@ export function createDebugSignals() {
       p.theme.value = initialStorage.theme;
       p.diameter.value = undefined;
       p.halo.value = undefined;
+      p.haloLayout.value = undefined;
       p.paint.value = Color.BLUE;
     });
   }
@@ -118,6 +122,11 @@ export const Debug: React.FC<DebugProps> = (props) => {
         block
         label={() => `halo: ${v.halo ?? '(undefined) ← default: off'}`}
         onClick={() => Signal.cycle(p.halo, ['ring', 'solid', 'spin', undefined])}
+      />
+      <Dev.Button
+        block
+        label={() => `halo.layout: ${v.haloLayout ?? '(undefined) ← default: reserve'}`}
+        onClick={() => Signal.cycle(p.haloLayout, ['overlay', undefined])}
       />
 
       <hr />

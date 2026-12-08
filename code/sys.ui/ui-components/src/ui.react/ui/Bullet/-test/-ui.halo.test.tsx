@@ -16,7 +16,7 @@ describe('Bullet halo', () => {
             key={mode}
             theme={theme.name}
             dot={{ diameter: 8, fill, borderOpacity: 0 }}
-            halo={{ mode, gap: 6 }}
+            halo={{ mode, gap: 6, layout: mode === 'spin' ? 'reserve' : undefined }}
             style={{ width: 4, height: 5, minWidth: 0, minHeight: 0 }}
           />
         ))}
@@ -36,6 +36,21 @@ describe('Bullet halo', () => {
       expect(style(ring)).to.include({ pointerEvents: 'none', color: theme.fg });
       expect(arc?.getAttribute('stroke')).to.eql(root === active ? Color.GREEN : undefined);
     }
+  });
+
+  it('overlay → anchors the out-of-flow ring to the dot, not its padded root', async () => {
+    const slot = { width: '0.5em', height: '0.5em', paddingLeft: 4 } as const;
+    using res = await TestReact.render(
+      <Bullet.UI style={slot} halo={{ mode: 'spin', layout: 'overlay' }} />,
+    );
+    const root = res.container.firstElementChild!;
+    expect(style(root)).to.include(slot);
+    expect(style(root).minWidth).to.eql(undefined);
+    expect(style(root).minHeight).to.eql(undefined);
+    const dot = root.querySelector('div')!;
+    expect(style(dot).position).to.eql('relative');
+    const ring = dot.querySelector('svg')!;
+    expect(style(ring)).to.include({ position: 'absolute', pointerEvents: 'none' });
   });
 
   it('compact dots keep a 3px stroke; larger haloes stop growing in weight', async () => {

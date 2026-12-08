@@ -14,9 +14,11 @@ export const samples: readonly Sample[] = [
   { id: 'Red', paint: Color.RED },
 ];
 
-export type ReferenceSample = Sample & { readonly halo: 'solid' | 'ring' };
+type HaloMode = t.Bullet.Halo.Props['mode'] | 'solid';
+export type ReferenceSample = Sample & { readonly halo: HaloMode };
 export const referenceSamples: readonly ReferenceSample[] = [
   { id: 'Green · solid ring', paint: Color.GREEN, halo: 'solid' },
+  { id: 'Yellow · spinning ring', paint: Color.YELLOW, halo: 'spin' },
   { id: 'White · quiet ring', paint: Color.WHITE, halo: 'ring' },
 ];
 

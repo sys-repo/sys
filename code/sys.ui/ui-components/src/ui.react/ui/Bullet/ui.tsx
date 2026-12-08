@@ -1,7 +1,14 @@
 import { RingSpinner } from '../Spinners.Ring/mod.ts';
-import { Color, css, D, Num, type t } from './common.ts';
+import { Color, css, D, Num, type t, useSizeObserver } from './common.ts';
 
+const borderWidth = 1;
 const layer = { gridArea: '1 / 1', placeSelf: 'center' } as const;
+const overlayLayer = {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+} as const;
 
 /** Paint a dot, with an optional decorative halo. */
 export const Bullet: t.FC<t.Bullet.Props> = (props) => {
@@ -11,25 +18,32 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
   const fill = dot?.fill ?? theme.bg;
   const borderOpacity = dot?.borderOpacity ?? D.borderOpacity[theme.name];
   const colorTransition = dot?.colorTransition ?? 0;
+  const overlay = halo?.layout === 'overlay';
+  const size = useSizeObserver<HTMLDivElement>();
+  // Measure the dot itself. Its symmetric border is outside the observed content box.
+  const center = overlay && size.ready
+    ? Math.max(size.width, size.height) + 2 * borderWidth
+    : diameter;
   const ring = halo && {
-    ...haloGeometry(diameter, halo.gap),
+    ...haloGeometry(center, halo.gap),
     arc: halo.mode === 'spin',
     arcColor: haloArcColor(fill, theme),
     trackColor: halo.trackColor,
   };
-  const outer = ring?.diameter ?? diameter;
+  const reserved = overlay ? undefined : ring;
+  const outer = reserved?.diameter ?? diameter;
 
   const styles = {
     base: css({
       Size: outer,
       position: 'relative',
       borderRadius: '50%',
-      backgroundColor: ring ? undefined : theme.bg,
+      backgroundColor: reserved ? undefined : theme.bg,
       display: 'grid',
     }),
-    // Caller styles size the root, but cannot shrink it below the ring.
-    floor: ring && { minWidth: outer, minHeight: outer },
-    ring: css(layer, { color: theme.fg, pointerEvents: 'none' }),
+    // Only a reserved halo can impose a footprint on the root.
+    floor: reserved && { minWidth: outer, minHeight: outer },
+    ring: css(overlay ? overlayLayer : layer, { color: theme.fg, pointerEvents: 'none' }),
     center: css(layer, {
       Size: diameter,
       display: 'grid',
@@ -37,18 +51,24 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
       backgroundColor: theme.bg,
     }),
     body: css({
+      position: overlay ? 'relative' : undefined,
       backgroundColor: fill,
       borderRadius: '50%',
-      border: `solid 1px ${Color.alpha(theme.fg, borderOpacity)}`,
+      border: `solid ${borderWidth}px ${Color.alpha(theme.fg, borderOpacity)}`,
       transition: colorTransition ? `background-color ${colorTransition}ms ease` : undefined,
     }),
   };
 
-  const body = <div className={styles.body.class} />;
+  const surround = ring && <RingSpinner.UI {...ring} style={styles.ring} />;
+  const body = (
+    <div ref={overlay ? size.ref : undefined} className={styles.body.class}>
+      {overlay && surround}
+    </div>
+  );
   return (
     <div className={css(styles.base, props.style, styles.floor).class}>
-      {ring && <RingSpinner.UI {...ring} style={styles.ring} />}
-      {ring ? <div className={styles.center.class}>{body}</div> : body}
+      {reserved && surround}
+      {reserved ? <div className={styles.center.class}>{body}</div> : body}
     </div>
   );
 };
