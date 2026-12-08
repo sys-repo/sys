@@ -6,20 +6,6 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 
-@sys.ui-components
-focus-style-contract.plan.md
-- [x] 69ddd8543 fix(ui-components): require a forced-colours outline and preserve child focus activation
-
-
-
-
-
-@sys.ui-components
-ring-pulse.plan.md
-- [x] f5299b201 feat(ui-components): add a pulsing ring mode for indeterminate activity
-
-
-
 
 
 @sys.ui-components
@@ -102,57 +88,6 @@ passkey-panel.plan.md
 - [ ] test(passkey): reduce specimen coverage to host-owned behavior
 
 
-@sys.tmpl
-ui-template-maintenance.plan.md
-- [x] 1d532c559 fix(std): close signal listener registration on disposal
-- [x] 19dc218dd fix(ui-dev): retire specimen attachments before reset publication
-- [x] e608035ff fix(ui-dev): close specimen admission during retirement
-- [x] fa683998e feat(ui-dev): own specimen attachment lifetimes
-- [x] 519b15ea8 fix(tmpl): correct UI scaffold lifecycle ownership
-- [x] 41db307d7 feat(ui-react): register stylesheet rules from React
-- [x] 917bd0922 fix(tmpl): preserve scoped-style appearance across themes
-- [x] 55d4cea12 fix(ui-components): isolate matching scoped styles without changing paint
-- [x] 1035f21b7 fix(ui-components): bind Label and Manuscript specimen effects to attachments
-- [x] f2a31856b fix(ui-components): bind ActionProbe specimen effects to attachments
-- [x] cf117701f fix(ui-components): bind Anchor specimen effects to attachments
-- [x] 6d4d9c028 fix(ui-components): bind Bullet and BulletList specimen effects to attachments
-- [x] 0f0c14660 fix(ui-components): bind Button family specimen effects to attachments
-- [x] bb8f0d129 fix(ui-components): bind Dist and Dist.Browser specimen effects to attachments
-- [x] c9b7087de fix(ui-components): bind Chip and Cropmarks specimen effects to attachments
-- [x] 15fcd8581 fix(ui-components): bind ErrorBoundary, FadeElement, and Http.Origin specimen effects to attachments
-- [x] f7759fb0a fix(ui-components): bind Icon.Swatches, IFrame, and Image.Svg specimen effects to attachments
-- [x] 9248652e4 fix(ui-components): bind KeyValue family and Layout.CenterColumn specimen effects to attachments
-- [x] 59fae6f31 fix(ui-components): bind RectGrid, SplitPane, Tabs, and TreeHost specimen effects to attachments
-- [x] df33406f9 fix(ui-components): bind AudioWaveform and Media.Config specimen effects to attachments
-- [x] 7f75f600b fix(ui-components): bind Media.Devices and Media.Recorder specimen effects to attachments
-- [x] 78740e2bb fix(ui-components): bind PlaybackDriver and Media.Video specimen effects to attachments
-- [x] 13c6bf5de fix(ui-components): bind ObjectView, Ownership, PathView, and video controls specimen effects to attachments
-- [x] fa15c1d1f fix(ui-components): bind video deck and element specimen effects to attachments
-- [x] 7cfb33b13 fix(ui-components): bind YouTube, Preload, and Prose specimen effects to attachments
-- [x] 358cdb877 fix(ui-components): bind Sheet, Slider, Spinners.Bar, and Splash specimen effects to attachments
-- [x] c77a41ccb fix(ui-components): bind Text.Ellipsize and Text.Input specimen effects to attachments
-- [x] 32af16902 fix(ui-components): bind tree, Vimeo, and Markdown help specimen effects to attachments
-- [x] 4c5e626b4 fix(ui-components): bind webfont and CSS specimen effects to attachments
-- [x] 6039ece20 fix(ui-components): bind pointer, size observer, and schedule specimen effects to attachments
-- [x] 1c545d351 docs(tmpl): inventory UI specimen lifecycle follow-ons across other sys packages
-- [x] 831f7a77d fix(ui): bind Files.InfoPanel specimen effects to attachments
-- [x] aef5d349b fix(ui): bind Files.InfoPanel.Config specimen effects to attachments
-- [x] 3c99955c8 fix(ui-dev): retire the MySample keyboard subscription with its attachment
-- [x] 74f77a140 docs(tmpl): inventory UI specimen lifecycle follow-ons across driver packages
-- [x] 8cc6f3234 fix(driver-automerge): bind Repo, Layout, and Binary specimen effects to attachments
-- [x] 41f441995 fix(driver-automerge): retire Card specimen effects and its document observer
-- [x] 758dc9130 fix(driver-automerge): retire worker Repo, Document, and Document.Id specimen
-- [x] 67ced822c fix(driver-monaco): bind MonacoEditor, YamlEditor.Footer, and Notes specimen effects to attachments
-- [x] 86ece3ee4 test(driver-monaco): verify the browser guard and shared YAML cursor observer lifetime
-- [x] 3446489c3 fix(driver-monaco): retire Prompt specimen effects and its shared Escape handler
-- [x] 087f271a9 fix(driver-monaco): retire CRDT binding and YamlEditor specimen observers
-- [x] 22f8a94bf fix(driver-monaco): route CRDT create links to their originating editor model
-- [x] e1d9c5031 fix(driver-monaco): retire Sample specimen effects and stale layout callbacks
-- [x] db41f06e5 fix(driver-prosemirror): bind TextEditor and TextPanel specimen effects to attachments
-- [ ] fix(driver-specimens): replace native disposal stacks in Automerge and Monaco browser specimens
-- [ ] fix(driver-stripe): bind PaymentElement specimen effects to attachments
-
-
 
 
 @sys
@@ -174,18 +109,6 @@ workspace-authority-discovery.plan.md
 2. workspace-chunking-and-ui-components-bundle.plan.md
 3. html-subresource-integrity.plan.md
 4. r2-public-delivery.plan.md
-
-
-@sys.workspace
-workspace-ci-closeout.plan.md
-- [x] 93dc483cc fix(workspace): skip implicit publish dry runs for private packages
-- [x] ec7925589 chore(tmpl): refresh repository template dependency snapshots
-- [x] f2a6c3bfb fix(sample.r2): finish delivery presentation without custom asset sources
-- [x] f50801189 style(tools): format Dist preview parity assertions
-- [x] 7c0a98d8b feat(testing): add scoped temporary-directory helper
-- [x] b27b10169 refactor(testing): organize server testing utilities and tests
-- [x] 7bd81cdf8 refactor(testing): establish semantic ownership of server helper contracts
-
 
 
 
