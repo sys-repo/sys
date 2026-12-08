@@ -13,10 +13,6 @@ export const SpecsComponents = {
   [`${ns}: Admonition`]: () => import('../ui.react/ui/Admonition/-spec/-SPEC.tsx'),
   [`${ns}: ActionProbe`]: () => import('../ui.react/ui/ActionProbe/-spec/-SPEC.tsx'),
 
-  [`${ns}: Button`]: () => import('../ui.react/ui/Button/-spec/-SPEC.tsx'),
-  [`${ns}: Buttons.Switch`]: () => import('../ui.react/ui/Buttons.Switch/-spec/-SPEC.tsx'),
-  [`${ns}: Buttons.Icons`]: () => import('../ui.react/ui/Buttons.Icons/-spec/-SPEC.tsx'),
-
   [`${ns}: Anchor`]: () => import('../ui.react/ui/Anchor/-spec/-SPEC.tsx'),
   [`${ns}: Chip`]: () => import('../ui.react/ui/Chip/-spec/-SPEC.tsx'),
   [`${ns}: KeyValue`]: () => import('../ui.react/ui/KeyValue/-spec/-SPEC.tsx'),
@@ -28,6 +24,11 @@ export const SpecsComponents = {
 
   [`${ns}: Bullet`]: () => import('../ui.react/ui/Bullet/-spec/-SPEC.tsx'),
   [`${ns}: BulletList`]: () => import('../ui.react/ui/BulletList/-spec/-SPEC.tsx'),
+
+  [`${ns}: Button`]: () => import('../ui.react/ui/Button/-spec/-SPEC.tsx'),
+  [`${ns}: Buttons.Switch`]: () => import('../ui.react/ui/Buttons.Switch/-spec/-SPEC.tsx'),
+  [`${ns}: Buttons.Icons`]: () => import('../ui.react/ui/Buttons.Icons/-spec/-SPEC.tsx'),
+
   [`${ns}: Cropmarks`]: () => import('../ui.react/ui/Cropmarks/-spec/-SPEC.tsx'),
   [`${ns}: ErrorBoundary`]: () => import('../ui.react/ui/ErrorBoundary/-spec/-SPEC.tsx'),
   [`${ns}: FadeElement`]: () => import('../ui.react/ui/FadeElement/-SPEC.tsx'),
