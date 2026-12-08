@@ -1,53 +1,25 @@
 import { Color, type t } from './common.ts';
 
-/** A specimen recipe remembers both paints while only one is visible. */
-export type Center = {
-  selected?: boolean;
-  filled?: boolean;
-  selectedColor?: t.Color.AlphaInput;
-  filledColor?: t.Color.AlphaInput;
-};
-type Sample = Readonly<Center & { id: string }>;
-
-export const plainSelected: Sample = { id: 'Selected', selected: true, filled: false };
-const selectedColors = [
-  ['Green', Color.GREEN],
-  ['Yellow', Color.YELLOW],
-  ['Red', Color.RED],
-] as const;
+/** Omit paint for an outline; muted paint follows the specimen theme. */
+export type Paint = t.Bullet.Dot.Props['fill'] | 'muted';
+type Sample = Readonly<{ id: string; paint: Paint }>;
 
 export const samples: readonly Sample[] = [
-  { id: 'Outline', selected: false, filled: false },
-  { id: 'Filled', selected: false, filled: true },
-  { id: 'Solid white', selected: false, filled: true, filledColor: Color.WHITE },
-  plainSelected,
-  ...selectedColors.map(([name, selectedColor]) => ({
-    id: `Selected · ${name}`,
-    selected: true,
-    filled: true,
-    filledColor: Color.WHITE,
-    selectedColor,
-  })),
+  { id: 'Outline', paint: undefined },
+  { id: 'Muted fill', paint: 'muted' },
+  { id: 'White', paint: Color.WHITE },
+  { id: 'Blue', paint: Color.BLUE },
+  { id: 'Green', paint: Color.GREEN },
+  { id: 'Yellow', paint: Color.YELLOW },
+  { id: 'Red', paint: Color.RED },
 ];
 
-// The supplied reference pair has a 10px center inside a 28px surround at image scale.
-export const referenceDiameter = 10;
-export const referenceSamples: readonly Sample[] = [
-  { id: 'Reference · Green', selected: true, selectedColor: Color.GREEN },
-  { id: 'Reference · White', filled: true, filledColor: Color.WHITE },
+export type ReferenceSample = Sample & { readonly halo: 'solid' | 'ring' };
+export const referenceSamples: readonly ReferenceSample[] = [
+  { id: 'Green · solid ring', paint: Color.GREEN, halo: 'solid' },
+  { id: 'White · quiet ring', paint: Color.WHITE, halo: 'ring' },
 ];
 
-export function visibleFill(center: Center, theme: t.Color.Theme): t.Bullet.Dot.Props['fill'] {
-  if (center.selected) return center.selectedColor ?? Color.BLUE;
-  if (center.filled) return center.filledColor ?? Color.alpha(theme.fg, 0.16);
-  return undefined;
-}
-
-/** Match visible paint, ignoring the selection color while the dot is unselected. */
-export function activeSampleId(center: Center) {
-  if (center.selected) {
-    return samples.find((s) => s.selected && s.selectedColor === center.selectedColor)?.id;
-  }
-  if (!center.filled) return 'Outline';
-  return center.filledColor === Color.WHITE ? 'Solid white' : 'Filled';
+export function visibleFill(paint: Paint, theme: t.Color.Theme): t.Bullet.Dot.Props['fill'] {
+  return paint === 'muted' ? Color.alpha(theme.fg, 0.16) : paint;
 }

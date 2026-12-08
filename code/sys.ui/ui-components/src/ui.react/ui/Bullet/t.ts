@@ -36,10 +36,12 @@ export declare namespace Bullet {
    */
   export namespace Halo {
     export type Props = {
-      /** Quiet track or track with an activity arc. The arc stays visible under reduced motion. */
+      /** Full track, with an activity arc in spin mode. The arc stays visible under reduced motion. */
       mode: 'ring' | 'spin';
       /** Radial clearance in CSS pixels. Omit for a size-based gap (4px on the default dot). */
       gap?: t.Pixels;
+      /** Paint the full track. Omit for a subdued theme foreground. */
+      trackColor?: t.Color.AlphaInput;
     };
   }
 }

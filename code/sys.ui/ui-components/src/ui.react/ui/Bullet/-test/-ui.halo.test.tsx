@@ -26,25 +26,30 @@ describe('Bullet halo', () => {
     for (const root of [quiet, active]) {
       const center = root.querySelector('div')!;
       const ring = root.querySelector('svg')!;
-      const track = ring.querySelector('[data-part="track"]')!;
       const arc = ring.querySelector('[data-part="arc"]');
-      const outer = Number(ring.getAttribute('width'));
-      const opening = 2 * Number(track.getAttribute('r')) -
-        Number(track.getAttribute('stroke-width'));
-
-      expect(opening).to.eql(8 + 2 * 6);
-      expect(style(root)).to.include({ minWidth: outer, minHeight: outer });
+      // 8px center + 6px clearance and 3px stroke on each side.
+      expect(ring.getAttribute('width')).to.eql('26');
+      expect(style(root)).to.include({ minWidth: 26, minHeight: 26 });
       expect(style(root).backgroundColor).to.eql(undefined);
       expect(style(center)).to.include({ width: 8, height: 8, backgroundColor: theme.bg });
       expect(style(center.firstElementChild!)).to.include({ backgroundColor: fill });
       expect(style(ring)).to.include({ pointerEvents: 'none', color: theme.fg });
       expect(arc?.getAttribute('stroke')).to.eql(root === active ? Color.GREEN : undefined);
     }
-    expect(style(active).minWidth).to.eql(style(quiet).minWidth);
   });
 
-  it('default, reference and large dots → preserve center size with a bounded gap and stroke', async () => {
-    for (const [diameter, gap, stroke] of [[8, 4, 3], [10, 5, 4], [64, 7, 5]]) {
+  it('compact dots keep a 3px stroke; larger haloes stop growing in weight', async () => {
+    // Dot diameter, radial gap, stroke (CSS px).
+    const sizes = [
+      [6, 3, 3],
+      [7, 3.5, 3],
+      [8, 4, 3],
+      [10, 5, 4],
+      [16, 6, 5],
+      [22, 7, 5],
+      [64, 7, 5],
+    ];
+    for (const [diameter, gap, stroke] of sizes) {
       using res = await TestReact.render(<Bullet.UI dot={{ diameter }} halo={{ mode: 'ring' }} />);
       const ring = res.container.querySelector('svg')!;
       const track = ring.querySelector('[data-part="track"]')!;
@@ -53,11 +58,18 @@ describe('Bullet halo', () => {
     }
   });
 
-  it('white center → foreground arc against the neutral track', async () => {
+  it('explicit track paint → full color independent of the contrasting white-dot arc', async () => {
     using res = await TestReact.render(
-      <Bullet.UI theme='Light' dot={{ fill: Color.WHITE }} halo={{ mode: 'spin' }} />,
+      <Bullet.UI
+        theme='Light'
+        dot={{ fill: Color.WHITE }}
+        halo={{ mode: 'spin', trackColor: Color.GREEN }}
+      />,
     );
+    const track = res.container.querySelector('[data-part="track"]')!;
     const arc = res.container.querySelector('[data-part="arc"]')!;
+    expect(track.getAttribute('stroke')).to.eql(Color.GREEN);
+    expect(Number(track.getAttribute('stroke-opacity') ?? 1)).to.eql(1);
     expect(arc.getAttribute('stroke')).to.eql(Color.theme('Light').fg);
   });
 });

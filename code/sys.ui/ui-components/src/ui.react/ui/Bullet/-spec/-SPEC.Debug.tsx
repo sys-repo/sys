@@ -1,20 +1,30 @@
 import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
-import {
-  activeSampleId,
-  type Center,
-  plainSelected,
-  referenceDiameter,
-  referenceSamples,
-  samples,
-} from './-samples.ts';
+import { type Paint, type ReferenceSample, referenceSamples, samples } from './-samples.ts';
 
-type Storage = Center & {
+type Storage = {
   theme?: t.CommonTheme;
-  size?: t.Pixels;
-  halo?: t.Bullet.Halo.Props['mode'];
+  diameter?: t.Pixels;
+  halo?: t.Bullet.Halo.Props['mode'] | 'solid';
+  paint?: Paint;
 };
+
+/** Old snapshots used `size` and separate selected/filled paints. */
+type SavedStorage = Storage & {
+  size?: t.Pixels;
+  selected?: boolean;
+  filled?: boolean;
+  selectedColor?: t.Color.AlphaInput;
+  filledColor?: t.Color.AlphaInput;
+};
+
+function legacyPaint(snap: SavedStorage): Paint {
+  if (snap.selected) return snap.selectedColor ?? Color.BLUE;
+  if (snap.filled) return snap.filledColor ?? 'muted';
+  return undefined;
+}
+
 type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 type DebugSignals = ReturnType<typeof createDebugSignals>;
 
@@ -26,28 +36,27 @@ const initialStorage: Storage = { theme: 'Dark' };
  */
 export function createDebugSignals() {
   const s = Signal.create;
-  const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, initialStorage);
+  const store = LocalStorage.immutable<SavedStorage>(`dev:${D.displayName}`, initialStorage);
   const snap = store.current;
   const props = {
     theme: s(snap.theme ?? initialStorage.theme),
-    size: s(snap.size),
+    diameter: s(snap.diameter ?? snap.size),
     halo: s(snap.halo),
-    selected: s(snap.selected),
-    filled: s(snap.filled),
-    filledColor: s(snap.filledColor),
-    selectedColor: s(snap.selectedColor),
+    paint: s(snap.paint ?? legacyPaint(snap)),
   };
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
       store.change((d) => {
         d.theme = p.theme.value;
-        d.size = p.size.value;
+        d.diameter = p.diameter.value;
         d.halo = p.halo.value;
-        d.selected = p.selected.value;
-        d.filled = p.filled.value;
-        d.filledColor = p.filledColor.value;
-        d.selectedColor = p.selectedColor.value;
+        d.paint = p.paint.value;
+        delete d.size;
+        delete d.selected;
+        delete d.filled;
+        delete d.selectedColor;
+        delete d.filledColor;
       });
     },
   });
@@ -56,35 +65,24 @@ export function createDebugSignals() {
     Signal.listen(p);
   }
 
-  function applyCenter(center: Center) {
-    p.selected.value = center.selected;
-    p.filled.value = center.filled;
-    p.filledColor.value = center.filledColor;
-    p.selectedColor.value = center.selectedColor;
-  }
-
-  function selectSample(center: Center) {
-    Signal.batch(() => applyCenter(center));
-  }
-
-  function selectReference(center: Center) {
+  function selectReference(sample: ReferenceSample) {
     Signal.batch(() => {
-      p.size.value = referenceDiameter;
-      p.halo.value = 'ring';
-      applyCenter(center);
+      p.diameter.value = undefined;
+      p.halo.value = sample.halo;
+      p.paint.value = sample.paint;
     });
   }
 
   function reset() {
     Signal.batch(() => {
       p.theme.value = initialStorage.theme;
-      p.size.value = undefined;
+      p.diameter.value = undefined;
       p.halo.value = undefined;
-      applyCenter(plainSelected);
+      p.paint.value = Color.BLUE;
     });
   }
 
-  return { props, listen, reset, attach, selectSample, selectReference };
+  return { props, listen, reset, attach, selectReference };
 }
 
 /**
@@ -113,38 +111,28 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
       <Dev.Button
         block
-        label={() => `diameter: ${v.size ?? `(undefined) ← default: ${D.diameter}`}`}
-        onClick={() => Signal.cycle(p.size, [referenceDiameter, 16, 22, 64, undefined])}
+        label={() => `diameter: ${v.diameter ?? `(undefined) ← default: ${D.diameter}`}`}
+        onClick={() => Signal.cycle(p.diameter, [6, 7, undefined, 10, 16, 22, 64])}
       />
       <Dev.Button
         block
         label={() => `halo: ${v.halo ?? '(undefined) ← default: off'}`}
-        onClick={() => Signal.cycle(p.halo, ['ring', 'spin', undefined])}
-      />
-      <Dev.Button
-        block
-        label={() => `selected: ${v.selected ?? '(undefined) ← default: false'}`}
-        onClick={() => Signal.toggle(p.selected)}
-      />
-      <Dev.Button
-        block
-        label={() => `filled: ${v.filled ?? '(undefined) ← default: false'}`}
-        onClick={() => Signal.toggle(p.filled)}
+        onClick={() => Signal.cycle(p.halo, ['ring', 'solid', 'spin', undefined])}
       />
 
       <hr />
       <div className={styles.title.class}>Samples</div>
       <Dev.List
         theme={theme.name}
-        selected={activeSampleId(v)}
+        selected={samples.find(({ paint }) => paint === v.paint)?.id ?? []}
         items={samples.map((recipe) => ({
           id: recipe.id,
           label: recipe.id,
-          onActivate: () => debug.selectSample(recipe),
+          onActivate: () => p.paint.value = recipe.paint,
         }))}
       />
 
-      <Dev.DebugPanel.Caption>Reference size · 10px dot / 28px ring</Dev.DebugPanel.Caption>
+      <Dev.DebugPanel.Caption>Default size · {D.diameter}px dot</Dev.DebugPanel.Caption>
       <Dev.List
         theme={theme.name}
         items={referenceSamples.map((recipe) => ({

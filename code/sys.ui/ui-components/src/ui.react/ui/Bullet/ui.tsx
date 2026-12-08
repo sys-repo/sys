@@ -15,6 +15,7 @@ export const Bullet: t.FC<t.Bullet.Props> = (props) => {
     ...haloGeometry(diameter, halo.gap),
     arc: halo.mode === 'spin',
     arcColor: haloArcColor(fill, theme),
+    trackColor: halo.trackColor,
   };
   const outer = ring?.diameter ?? diameter;
 
@@ -61,9 +62,11 @@ function haloArcColor(fill: t.Color.AlphaInput, theme: t.Color.Theme) {
 }
 
 function haloGeometry(center: t.Pixels, gap?: t.Pixels) {
-  // Keep the 8px mark's 4:3 clearance/stroke balance without magnifying its surround at 64px.
-  const naturalGap = Num.clamp(4, 7, Math.ceil(4 * Math.sqrt(Math.max(0, center) / D.diameter)));
-  const thickness = Num.round(naturalGap * 3 / 4);
+  // Below the default dot size, tighten clearance without thinning the ring.
+  const naturalGap = center <= D.diameter
+    ? Math.max(3, center / 2)
+    : Math.min(7, Math.ceil(4 * Math.sqrt(center / D.diameter)));
+  const thickness = Math.max(3, Num.round(naturalGap * 3 / 4));
   const clearance = Num.Is.finite(gap) && gap >= 0 ? gap : naturalGap;
   return { diameter: center + 2 * (clearance + thickness), thickness };
 }

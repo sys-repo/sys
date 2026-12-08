@@ -2,26 +2,27 @@ import { Harness, Spec } from '../../-test.ui.ts';
 import { Bullet } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 import { visibleFill } from './-samples.ts';
-import { Color, D, Signal } from './common.ts';
+import { Color, D, Signal, type t } from './common.ts';
 
 export default Spec.describe(D.name, (e) => {
   const debug = createDebugSignals();
   const p = debug.props;
 
+  function Root() {
+    const { diameter, halo: mode, paint, theme } = Signal.toObject(p);
+    const palette = Color.theme(theme);
+    const fill = visibleFill(paint, palette);
+    const halo: t.Bullet.Props['halo'] = mode === 'solid'
+      ? { mode: 'ring', trackColor: fill ?? palette.fg }
+      : mode && { mode };
+    return <Bullet.UI theme={theme} dot={{ diameter, fill }} halo={halo} />;
+  }
+
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
     debug.attach(ctx, {
-      subject: {
-        size: undefined,
-        display: 'grid',
-        render() {
-          const v = Signal.toObject(p);
-          const fill = visibleFill(v, Color.theme(v.theme));
-          const halo = v.halo && { mode: v.halo };
-          return <Bullet.UI theme={v.theme} dot={{ diameter: v.size, fill }} halo={halo} />;
-        },
-      },
+      subject: { size: undefined, display: 'grid', render: () => <Root /> },
       effects: [
         () => {
           const theme = Color.theme(p.theme.value);
