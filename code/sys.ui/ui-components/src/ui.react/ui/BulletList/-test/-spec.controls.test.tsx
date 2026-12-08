@@ -32,7 +32,7 @@ describe('BulletList specimen controls', () => {
     debug.reset();
     debug.attach(host.ctx, {});
     const p = debug.props;
-    p.size.value = 'sm';
+    p.size.value = 'xs';
     p.columns.value = 2;
     p.width.value = 180;
     p.fontSize.value = 13;
@@ -50,23 +50,22 @@ describe('BulletList specimen controls', () => {
       expect(list?.tagName).to.eql('UL');
       const samples = [...list!.querySelectorAll<HTMLElement>('[role="button"]')];
       expect(samples.map((el) => el.textContent)).to.eql([
-        'Standard',
+        '(empty)',
+        'Example list',
         'Markdown labels',
         'Layout stress',
-        'Empty',
       ]);
       const pressed = () => samples.map((el) => el.getAttribute('aria-pressed'));
-      expect(pressed()).to.eql(['true', 'false', 'false', 'false']);
-      const lastSample = children.find((el) => el.contains(samples[3]));
-      expect(lastSample?.nextElementSibling?.tagName).to.eql('HR');
+      expect(pressed()).to.eql(['false', 'true', 'false', 'false']);
+      expect(list?.nextElementSibling?.tagName).to.eql('HR');
       const debugHeading = children.find((el) => el.textContent === 'Debug');
       expect(debugHeading?.nextElementSibling?.textContent).to.eql('debug: false');
 
       const activations = [
         ['stress', 'Layout stress', 'Enter'],
-        ['empty', 'Empty', ' '],
-        ['standard', 'Standard', undefined],
-        ['standard', 'Standard', undefined],
+        ['empty', '(empty)', ' '],
+        ['standard', 'Example list', undefined],
+        ['standard', 'Example list', undefined],
         ['markdown', 'Markdown labels', 'Enter'],
       ] as const;
       for (const [sample, label, input] of activations) {
@@ -85,18 +84,27 @@ describe('BulletList specimen controls', () => {
         expect(pressed()).to.eql(samples.map((el) => String(el === button)));
       }
       await React.act(async () => void (p.selected.value = 'standard'));
-      expect(pressed()).to.eql(['false', 'true', 'false', 'false']);
+      expect(pressed()).to.eql(['false', 'false', 'true', 'false']);
+      const halo = buttons.find((el) => el.textContent === 'marker halo: off');
+      if (Is.nil(halo)) throw new Error('Missing marker halo control');
+      await React.act(async () => samples[1].click());
+      await React.act(async () => halo.click());
+      expect(halo.textContent).to.eql('marker halo: ring');
+      await React.act(async () => samples[2].click());
       const reopened = await createDebugSignals();
       expect(Signal.toObject(reopened.props)).to.eql({
         ...baseline,
         sample: 'markdown',
         selected: 'standard',
+        halo: 'ring',
       });
       const reset = buttons.find((el) => el.textContent === '(reset)');
       if (Is.nil(reset)) throw new Error('Missing reset control');
       await React.act(async () => reset.click());
-      expect(pressed()).to.eql(['true', 'false', 'false', 'false']);
+      expect(pressed()).to.eql(['false', 'true', 'false', 'false']);
       expect(p.selected.value).to.eql('localhost');
+      expect(p.size.value).to.eql('sm');
+      expect(halo.textContent).to.eql('marker halo: off');
 
       const rtl = buttons.find((el) => el.textContent === 'rtl: false');
       if (Is.nil(rtl)) throw new Error('Missing rtl control');

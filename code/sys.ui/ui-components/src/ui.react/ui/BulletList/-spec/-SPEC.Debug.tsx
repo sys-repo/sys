@@ -8,6 +8,7 @@ type Storage = Pick<P, 'debug' | 'theme' | 'selected' | 'columns' | 'size'> & {
   width: number;
   fontSize: number;
   rtl: boolean;
+  halo?: t.Bullet.Halo.Props['mode'];
   sample: 'standard' | 'markdown' | 'stress' | 'empty';
 };
 export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
@@ -18,11 +19,12 @@ const defaults: Storage = {
   theme: 'Dark',
   selected: 'localhost',
   columns: D.columns,
-  size: D.size,
+  size: 'sm',
   multiple: false,
   width: 360,
   fontSize: 16,
   rtl: false,
+  halo: undefined,
   sample: 'standard',
 };
 
@@ -39,11 +41,12 @@ export async function createDebugSignals() {
     theme: s(snap.theme),
     selected: s(snap.selected),
     columns: s(snap.columns),
-    size: s(snap.size ?? D.size),
+    size: s(snap.size ?? defaults.size),
     multiple: s(snap.multiple ?? defaults.multiple),
     width: s(snap.width ?? defaults.width),
     fontSize: s(snap.fontSize ?? defaults.fontSize),
     rtl: s(snap.rtl ?? defaults.rtl),
+    halo: s(snap.halo),
     sample: s(snap.sample ?? defaults.sample),
   };
   const p = props;
@@ -59,6 +62,7 @@ export async function createDebugSignals() {
         d.width = p.width.value;
         d.fontSize = p.fontSize.value;
         d.rtl = p.rtl.value;
+        d.halo = p.halo.value;
         d.sample = p.sample.value;
       });
     },
@@ -127,6 +131,12 @@ export const Debug: React.FC<DebugProps> = (props) => {
         label={() => `multiple: ${v.multiple} (enter/space ${v.multiple ? 'toggles' : 'selects'})`}
         onClick={() => Signal.toggle(p.multiple)}
       />
+      <Dev.Button
+        block
+        enabled={v.sample === 'standard' || v.sample === 'stress'}
+        label={() => `marker halo: ${v.halo ?? 'off'}`}
+        onClick={() => Signal.cycle(p.halo, ['ring', 'spin', undefined])}
+      />
 
       <hr />
       <div className={Styles.title.class}>Sample States</div>
@@ -134,10 +144,10 @@ export const Debug: React.FC<DebugProps> = (props) => {
         theme={theme.name}
         selected={v.sample}
         items={([
-          { id: 'standard', label: 'Standard' },
+          { id: 'empty', label: '(empty)' },
+          { id: 'standard', label: 'Example list' },
           { id: 'markdown', label: 'Markdown labels' },
           { id: 'stress', label: 'Layout stress' },
-          { id: 'empty', label: 'Empty' },
         ] as const).map(({ id, label }) => ({
           id,
           label,
