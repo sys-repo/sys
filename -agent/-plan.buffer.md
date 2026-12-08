@@ -5,6 +5,15 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+
+@sys.ui-components
+focus-style-contract.plan.md
+- [x] 69ddd8543 fix(ui-components): require a forced-colours outline and preserve child focus activation
+
+
+
+
+
 @sys.ui-components
 ring-pulse.plan.md
 - [x] f5299b201 feat(ui-components): add a pulsing ring mode for indeterminate activity
