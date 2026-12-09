@@ -1,4 +1,5 @@
 import { Color, css, FocusStyle, type t } from '../common.ts';
+import { focusReturnAccent } from '../m.Cursor/u/u.affordance.ts';
 import { toCssSize, toFont } from './u.style.ts';
 
 type Args = Pick<t.KeyValue.Props, 'size' | 'mono' | 'style'> & {
@@ -37,15 +38,22 @@ export function toRootClass(args: Args): t.Style.Classname {
     rowGap: layout.rowGap ?? 4,
   });
 
-  if (!navigable || hasLocalCurrent) return css(base, style).class;
+  if (!navigable) return css(base, style).class;
   return FocusStyle.compose({
     base,
     style,
     paint: {
       ...rootOutline.paint,
+      // With a current row, only a keyboard focus arrival supplies ink; let the row carry focus
+      // afterward. Keep the shared geometry, animation, caller overrides, and forced-colors ring.
+      arrival: hasLocalCurrent
+        ? { outlineColor: `var(${focusReturnAccent})` }
+        : rootOutline.paint.arrival,
       defaults: {
         ...rootOutline.paint.defaults,
         '--sys-keyvalue-focus-offset': '3px',
+        [focusReturnAccent]: 'transparent',
+        ...(hasLocalCurrent ? { '--sys-keyvalue-focus-rest': 'transparent' } : {}),
       },
     },
   }).class;

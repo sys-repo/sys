@@ -70,18 +70,44 @@ describe('KeyValue.UI: cursor affordance', () => {
     });
   }
 
-  it('focus moves to a row button → the row gets its unfocused fill', async () => {
-    const items = [{ ...row('alpha'), v: <button type='button'>toggle</button> }];
-    using res = await TestReact.render(<Table initial={alpha} items={items} />, { strict: false });
+  it('keyboard focus returns to the root → the ring gets ink and the row stays current', async () => {
+    const items = [row('alpha'), { ...row('bravo'), v: <a href='#bravo'>Bravo</a> }];
+    using res = await TestReact.render(<Table items={items} />, { strict: false });
     const root = cursorRoot(res.container);
-    const current = currentBoundary(root);
-    const button = selectElement(root, 'button');
-    const blurred = backgroundAlpha(current);
+    const link = selectElement(root, 'a');
+    const returnInk = () => root.style.getPropertyValue('--sys-keyvalue-focus-return-accent');
+    // The mock has no input-modality heuristic. Exercise the browser's two focus-visible answers.
+    let keyboard = true;
+    const element: { matches(selector: string): boolean } = root;
+    const matches = root.matches.bind(root);
+    element.matches = (selector) => selector === ':focus-visible' ? keyboard : matches(selector);
+
     act(() => root.focus());
-    expect(backgroundAlpha(current)).to.be.greaterThan(blurred);
-    act(() => button.focus());
-    expect(document.activeElement).to.equal(button);
-    expect(backgroundAlpha(current)).to.equal(blurred);
+    keydown(root, 'Enter');
+    keydown(root, 'ArrowDown');
+    expect(returnInk()).to.equal('');
+    const remembered = currentBoundary(root);
+    const focused = backgroundAlpha(remembered);
+
+    act(() => link.focus());
+    expect(document.activeElement).to.equal(link);
+    const blurred = backgroundAlpha(remembered);
+    expect(blurred).to.be.lessThan(focused);
+    expect(returnInk()).to.equal('');
+    keyboard = false;
+    act(() => root.focus());
+    expect(returnInk()).to.equal('');
+
+    act(() => link.focus());
+    keyboard = true;
+    act(() => root.focus());
+    expect(returnInk()).to.equal('var(--sys-keyvalue-focus-accent)');
+    expect(document.activeElement).to.equal(root);
+    expect(currentBoundary(root)).to.equal(remembered);
+    expect(backgroundAlpha(remembered)).to.equal(focused);
+    act(() => link.focus());
+    expect(returnInk()).to.equal('');
+    expect(backgroundAlpha(remembered)).to.equal(blurred);
   });
 
   it('two tables redraw → only the focused root keeps the stronger fill', async () => {

@@ -47,11 +47,11 @@ export async function checkCursorAlignment(
     const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(root);
     return outlineStyle !== 'none' && Number.parseFloat(outlineWidth) > 0 && hasColor(outlineColor);
   };
-  const focusPaint = () => !!getComputedStyle(root).getPropertyValue('--sys-keyvalue-focus-offset');
+  const forcedColors = matchMedia('(forced-colors: active)').matches;
 
   root.focus({ preventScroll: true });
   await frame();
-  if (!focusPaint() || root.querySelector(current)) throw new Error('Start with an empty cursor.');
+  if (root.querySelector(current)) throw new Error('Start with an empty cursor.');
   const outlineChecked = requireOutline || root.matches(':focus-visible');
   if (outlineChecked && !outline()) throw new Error('Before Enter: missing root outline.');
 
@@ -92,8 +92,8 @@ export async function checkCursorAlignment(
     const style = getComputedStyle(item);
     if (hasColor(tint(style))) errors.push(`${phase}: arrival tint did not clear`);
     if (
-      root.querySelector(current) !== item || !hasColor(style.backgroundColor) || focusPaint() ||
-      outline()
+      root.querySelector(current) !== item || !hasColor(style.backgroundColor) ||
+      (!forcedColors && outline())
     ) {
       errors.push(`${phase}: missing settled row highlight or root outline still shown`);
     }
@@ -105,7 +105,7 @@ export async function checkCursorAlignment(
   }
 
   tap(root, 'Escape');
-  await until(() => !root.querySelector(current) && focusPaint() ? true : undefined, 'Escape');
+  await until(() => !root.querySelector(current) ? true : undefined, 'Escape');
   check('Escape');
   if (outlineChecked && !outline()) errors.push('Escape: the root outline did not return');
   if (errors.length > 0) throw new Error(errors.join('\n'));

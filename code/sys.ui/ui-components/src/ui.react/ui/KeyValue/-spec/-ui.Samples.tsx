@@ -33,6 +33,8 @@ const cursorAlignmentHelp = Str.dedent(`
   Three text values and a custom two-line card share one value column in this 280px table.
   Tab to the table, then press **Enter → ↓ → ↓ → ↓ → ↑ → Esc** to browse through the card in both directions.
   No value should move as the flash fades or after leaving its row. Esc should return the focus ring.
+  With row **3** current, Tab away and Shift+Tab back: only the table ring should flash, then fade.
+  Repeat in the other direction using Shift+Tab away and Tab back. The current row should not change.
   Use **render mode** to repeat in static, projection, and reorder.
 `);
 

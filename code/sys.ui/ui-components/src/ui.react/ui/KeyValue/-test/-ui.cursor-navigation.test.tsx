@@ -80,16 +80,16 @@ describe('KeyValue.UI: cursor navigation', () => {
           act(() => first.focus());
           expect(document.activeElement).to.equal(first);
           expect(first.querySelector(currentSelector)).to.eql(null);
-          expect(hasRootFocusOutline(first)).to.eql(true);
+          expect(hasSettledFocusOutline(first)).to.eql(true);
 
           act(() => action.focus());
           expect(document.activeElement).to.equal(action);
-          expect(hasRootFocusOutline(action)).to.eql(true);
+          expect(hasSettledFocusOutline(action)).to.eql(true);
 
           act(() => second.focus());
           expect(document.activeElement).to.equal(second);
           expect(currentBoundary(second).textContent).to.include('status');
-          expect(hasRootFocusOutline(second)).to.eql(false);
+          expect(hasSettledFocusOutline(second)).to.eql(false);
           expect(changes).to.eql([]);
         } finally {
           act(() => res.dispose());
@@ -130,17 +130,17 @@ describe('KeyValue.UI: cursor navigation', () => {
         act(() => root.focus());
         expect(changes).to.eql([]);
         expect(root.querySelector(currentSelector)).to.eql(null);
-        expect(hasRootFocusOutline(root)).to.eql(true);
+        expect(hasSettledFocusOutline(root)).to.eql(true);
 
         expect(keydown(root, 'ArrowDown').defaultPrevented).to.eql(true);
         expect(navigationChange(changes[0]).next.current).to.eql(target('alpha'));
-        expect(hasRootFocusOutline(root)).to.eql(false);
+        expect(hasSettledFocusOutline(root)).to.eql(false);
         expect(visibleBackground(currentBoundary(root))).to.eql(true);
 
         act(clear);
         expect(document.activeElement).to.equal(root);
         expect(root.querySelector(currentSelector)).to.eql(null);
-        expect(hasRootFocusOutline(root)).to.eql(true);
+        expect(hasSettledFocusOutline(root)).to.eql(true);
         expect(keydown(root, 'ArrowUp').defaultPrevented).to.eql(true);
         expect(navigationChange(changes[1]).previous.current).to.eql(undefined);
         expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
@@ -617,13 +617,15 @@ describe('KeyValue.UI: cursor navigation', () => {
   });
 });
 
-/** Check emitted default paint, not mock matching of :focus-visible or browser paint. */
-function hasRootFocusOutline(root: HTMLElement) {
-  const selector = `.${root.className}:focus-visible`;
+/** Check the settled recipe, not mock matching of :focus-visible or browser paint. */
+function hasSettledFocusOutline(root: HTMLElement) {
+  const selector = `.${root.className}`;
   const rules = Style.Dom.stylesheet().rules.items;
-  const outline = rules.find((e) => e.selector === selector && !e.rule.startsWith('@media'))
-    ?.style.outline;
-  return !!outline && outline !== 'none';
+  const style = (selector: string) =>
+    rules.find((e) => e.selector === selector && !e.rule.startsWith('@media'))?.style;
+  const outline = style(`${selector}:focus-visible`)?.outline;
+  const rest = style(selector)?.['--sys-keyvalue-focus-rest'];
+  return !!outline && outline !== 'none' && rest !== 'transparent';
 }
 
 function commandKey(): KeyboardEventInit {

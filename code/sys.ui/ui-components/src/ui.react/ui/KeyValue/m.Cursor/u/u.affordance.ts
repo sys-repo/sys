@@ -2,6 +2,8 @@ import type React from 'react';
 import { Color, type t } from '../../common.ts';
 import { DataAttr } from './u.render.ts';
 
+export const focusReturnAccent = '--sys-keyvalue-focus-return-accent';
+
 type CursorFill = {
   readonly current: t.Color.Rgba;
   readonly part: t.Color.Rgba;
@@ -14,7 +16,11 @@ export function isCursorRootFocused(root: HTMLElement | null | undefined) {
 }
 
 /** Supply render fills and keep the painted cursor in sync when root focus changes. */
-export function toCursorAffordance(theme: t.Color.Theme, rootFocused: boolean) {
+export function toCursorAffordance(
+  theme: t.Color.Theme,
+  rootFocused: boolean,
+  canCueReturn: boolean,
+) {
   const focused: CursorFill = {
     current: Color.alpha(theme.fg, theme.is.light ? 0.06 : 0.075),
     part: Color.ruby(0.24),
@@ -23,15 +29,27 @@ export function toCursorAffordance(theme: t.Color.Theme, rootFocused: boolean) {
     current: Color.alpha(theme.fg, 0.04),
     part: Color.ruby(0.12),
   };
+
+  const onBlur = toFocusHandler(blurred, (root) => root.style.removeProperty(focusReturnAccent));
+  const onFocus = toFocusHandler(focused, (root) => {
+    if (canCueReturn && root.matches(':focus-visible')) {
+      root.style.setProperty(focusReturnAccent, 'var(--sys-keyvalue-focus-accent)');
+    }
+  });
   return {
     fill: rootFocused ? focused : blurred,
-    handlers: { onFocus: toFocusHandler(focused), onBlur: toFocusHandler(blurred) },
+    handlers: { onFocus, onBlur },
   };
 }
 
-function toFocusHandler(fill: CursorFill): React.FocusEventHandler<HTMLElement> {
+function toFocusHandler(
+  fill: CursorFill,
+  onRoot: (root: HTMLElement) => void,
+): React.FocusEventHandler<HTMLElement> {
   return ({ currentTarget, target }) => {
-    if (currentTarget === target) applyCursorFill(currentTarget, fill);
+    if (currentTarget !== target) return;
+    applyCursorFill(currentTarget, fill);
+    onRoot(currentTarget);
   };
 }
 

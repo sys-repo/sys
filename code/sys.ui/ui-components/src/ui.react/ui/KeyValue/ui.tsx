@@ -34,7 +34,11 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
   const cursorRootRef = React.useRef<HTMLDivElement | null>(null);
   const { hasLocalCurrent, cue: cursorArrival } = useCursorArrival({ items, cursor, fg: theme.fg });
   const cursorNavigation = toNavigationHandler({ items, cursor });
-  const rootFocus = toCursorAffordance(theme, isCursorRootFocused(cursorRootRef.current));
+  const rootFocus = toCursorAffordance(
+    theme,
+    isCursorRootFocused(cursorRootRef.current),
+    !!cursorNavigation && hasLocalCurrent,
+  );
   const className = toRootClass({
     theme,
     layout,
