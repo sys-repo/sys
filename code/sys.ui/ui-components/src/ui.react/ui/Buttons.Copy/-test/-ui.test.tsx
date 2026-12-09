@@ -26,6 +26,7 @@ describe('Buttons.Copy', () => {
     using view = await TestReact.render(
       <>
         <Buttons.Copy
+          tooltip='Copy to clipboard'
           onCopy={(e) => {
             calls.push(e.type);
             return pending.promise;
@@ -35,8 +36,9 @@ describe('Buttons.Copy', () => {
           aria-label='Disabled copy'
           size={27}
           enabled={false}
-          onCopy={async () => {
+          onCopy={() => {
             calls.push('disabled');
+            return Promise.resolve();
           }}
         />
       </>,
@@ -59,6 +61,7 @@ describe('Buttons.Copy', () => {
     expect([control.tabIndex, disabled.tabIndex]).to.eql([0, -1]);
     expect(control.hasAttribute('aria-pressed')).to.eql(false);
     expect(control.textContent).to.eql('');
+    expect(control.title).to.eql('Copy to clipboard');
     await act(() => control.focus());
     key(control, 'keydown', ' ');
     key(control, 'keyup', ' ');
@@ -70,7 +73,10 @@ describe('Buttons.Copy', () => {
     expect(calls).to.eql(['click']);
     expect(status.textContent).to.eql('');
     expect(glyph()).to.eql(basic);
-    await act(async () => pending.resolve());
+    await act(() => {
+      pending.resolve();
+      return pending.promise;
+    });
     expect(status.textContent).to.eql('Copied');
     expect(glyph()).not.to.eql(basic);
     expect(viewport(control)).to.eql(['16', '16']);
@@ -125,8 +131,9 @@ describe('Buttons.Copy', () => {
     let calls = 0;
     const input = {
       label: <a href='#leaked'>Leaked caption</a>,
-      async onCopy() {
+      onCopy() {
         calls++;
+        return Promise.resolve();
       },
     };
     using view = await TestReact.render(<Buttons.Copy {...input} />);
@@ -152,7 +159,7 @@ describe('Buttons.Copy', () => {
     const control = ui.getByRole('button', { name: 'Copy' });
     const status = ui.getByRole('status');
     for (const message of ['Copy failed', 'Copy failed', 'Copied']) {
-      await act(async () => control.click());
+      await act(() => control.click());
       expect(status.textContent).to.eql(message);
       expect(view.container.textContent).not.to.include(error.message);
     }
@@ -180,7 +187,7 @@ describe('Buttons.Copy', () => {
       await act(() => control.focus());
       for (const attempt of [1, 2]) {
         mutations.length = 0;
-        await act(async () => control.click());
+        await act(() => control.click());
         expect(calls).to.eql(attempt);
         expect(ui.getByRole('status')).to.equal(status);
         expect(status.textContent).to.eql('Copy failed');
@@ -189,7 +196,7 @@ describe('Buttons.Copy', () => {
         expect(glyph()).to.eql(basic);
       }
 
-      await act(async () => control.click());
+      await act(() => control.click());
       expect(calls).to.eql(3);
       expect(ui.getByRole('status')).to.equal(status);
       expect(status.textContent).to.eql('Copied');
@@ -218,15 +225,20 @@ describe('Buttons.Copy', () => {
     }
     using view = await TestReact.render(<Fixture />);
     const ui = within(view.container);
-    const press = (name: string) =>
-      act(async () => ui.getByRole<HTMLElement>('button', { name }).click());
+    const press = (name: string) => act(() => ui.getByRole('button', { name }).click());
     const status = () => ui.getByRole('status').textContent;
     await press('Copy A');
     await press('Replace');
     await press('Copy B');
-    await act(async () => a.resolve());
+    await act(() => {
+      a.resolve();
+      return a.promise;
+    });
     expect(status()).to.eql('');
-    await act(async () => b.resolve());
+    await act(() => {
+      b.resolve();
+      return b.promise;
+    });
     expect(status()).to.eql('Copied');
   });
 });

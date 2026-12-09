@@ -28,6 +28,7 @@ export const SpecsComponents = {
   [`${ns}: Button`]: () => import('../ui.react/ui/Button/-spec/-SPEC.tsx'),
   // The registry key also determines the existing specimen URL.
   [`${ns}: Button.Copy`]: () => import('../ui.react/ui/Buttons.Copy/-spec/-SPEC.tsx'),
+  [`${ns}: Buttons.Disclosure`]: () => import('../ui.react/ui/Buttons.Disclosure/-spec/-SPEC.tsx'),
   [`${ns}: Buttons.Switch`]: () => import('../ui.react/ui/Buttons.Switch/-spec/-SPEC.tsx'),
   [`${ns}: Buttons.Icons`]: () => import('../ui.react/ui/Buttons.Icons/-spec/-SPEC.tsx'),
 

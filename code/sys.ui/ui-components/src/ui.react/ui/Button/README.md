@@ -16,24 +16,42 @@ fill. Disabled and inactive actions leave the tab order and do not activate.
 
 ## Specialized actions
 
-Compose `Button` for an icon action so it inherits the same focus ring, Tab order, and press behavior.
-Use `Buttons.Copy` for a copy action. `onCopy` owns the payload and the clipboard write:
+Compose `Button` for an icon action so it inherits the same focus ring, Tab order, and press
+behavior. Use `Buttons.Copy` for a copy action. `onCopy` owns the payload and the clipboard write:
 
 ```tsx
 import { Buttons } from 'jsr:@sys/ui-components/react/buttons';
 
-<Buttons.Copy aria-label='Copy event #12' onCopy={() => navigator.clipboard.writeText(safeText)} />
+<Buttons.Copy aria-label='Copy event #12' onCopy={() => navigator.clipboard.writeText(safeText)} />;
 ```
 
 Without `onCopy`, Copy is disabled and skipped by Tab. Return the clipboard write promise, or await
-it and let rejection propagate. Copy ignores repeat presses while the handler is pending and shows
-a tick only when it fulfills. On failure, there is no tick; the visually hidden live status reports
+it and let rejection propagate. Copy ignores repeat presses while the handler is pending and shows a
+tick only when it fulfills. On failure, there is no tick; the visually hidden live status reports
 “Copy failed” without the payload. You can retry.
 
-If a row can change which event it represents, key Copy by event ID so an earlier write cannot put
-a tick on the replacement row. The accessible name defaults to “Copy” and stays the same during
+If a row can change which event it represents, key Copy by event ID so an earlier write cannot put a
+tick on the replacement row. The accessible name defaults to “Copy” and stays the same during
 feedback. `size` sets the square SVG viewport in CSS pixels (default 16); use `style` to enlarge the
 hit area independently.
+
+Use `Buttons.Disclosure` when a chevron button lets someone show or hide a section. The chevron
+points toward the end of the line when closed and down when open. The button requests a change; the
+caller decides whether to apply `e.next` and renders the content separately.
+
+```tsx
+<Buttons.Disclosure
+  aria-label='Activity history'
+  expanded={expanded}
+  onToggle={(e) => setExpanded(e.next)}
+/>;
+```
+
+Use the section’s name as the button’s `aria-label`. If the section has an ID, pass it as
+`aria-controls`.
+
+Both `Buttons.Copy` and `Buttons.Disclosure` accept an optional `tooltip` for the browser’s hover
+hint. It doesn’t replace the accessible name.
 
 ## Keyboard focus
 

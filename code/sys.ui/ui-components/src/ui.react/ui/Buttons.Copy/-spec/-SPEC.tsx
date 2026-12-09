@@ -13,6 +13,7 @@ export default Spec.describe(D.displayName, (e) => {
     const v = Signal.toObject(p);
     return (
       <Buttons.Copy
+        tooltip='Copy to clipboard'
         size={v.size}
         debug={v.debug}
         theme={v.theme}
