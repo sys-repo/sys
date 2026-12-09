@@ -1,38 +1,32 @@
-import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
-import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
+import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 
-type P = t.CopyButton.Props;
-type Storage = Pick<P, 'debug' | 'theme'>;
-const defaults: Storage = {
-  debug: false,
-  theme: 'Dark',
-};
+type Storage = { theme: t.CommonTheme; debug: boolean };
+const defaults: Storage = { theme: 'Dark', debug: false };
+const sizes = [14, 16, 18, 20, 22, 36] as const;
 
 /**
  * Types:
  */
 export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
-export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
+export type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 /**
  * Signals:
  */
-export async function createDebugSignals() {
-  const s = Signal.create;
+export function createDebugSignals() {
   const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
   const snap = store.current;
-
   const props = {
-    debug: s(snap.debug),
-    theme: s(snap.theme),
+    debug: Signal.create(snap.debug),
+    theme: Signal.create(snap.theme),
+    size: Signal.create<t.Pixels>(D.size),
   };
-  const p = props;
   const { attach } = Spec.attachments({
     shared() {
       store.change((d) => {
-        d.theme = p.theme.value;
-        d.debug = p.debug.value;
+        d.theme = props.theme.value;
+        d.debug = props.debug.value;
       });
     },
   });
@@ -42,7 +36,11 @@ export async function createDebugSignals() {
   }
 
   function reset() {
-    Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
+    Signal.batch(() => {
+      props.debug.value = defaults.debug;
+      props.theme.value = defaults.theme;
+      props.size.value = D.size;
+    });
   }
 
   return { props, listen, reset, attach };
@@ -51,7 +49,7 @@ export async function createDebugSignals() {
 /**
  * Component:
  */
-export const Debug: React.FC<DebugProps> = (props) => {
+export const Debug: t.FC<DebugProps> = (props) => {
   const { debug } = props;
   const p = debug.props;
   const v = Signal.toObject(p);
@@ -71,8 +69,21 @@ export const Debug: React.FC<DebugProps> = (props) => {
 
       <Dev.Button
         block
-        label={() => `theme: ${v.theme ?? '(undefined)'}`}
-        onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
+        label={() => `theme: ${v.theme}`}
+        onClick={() => Signal.cycle(p.theme, ['Light', 'Dark'])}
+      />
+
+      <hr />
+      <Dev.DebugPanel.Caption>Size</Dev.DebugPanel.Caption>
+      <Dev.List
+        theme={theme.name}
+        columns={3}
+        selected={String(v.size)}
+        items={sizes.map((size) => ({
+          id: String(size),
+          label: `${size}px`,
+          onActivate: () => (p.size.value = size),
+        }))}
       />
 
       <hr />

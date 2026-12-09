@@ -1,22 +1,34 @@
+import { Buttons } from '@sys/ui-components/react/buttons';
+import { useRef } from 'react';
 import { Harness, Signal, Spec } from '../../-test.ui.ts';
 import { D } from './common.ts';
-import { CopyButton } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 
-export default Spec.describe(D.displayName, async (e) => {
-  const debug = await createDebugSignals();
+export default Spec.describe(D.displayName, (e) => {
+  const debug = createDebugSignals();
   const p = debug.props;
 
   function Root() {
+    const copyIndex = useRef(0);
     const v = Signal.toObject(p);
-    return <CopyButton.UI debug={v.debug} theme={v.theme} />;
+    return (
+      <Buttons.Copy
+        size={v.size}
+        debug={v.debug}
+        theme={v.theme}
+        onCopy={(e) => {
+          console.info('⚡️ onCopy:', e);
+          return navigator.clipboard.writeText(`copied-${++copyIndex.current}`);
+        }}
+      />
+    );
   }
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
     debug.attach(ctx, {
-      subject: { size: [360, null], display: 'grid', render: () => <Root /> },
+      subject: { size: undefined, display: 'grid', render: () => <Root /> },
       effects: [
         () => void Harness.Theme.background(ctx, p.theme.value, 1),
         () => {

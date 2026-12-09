@@ -1,33 +1,19 @@
-import React from 'react';
-import { type t, Button, Color, css, Icons } from './common.ts';
+import { Button, ButtonGlyph, Color, css, D, Icons, type t } from './common.ts';
 
-type P = t.ButtonsIcons.Props;
-type IconProps = P & { Renderer: t.IconRenderer };
+export const Close = preset(Icons.Close);
+export const Tick = preset(Icons.Check);
+export const Face = preset(Icons.Face);
+export const MicOn = preset(Icons.Mic.On);
+export const MicOff = preset(Icons.Mic.Off);
+export const Settings = preset(Icons.Settings.Default);
 
-/**
- * General Component:
- */
-export const Icon: React.FC<IconProps> = (props) => {
-  const { debug = false, size = 20 } = props;
-  const Icon = props.Renderer;
-  const styles = { base: css({ backgroundColor: Color.ruby(debug) }) };
-  return (
-    <Button {...props} style={css(styles.base, props.style)}>
-      <Icon size={size} />
-    </Button>
-  );
-};
-
-const renderer = (Renderer: t.IconRenderer): React.FC<P> => {
-  return (props: P) => <Icon {...props} Renderer={Renderer} />;
-};
-
-/**
- * Icon Buttons:
- */
-export const Close = renderer(Icons.Close);
-export const Tick = renderer(Icons.Check);
-export const Face = renderer(Icons.Face);
-export const MicOn = renderer(Icons.Mic.On);
-export const MicOff = renderer(Icons.Mic.Off);
-export const Settings = renderer(Icons.Settings.Default);
+function preset(Glyph: t.IconRenderer): t.FC<t.ButtonsIcons.Props> {
+  return function IconButton({ debug = false, size = D.size, style, ...button }) {
+    const styles = { base: css({ backgroundColor: Color.ruby(debug) }) };
+    return (
+      <Button {...button} style={[styles.base, style]}>
+        <ButtonGlyph Glyph={Glyph} size={size} />
+      </Button>
+    );
+  };
+}

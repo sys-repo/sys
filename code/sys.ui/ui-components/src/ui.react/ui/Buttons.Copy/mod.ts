@@ -1,6 +1,6 @@
 /**
  * @module
- * Internal clipboard-button scaffold. No clipboard writes yet.
+ * Copy action for the Buttons family.
  */
 import type { t } from './common.ts';
 import { CopyButton as UI } from './ui.tsx';

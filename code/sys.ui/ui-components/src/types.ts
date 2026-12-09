@@ -71,4 +71,4 @@ export type * from './ui.react/ui/TreeView/t.ts';
 export type * from './ui.react/ui/VimeoBackground/t.ts';
 export type * from './ui.react/ui/Admonition/t.ts';
 export type * from './ui.react/ui/EventsView/t.ts';
-export type * from './ui.react/ui/Button.Copy/t.ts';
+export type * from './ui.react/ui/Buttons.Copy/t.ts';

@@ -94,6 +94,7 @@ export const Button: FC<P> = (props) => {
       ref={ref}
       tabIndex={enabled && active ? 0 : -1}
       aria-disabled={!enabled || !active ? true : undefined}
+      aria-label={props['aria-label']}
       aria-pressed={props['aria-pressed']}
       aria-expanded={props['aria-expanded']}
       aria-controls={props['aria-controls']}
