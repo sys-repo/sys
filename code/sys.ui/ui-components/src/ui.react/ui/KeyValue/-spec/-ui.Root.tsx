@@ -1,7 +1,8 @@
-import { Is, Signal, type t } from './common.ts';
+import { useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 import { SharedCursor } from './-ui.SharedCursor.tsx';
+import { css, Is, Signal, type t } from './common.ts';
 
 type Props = {
   debug: DebugSignals;
@@ -12,6 +13,7 @@ type Props = {
  */
 export function Root({ debug }: Props) {
   const p = debug.props;
+  if (p.sample.value === 'cursor-alignment') return <CursorAlignment debug={debug} />;
   if (p.sample.value !== 'shared-cursor') return <SingleTable debug={debug} />;
   const v = Signal.toObject(p);
   return (
@@ -25,6 +27,24 @@ export function Root({ debug }: Props) {
       layout={debug.layout}
       reorder={v.reorder}
     />
+  );
+}
+
+function CursorAlignment({ debug }: Props) {
+  const v = Signal.toObject(debug.props);
+  const [model, setModel] = useState<t.KeyValue.Cursor.Model>({});
+  const styles = { host: css({ width: 280, minWidth: 0 }) };
+  return (
+    <section aria-label='Cursor alignment sample' className={styles.host.class}>
+      <KeyValue.UI
+        theme={v.theme}
+        items={v.items}
+        layout={{ kind: 'table', keyAlign: 'right', columnGap: 8 }}
+        reorder={toReorderProps(debug, v.reorder)}
+        animation={v.animation ? true : undefined}
+        cursor={{ model, onChange: (e) => setModel(e.next) }}
+      />
+    </section>
   );
 }
 

@@ -159,6 +159,14 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const p = debug.props;
   Signal.useRedrawEffect(debug.listen);
   const sharedCursor = p.sample.value === 'shared-cursor';
+  const cursorAlignment = p.sample.value === 'cursor-alignment';
+  const renderMode = () =>
+    p.reorder.value ? 'reorder' : p.animation.value ? 'projection' : 'static';
+  const cycleRenderMode = () => {
+    const mode = renderMode();
+    p.animation.value = mode === 'static';
+    p.reorder.value = mode === 'projection';
+  };
 
   // Render.
   const theme = Color.theme();
@@ -174,32 +182,44 @@ export const Debug: React.FC<DebugProps> = (props) => {
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
-      <Dev.Button
-        block
-        label={() => `enabled: ${p.enabled.value}`}
-        onClick={() => Signal.toggle(p.enabled)}
-      />
-      <Dev.Button
-        block
-        label={() => `size: ${p.size.value}`}
-        onClick={() => Signal.cycle<P['size']>(p.size, ['xs', 'sm', 'md'])}
-      />
-      <Dev.Button
-        block
-        label={() => `mono: ${p.mono.value}`}
-        onClick={() => Signal.toggle(p.mono)}
-      />
-      <Dev.Button
-        block
-        label={() => `truncate: ${p.truncate.value}`}
-        onClick={() => Signal.toggle(p.truncate)}
-      />
-      <Dev.Button
-        block
-        label={() => `reorder: ${p.reorder.value}`}
-        onClick={() => Signal.toggle(p.reorder)}
-      />
-      {!sharedCursor && (
+      {cursorAlignment
+        ? (
+          <Dev.Button
+            block
+            label={() => `render mode: ${renderMode()}`}
+            onClick={cycleRenderMode}
+          />
+        )
+        : (
+          <>
+            <Dev.Button
+              block
+              label={() => `enabled: ${p.enabled.value}`}
+              onClick={() => Signal.toggle(p.enabled)}
+            />
+            <Dev.Button
+              block
+              label={() => `size: ${p.size.value}`}
+              onClick={() => Signal.cycle<P['size']>(p.size, ['xs', 'sm', 'md'])}
+            />
+            <Dev.Button
+              block
+              label={() => `mono: ${p.mono.value}`}
+              onClick={() => Signal.toggle(p.mono)}
+            />
+            <Dev.Button
+              block
+              label={() => `truncate: ${p.truncate.value}`}
+              onClick={() => Signal.toggle(p.truncate)}
+            />
+            <Dev.Button
+              block
+              label={() => `reorder: ${p.reorder.value}`}
+              onClick={() => Signal.toggle(p.reorder)}
+            />
+          </>
+        )}
+      {!sharedCursor && !cursorAlignment && (
         <>
           <CursorDebug.ToggleButton
             enabled={p.cursor}
@@ -220,17 +240,23 @@ export const Debug: React.FC<DebugProps> = (props) => {
           )}
         </>
       )}
-      <hr />
-      <LayoutButtons debug={debug} theme={theme.name} />
+      {!cursorAlignment && (
+        <>
+          <hr />
+          <LayoutButtons debug={debug} theme={theme.name} />
+        </>
+      )}
       <hr style={{ marginTop: 15 }} />
       <Samples debug={debug} theme={theme.name} />
-      {!sharedCursor && <ProjectionMotion debug={debug} theme={theme.name} />}
+      {!sharedCursor && !cursorAlignment && <ProjectionMotion debug={debug} theme={theme.name} />}
       <hr style={{ marginTop: 25 }} />
-      <Dev.Button
-        block
-        label={() => `debug: ${p.debug.value}`}
-        onClick={() => Signal.toggle(p.debug)}
-      />
+      {!cursorAlignment && (
+        <Dev.Button
+          block
+          label={() => `debug: ${p.debug.value}`}
+          onClick={() => Signal.toggle(p.debug)}
+        />
+      )}
       <Dev.Button block label={() => `(reset)`} onClick={() => debug.reset()} />
       <Dev.ObjectView
         name={'debug'}

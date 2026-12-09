@@ -1,10 +1,11 @@
 import React from 'react';
 import { Reorder as ReorderBase, type t } from '../common.ts';
-import { type CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
+import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import { toNavigationRootProps } from '../m.Cursor/u/u.navigation.ts';
-import { type Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
+import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
 import { type ReorderModel, sameIds, toReorderChange, toReorderedItems } from '../u/mod.ts';
-import { itemShellClass, renderCursorArrivalCue } from '../ui.item/ui.ItemShell.tsx';
+import { CursorArrivalStyles, cursorPaintProps } from '../ui.item/u.cursorPaint.tsx';
+import { itemShellClass } from '../ui.item/ui.ItemShell.tsx';
 
 type P = {
   dataComponent: string;
@@ -80,14 +81,13 @@ export const ReorderList: React.FC<P> = (props) => {
     const item = model.byId.get(id);
     if (!item) return null;
     const cursor = props.cursorBoundary?.(item);
-    const cursorStyle = cursor?.current ? { backgroundColor: props.cursorCurrentFill } : undefined;
     return (
       <ReorderBase.Item
         as='div'
         key={id}
         value={id}
         className={itemShellClass(item, layout)}
-        style={cursorStyle}
+        {...cursorPaintProps(cursor, props.cursorCurrentFill, props.cursorArrival)}
         data-keyvalue-item-boundary={cursor ? 'true' : undefined}
         data-keyvalue-cursor-path={cursor?.encodedPath}
         data-keyvalue-cursor-current={cursor?.current ? 'true' : undefined}
@@ -96,7 +96,6 @@ export const ReorderList: React.FC<P> = (props) => {
         onDragStart={() => onDragStart(id)}
         onDragEnd={() => onDragEnd(id)}
       >
-        {renderCursorArrivalCue(cursor, props.cursorArrival)}
         {renderItem(item, cursor)}
       </ReorderBase.Item>
     );
@@ -114,6 +113,7 @@ export const ReorderList: React.FC<P> = (props) => {
       {...toNavigationRootProps(props.cursorNavigation)}
       {...props.cursorRootFocusHandlers}
     >
+      {props.cursorArrival && <CursorArrivalStyles />}
       {elItems}
     </ReorderBase.Group>
   );

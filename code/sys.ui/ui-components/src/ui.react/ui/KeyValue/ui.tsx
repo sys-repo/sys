@@ -13,6 +13,7 @@ import {
   renderRootItem,
   toCursorBoundary,
 } from './ui.item/mod.ts';
+import { CursorArrivalStyles } from './ui.item/u.cursorPaint.tsx';
 import { ReorderList } from './ui/mod.ts';
 
 export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
@@ -105,6 +106,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
       {...toNavigationRootProps(cursorNavigation)}
       {...rootFocus.handlers}
     >
+      {cursorArrival && <CursorArrivalStyles />}
       {elRows}
     </div>
   );

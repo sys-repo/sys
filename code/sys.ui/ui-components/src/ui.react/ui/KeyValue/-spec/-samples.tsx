@@ -1,10 +1,11 @@
-import { Bullet, Chip, Color, css, Str, type t } from './common.ts';
+import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
 import { Foo } from './-ui.Foo.tsx';
 import { KeyValue } from '../mod.ts';
 
 export type SampleKind =
   | 'comprehensive'
   | 'shared-cursor'
+  | 'cursor-alignment'
   | 'simple'
   | 'action-buttons'
   | 'opacity'
@@ -25,6 +26,7 @@ export const SAMPLE = {
   items(sample?: SampleKind): t.KeyValue.Item[] | undefined {
     if (sample === 'comprehensive') return withSampleIds(sample, comprehensive());
     if (sample === 'simple') return withSampleIds(sample, simple());
+    if (sample === 'cursor-alignment') return withSampleIds(sample, cursorAlignment());
     if (sample === 'action-buttons') return withSampleIds(sample, actionButtons());
     if (sample === 'opacity') return withSampleIds(sample, opacity());
     if (sample === 'links') return withSampleIds(sample, links());
@@ -37,6 +39,44 @@ export const SAMPLE = {
 /** Apply deterministic sample IDs so the reorder prop behaves uniformly in specs. */
 function withSampleIds(sample: SampleKind, items: t.KeyValue.Item[]) {
   return items.map((item, index) => ({ ...item, id: item.id ?? `${sample}:${index}` }));
+}
+
+function cursorAlignment(): t.KeyValue.Item[] {
+  const styles = {
+    key: css({
+      paddingInlineStart: '8px',
+      whiteSpace: 'nowrap',
+      fontVariantNumeric: 'tabular-nums',
+    }),
+    value: css({
+      display: 'block',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    }),
+    card: css({ backgroundColor: Color.ruby(0.2), padding: '4px 8px' }),
+  };
+  const card = (
+    <div data-cursor-alignment-value='id' className={styles.card.class}>
+      <strong>Document ID</strong>
+      <div>
+        <code>example:7b4e</code>
+      </div>
+    </div>
+  );
+  const rows = [
+    ['3', 'item:change'],
+    ['2', 'item:select'],
+    ['id', card],
+    ['1', 'view:open'],
+  ] as const;
+  return rows.map(([key, value]) => ({
+    id: `cursor-alignment:${key}`,
+    k: <span className={styles.key.class}>{key}</span>,
+    v: Is.string(value)
+      ? <span data-cursor-alignment-value={key} className={styles.value.class}>{value}</span>
+      : value,
+  }));
 }
 
 function simple(): t.KeyValue.Item[] {

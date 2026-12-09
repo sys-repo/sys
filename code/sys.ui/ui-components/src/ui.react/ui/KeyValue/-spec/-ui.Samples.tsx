@@ -10,6 +10,7 @@ const samples = [
   { id: 'simple', label: 'Simple' },
   { id: 'comprehensive', label: 'Comprehensive' },
   { id: 'shared-cursor', label: 'Shared cursor' },
+  { id: 'cursor-alignment', label: 'Cursor alignment' },
   { id: 'action-buttons', label: 'Action buttons' },
   { id: 'opacity', label: 'Opacity' },
   { id: 'links', label: 'Links' },
@@ -28,6 +29,13 @@ const sharedCursorHelp = Str.dedent(`
   In forced colors, check that the selected row is distinguishable and Esc restores the ring.
 `);
 
+const cursorAlignmentHelp = Str.dedent(`
+  Three text values and a custom two-line card share one value column in this 280px table.
+  Tab to the table, then press **Enter → ↓ → ↓ → ↓ → ↑ → Esc** to browse through the card in both directions.
+  No value should move as the flash fades or after leaving its row. Esc should return the focus ring.
+  Use **render mode** to repeat in static, projection, and reorder.
+`);
+
 export function Samples({ debug, theme }: Props) {
   const { sample, items } = debug.props;
   const choices: readonly t.Dev.List.Item<SampleId>[] = samples.map(({ id, label }) => ({
@@ -40,14 +48,19 @@ export function Samples({ debug, theme }: Props) {
     },
   }));
 
+  const help = sample.value === 'cursor-alignment'
+    ? cursorAlignmentHelp
+    : sample.value === 'shared-cursor'
+    ? sharedCursorHelp
+    : undefined;
   return (
     <section className={css({ display: 'grid', gap: 4 }).class}>
       <strong>Samples</strong>
       <Dev.List theme={theme} columns={2} selected={sample.value ?? 'none'} items={choices} />
-      {sample.value === 'shared-cursor' && (
+      {help && (
         <Dev.Help.Markdown.UI
           theme={theme}
-          value={sharedCursorHelp}
+          value={help}
           style={{ paddingTop: 10, paddingInline: 15 }}
         />
       )}
