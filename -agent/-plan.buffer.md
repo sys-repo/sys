@@ -13,6 +13,12 @@ bullet-list-content-and-keyvalue-focus-return.plan.md
 
 
 @sys.ui-components
+bullet-list-vertical-focus.plan.md
+- [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
+
+
+
+@sys.ui-components
 event-view.plan.md
 - [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
 - [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
