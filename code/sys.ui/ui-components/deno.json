@@ -13,6 +13,7 @@
     "info": "deno run -A ./-scripts/task.main.ts --cmd=info",
     "tmp": "deno run -A ./-scripts/task.tmp.ts"
   },
+  "test": { "exclude": [".tmp"] },
   "exports": {
     ".": "./src/mod.ts",
     "./t": "./src/types.ts",
