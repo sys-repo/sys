@@ -1,8 +1,9 @@
 import type React from 'react';
-import { Color, type t } from '../../common.ts';
+import { Color, D, Is, type t } from '../../common.ts';
 import { DataAttr } from './u.render.ts';
 
 export const focusReturnAttr = 'data-keyvalue-focus-return';
+const keyValueRoot = `[data-component="${D.displayName}"]`;
 
 type CursorFill = {
   readonly current: t.Color.Rgba;
@@ -11,8 +12,10 @@ type CursorFill = {
 
 /** True when the actual KeyValue cursor root, not a descendant, owns DOM focus. */
 export function isCursorRootFocused(root: HTMLElement | null | undefined) {
-  if (typeof document === 'undefined' || !root) return false;
-  return document.activeElement === root;
+  if (Is.nil(root)) return false;
+  // The document reports the shadow host rather than the focused root within it.
+  const scope = root.getRootNode();
+  return 'activeElement' in scope && scope.activeElement === root;
 }
 
 /** Supply render fills and keep the painted cursor in sync when root focus changes. */
@@ -22,11 +25,11 @@ export function toCursorAffordance(
   canCueReturn: boolean,
 ) {
   const focused: CursorFill = {
-    current: Color.alpha(theme.fg, theme.is.light ? 0.06 : 0.075),
+    current: Color.alpha(Color.BLUE, theme.is.light ? 0.12 : 0.17),
     part: Color.ruby(0.24),
   };
   const blurred: CursorFill = {
-    current: Color.alpha(theme.fg, 0.04),
+    current: Color.alpha(theme.fg, theme.is.light ? 0.04 : 0.08),
     part: Color.ruby(0.12),
   };
 
@@ -53,7 +56,11 @@ function toFocusHandler(
 }
 
 function applyCursorFill(root: HTMLElement, fill: CursorFill) {
-  const select = (selector: string) => root.querySelectorAll<HTMLElement>(selector);
-  select(`[${DataAttr.current}="true"]`).forEach((el) => el.style.backgroundColor = fill.current);
-  select(`[${DataAttr.cellCurrent}="true"]`).forEach((el) => el.style.backgroundColor = fill.part);
+  const paint = (attr: string, color: t.Color.Rgba) => {
+    for (const el of root.querySelectorAll<HTMLElement>(`[${attr}="true"]`)) {
+      if (el.closest(keyValueRoot) === root) el.style.backgroundColor = color;
+    }
+  };
+  paint(DataAttr.current, fill.current);
+  paint(DataAttr.cellCurrent, fill.part);
 }

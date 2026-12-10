@@ -10,12 +10,14 @@ import {
   type t,
   TestReact,
 } from '../../../-test.ts';
+import { Color } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
   currentCells,
   currentSelector,
   cursorRoot,
+  cursorRootSelector,
   firstBoundary,
   row,
   selectElement,
@@ -154,7 +156,90 @@ describe('KeyValue.UI: cursor affordance', () => {
     expect(backgroundAlpha(b)).to.equal(blurred);
   });
 
+  it('nested tables → only the focused root paints its own current row', async () => {
+    const action = <button type='button'>Child action</button>;
+    const child = (navigable: boolean) => (
+      <KeyValue.UI
+        items={[{ ...row('alpha'), v: action }]}
+        cursor={{ model: { current: alpha }, onChange: navigable ? () => {} : undefined }}
+      />
+    );
+    using res = await TestReact.render(
+      <KeyValue.UI
+        items={[
+          row('bravo'),
+          { ...row('nested'), v: child(true) },
+          { ...row('read-only'), v: child(false) },
+        ]}
+        cursor={{ model: { current: bravo }, onChange() {} }}
+      />,
+      { strict: false },
+    );
+    const [parent, nested] = res.container.querySelectorAll<HTMLElement>(cursorRootSelector);
+    const [outerRow, innerRow, readOnlyRow] = parent.querySelectorAll<HTMLElement>(currentSelector);
+    const remembered = background(outerRow);
+    expect([innerRow, readOnlyRow].map(background)).to.eql([remembered, remembered]);
+
+    act(() => parent.focus());
+    const active = background(outerRow);
+    expect(active).not.to.equal(remembered);
+    expect([innerRow, readOnlyRow].map(background)).to.eql([remembered, remembered]);
+
+    act(() => nested.focus());
+    expect([outerRow, innerRow, readOnlyRow].map(background)).to.eql([
+      remembered,
+      active,
+      remembered,
+    ]);
+    const control = selectElement(nested, 'button');
+    act(() => control.focus());
+    expect(document.activeElement).to.equal(control);
+    expect([outerRow, innerRow, readOnlyRow].map(background)).to.eql([
+      remembered,
+      remembered,
+      remembered,
+    ]);
+  });
+
+  it('shadow-root redraw → preserve focused fill and restore the remembered fill on blur', async () => {
+    using host = await TestReact.render(null);
+    // The DOM mock lets React refocus this non-focusable shadow host during commit.
+    host.container.focus = () => {};
+    const shadow = host.container.attachShadow({ mode: 'open' });
+    using res = await TestReact.render(<Table initial={alpha} />, { strict: false });
+    shadow.append(res.container);
+    const root = cursorRoot(res.container);
+    const remembered = background(currentBoundary(root));
+    act(() => root.focus());
+    expect(shadow.activeElement).to.equal(root);
+    const active = background(currentBoundary(root));
+    expect(active).not.to.equal(remembered);
+
+    keydown(root, 'ArrowDown', { composed: true });
+    expect(shadow.activeElement).to.equal(root);
+    const current = currentBoundary(root);
+    expect(current.getAttribute('data-keyvalue-cursor-path')).to.equal('/bravo');
+    expect(background(current)).to.equal(active);
+    act(() => root.blur());
+    expect(background(current)).to.equal(remembered);
+  });
+
   for (const theme of ['Light', 'Dark'] as const) {
+    it(`${theme}: remembered row stays neutral → root focus uses the halo blue`, async () => {
+      using res = await TestReact.render(<Table theme={theme} initial={alpha} />, {
+        strict: false,
+      });
+      const root = cursorRoot(res.container);
+      const current = currentBoundary(root);
+      const remembered = background(current);
+      const opaque = (fill: string) => Color.alpha(fill as t.Color.Rgba, 1);
+      expect(opaque(remembered)).to.equal(Color.alpha(Color.theme(theme).fg, 1));
+      act(() => root.focus());
+      expect(opaque(background(current))).to.equal(Color.alpha(Color.BLUE, 1));
+      act(() => root.blur());
+      expect(background(current)).to.equal(remembered);
+    });
+
     it(`${theme}: current row → settled fill and stronger arrival cue on the same shell`, async () => {
       using res = await TestReact.render(<Table theme={theme} initial={alpha} />, {
         strict: false,
@@ -269,8 +354,12 @@ function arrivalAlpha(el: HTMLElement) {
   return colorAlpha(el.style.getPropertyValue('--sys-keyvalue-cursor-arrival-fill'));
 }
 
+function background(el: HTMLElement) {
+  return el.ownerDocument.defaultView!.getComputedStyle(el).backgroundColor;
+}
+
 function backgroundAlpha(el: HTMLElement) {
-  return colorAlpha(el.ownerDocument.defaultView!.getComputedStyle(el).backgroundColor);
+  return colorAlpha(background(el));
 }
 
 function colorAlpha(value: string) {
