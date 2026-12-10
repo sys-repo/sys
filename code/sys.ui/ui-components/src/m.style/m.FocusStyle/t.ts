@@ -7,10 +7,10 @@ export declare namespace FocusStyle {
   /** Shared paint and terminal composition; apply compose(...).class without recomposition. */
   export type Lib = {
     /**
-     * Standard outline: 1px root radius, opaque blue arrival, 55%-blue rest, 2px stroke and offset.
+     * Focus arrives with a strong outline, then settles to a quieter stroke without changing geometry.
      * `prefix` owns the `-accent`, `-rest`, `-width` and `-offset` CSS tokens, reset per target.
      * Use a control-owned prefix, not the internal `--sys-focus-*` namespace.
-     * Resting contrast is below 3:1 on white/Dark; callers own suitability for their surface.
+     * Check the settled outline’s contrast against the surface it appears on.
      */
     outline(prefix: `--${string}`): Outline;
     /**

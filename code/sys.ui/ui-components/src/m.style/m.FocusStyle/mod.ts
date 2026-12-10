@@ -24,7 +24,7 @@
  *   paint: {
  *     arrival: { outlineColor: 'blue' },
  *     // Dim the stroke colour, not the indicator element's opacity (reserved for activation).
- *     settled: { outline: '2px solid rgb(0 0 255 / 55%)', outlineOffset: '2px' },
+ *     settled: { outline: '2px solid rgb(0 0 255 / 35%)', outlineOffset: '2px' },
  *     forcedColors: { outline: '2px solid Highlight', outlineOffset: '2px' },
  *   },
  * });
