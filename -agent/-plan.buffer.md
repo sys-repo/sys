@@ -7,8 +7,8 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 @sys.ui-components
 bullet-list-content-and-keyvalue-focus-return.plan.md
-- [ ] docs(ui-components): distinguish custom BulletList labels from standalone content
-- [ ] feat(ui-components): flash the KeyValue outline on click focus return to a current row
+- [x] b638d0480 docs(ui-components): distinguish custom BulletList labels from standalone content
+- [x] 05fc99c8c feat(ui-components): flash the KeyValue outline on click focus return to a current row
 
 
 
@@ -43,8 +43,11 @@ event-view.plan.md
 - [x] a6c93b074 feat(ui-components): briefly show the KeyValue focus ring on keyboard return to a current row
 - [x] c1d72a5c2 feat(ui-components): allow key text selection to be set independently in KeyValue
 - [x] 3c804927f refactor(ui-components): extract the decorative disclosure chevron
-- [ ] refactor(ui-components): show expanded EventsView history at full width
-- [ ] feat(ui-components): show a disclosure chevron on the EventsView count
+- [x] 21942d0ee feat(ui-components): disclose full-width EventsView history from the count
+- [x] c7b35be02 feat(ui-components): mark omitted older EventsView rows
+- [x] aded3a236 feat(ui-components): open and close EventsView history with arrow keys
+- [ ] feat(ui-components): separate EventsView history rows with value-column rules
+- [ ] feat(ui-components): show overflow hints on plain KeyValue text
 - [ ] feat(ui-components): offer Copy all for supplied EventsView events
 - [ ] docs(ui-components): define the interaction contract for copyable labels
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
