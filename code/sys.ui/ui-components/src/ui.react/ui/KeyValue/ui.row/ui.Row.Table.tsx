@@ -1,8 +1,8 @@
 import React from 'react';
-import { type t, Color, css, D } from '../common.ts';
+import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
-import { toCellCursor, type CursorRender } from './u.cursor.ts';
+import { type CursorRender, toCellCursor } from './u.cursor.ts';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Table;
@@ -52,6 +52,7 @@ export const RowTable: React.FC<P> = (props) => {
     <div className={styles.base.class}>
       <Cell
         role={'key'}
+        selectable={props.keySelectable}
         layout={layout}
         theme={props.theme}
         debug={debug}

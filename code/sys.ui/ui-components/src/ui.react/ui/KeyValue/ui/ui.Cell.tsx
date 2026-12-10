@@ -21,6 +21,7 @@ export type CellProps = Base & {
   href?: t.KeyValue.Item.Row['href'];
   opacity?: t.Percent; // Final computed opacity for this cell (including any row-level logic).
   userSelect?: t.Style.Props['userSelect'];
+  selectable?: boolean;
   cursor?: CellCursor;
 };
 
@@ -52,6 +53,8 @@ export const Cell: React.FC<CellProps> = (props) => {
   const compactMono = isValue && isTextChild && mono && size !== 'xs';
   const effectiveOpacity = !enabled && isValue ? (opacity ?? 1) * disabledOpacity : (opacity ?? 1);
   const cursorFill = props.cursor?.current ? (props.cursor.fill ?? Color.ruby(0.2)) : undefined;
+  const { selectable } = props;
+  const keySelection = Is.bool(selectable) ? (selectable ? 'text' : 'none') : undefined;
 
   const styles = {
     base: css({
@@ -99,12 +102,16 @@ export const Cell: React.FC<CellProps> = (props) => {
     )
     : label;
 
-  const cursorStyle = cursorFill ? { backgroundColor: cursorFill } : undefined;
+  // React serializes the prefixed property needed for native selection in WebKit.
+  const inlineStyle = cursorFill || keySelection
+    ? css({ backgroundColor: cursorFill, userSelect: keySelection, WebkitUserSelect: keySelection })
+      .style
+    : undefined;
   return (
     <div
       className={className}
       {...{ [DataAttr.cellCurrent]: props.cursor?.current ? 'true' : undefined }}
-      style={cursorStyle}
+      style={inlineStyle}
     >
       {content}
     </div>

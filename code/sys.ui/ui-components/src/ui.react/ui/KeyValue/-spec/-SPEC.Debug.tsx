@@ -1,9 +1,8 @@
-import React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-samples.tsx';
 import { CursorDebug } from './mod.ts';
-import { LayoutButtons } from './-ui.Buttons.Layout.tsx';
+import { SampleControls } from './-ui.SampleControls.tsx';
 import { ProjectionMotion } from './-ui.ProjectionMotion.tsx';
 import { Samples } from './-ui.Samples.tsx';
 
@@ -62,6 +61,7 @@ export function createDebugSignals() {
     size: s(snap.size),
     mono: s(snap.mono),
     truncate: s(snap.truncate),
+    keySelectable: s<P['keySelectable']>(undefined),
     enabled: s(snap.enabled ?? true),
     reorder: s(snap.reorder ?? false),
     animation: s(snap.animation ?? false),
@@ -143,127 +143,40 @@ export function createDebugSignals() {
   };
 }
 
-const Styles = {
-  title: css({
-    fontWeight: 'bold',
-    marginBottom: 4,
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  }),
-};
-
-/** Debug controls for the KeyValue spec. */
-export const Debug: React.FC<DebugProps> = (props) => {
-  const { debug } = props;
-  const p = debug.props;
+/** Compose the controls and samples for the KeyValue specimen. */
+export function Debug({ debug, style }: DebugProps) {
   Signal.useRedrawEffect(debug.listen);
-  const sharedCursor = p.sample.value === 'shared-cursor';
-  const cursorAlignment = p.sample.value === 'cursor-alignment';
-  const renderMode = () =>
-    p.reorder.value ? 'reorder' : p.animation.value ? 'projection' : 'static';
-  const cycleRenderMode = () => {
-    const mode = renderMode();
-    p.animation.value = mode === 'static';
-    p.reorder.value = mode === 'projection';
-  };
-
-  // Render.
+  const p = debug.props;
+  const alignment = p.sample.value === 'cursor-alignment';
+  const showProjection = !alignment && p.sample.value !== 'shared-cursor';
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
+    title: css({ fontWeight: 'bold', marginBottom: 4 }),
   };
 
   return (
-    <div className={css(styles.base, props.style).class}>
-      <div className={Styles.title.class}>{D.name}</div>
+    <div className={css(styles.base, style).class}>
+      <div className={styles.title.class}>{D.name}</div>
       <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
-      {cursorAlignment
-        ? (
-          <Dev.Button
-            block
-            label={() => `render mode: ${renderMode()}`}
-            onClick={cycleRenderMode}
-          />
-        )
-        : (
-          <>
-            <Dev.Button
-              block
-              label={() => `enabled: ${p.enabled.value}`}
-              onClick={() => Signal.toggle(p.enabled)}
-            />
-            <Dev.Button
-              block
-              label={() => `size: ${p.size.value}`}
-              onClick={() => Signal.cycle<P['size']>(p.size, ['xs', 'sm', 'md'])}
-            />
-            <Dev.Button
-              block
-              label={() => `mono: ${p.mono.value}`}
-              onClick={() => Signal.toggle(p.mono)}
-            />
-            <Dev.Button
-              block
-              label={() => `truncate: ${p.truncate.value}`}
-              onClick={() => Signal.toggle(p.truncate)}
-            />
-            <Dev.Button
-              block
-              label={() => `reorder: ${p.reorder.value}`}
-              onClick={() => Signal.toggle(p.reorder)}
-            />
-          </>
-        )}
-      {!sharedCursor && !cursorAlignment && (
-        <>
-          <CursorDebug.ToggleButton
-            enabled={p.cursor}
-            model={p.cursorModel}
-            clearModelOnDisable={true}
-          />
-          {p.cursor.value && (
-            <>
-              <CursorDebug.ArrivalButton arrival={p.cursorArrival} />
-              <CursorDebug.Help
-                theme={theme.name}
-                extraSteps={[{
-                  gesture: 'Option + Enter',
-                  text: 'inserts a divider after this item.',
-                }]}
-              />
-            </>
-          )}
-        </>
-      )}
-      {!cursorAlignment && (
-        <>
-          <hr />
-          <LayoutButtons debug={debug} theme={theme.name} />
-        </>
-      )}
+      <SampleControls debug={debug} theme={theme.name} />
       <hr style={{ marginTop: 15 }} />
       <Samples debug={debug} theme={theme.name} />
-      {!sharedCursor && !cursorAlignment && <ProjectionMotion debug={debug} theme={theme.name} />}
+      {showProjection && <ProjectionMotion debug={debug} theme={theme.name} />}
       <hr style={{ marginTop: 25 }} />
-      {!cursorAlignment && (
+      {!alignment && (
         <Dev.Button
           block
           label={() => `debug: ${p.debug.value}`}
           onClick={() => Signal.toggle(p.debug)}
         />
       )}
-      <Dev.Button block label={() => `(reset)`} onClick={() => debug.reset()} />
-      <Dev.ObjectView
-        name={'debug'}
-        data={Signal.toObject(p)}
-        expand={0}
-        style={{ marginTop: 20 }}
-      />
+      <Dev.Button block label='(reset)' onClick={debug.reset} />
+      <Dev.ObjectView name='debug' data={Signal.toObject(p)} expand={0} style={{ marginTop: 20 }} />
     </div>
   );
-};
+}

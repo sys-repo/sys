@@ -25,6 +25,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     size = D.size,
     mono = D.mono,
     truncate = D.truncate,
+    keySelectable,
   } = props;
   const enabled = props.enabled ?? D.enabled;
   const disabledOpacity = props.defaults?.disabledOpacity ?? D.defaults.disabledOpacity;
@@ -63,6 +64,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     disabledOpacity,
     mono,
     truncate,
+    keySelectable,
     layout,
     rootItems: items,
     cursor,

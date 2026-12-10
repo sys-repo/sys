@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   afterAll,
@@ -10,13 +9,15 @@ import {
   it,
   storageFixture,
   TestReact,
+  within,
 } from '../../../-test.ts';
-import { D, Is } from '../common.ts';
+import { D, type t } from '../common.ts';
 import { SAMPLE } from '../-spec/-samples.tsx';
 import { createDebugSignals, Debug } from '../-spec/-SPEC.Debug.tsx';
 import { keydown, keyup } from './u.fixture.keyboard.ts';
 
 const storageKey = `dev:${D.displayName}`;
+const ids = (items?: readonly t.KeyValue.Item[]) => items?.map((item) => item.id);
 
 describe('KeyValue spec UI: sample and motion lists', () => {
   let storage: ReturnType<typeof storageFixture>;
@@ -26,115 +27,100 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     await DomMock.unpolyfill();
   });
 
-  it('selection and reselection update the existing sample and restore it on reload', async () => {
+  it('select, reselect, reset → restore sample items and remember the choice', async () => {
     storage.seed(storageKey, { sample: 'comprehensive' });
     const debug = createDebugSignals();
     const p = debug.props;
     using host = await hostFixture();
     using _attachment = debug.attach(host.ctx, {});
-    const res = await TestReact.render(<Debug debug={debug} />);
-    try {
-      const none = control(res.container, 'None');
-      const simple = control(res.container, 'Simple');
-      const comprehensive = control(res.container, 'Comprehensive');
-      expect(comprehensive.getAttribute('aria-pressed')).to.eql('true');
-      expect(simple.getAttribute('aria-pressed')).to.eql('false');
+    using res = await TestReact.render(<Debug debug={debug} />);
+    const button = buttons(res.container);
+    const none = button('None');
+    const simple = button('Simple');
+    const comprehensive = button('Comprehensive');
+    const simpleIds = ids(SAMPLE.items('simple'));
 
-      await click(simple);
-      expect(simple.getAttribute('aria-pressed')).to.eql('true');
-      expect(comprehensive.getAttribute('aria-pressed')).to.eql('false');
-      expect(storage.read(storageKey)).to.have.property('sample', 'simple');
-      const reloaded = createDebugSignals();
-      expect(reloaded.props.sample.value).to.eql('simple');
-      const sampleIds = reloaded.props.items.value?.map((item) => item.id);
-      expect(sampleIds).to.eql(SAMPLE.items('simple')?.map((item) => item.id));
+    expect(pressed(comprehensive)).to.equal('true');
+    expect(pressed(simple)).to.equal('false');
+    await click(simple);
+    expect(pressed(simple)).to.equal('true');
+    expect(pressed(comprehensive)).to.equal('false');
+    expect(storage.read(storageKey)).to.have.property('sample', 'simple');
+    expect(createDebugSignals().props.sample.value).to.equal('simple');
+    expect(ids(p.items.value)).to.eql(simpleIds);
 
-      await act(async () => {
-        p.items.value = p.items.value?.slice().reverse();
-        pressEnter(simple);
-      });
-      expect(p.items.value?.map((item) => item.id)).to.eql(sampleIds);
+    await act(() => {
+      p.items.value = p.items.value?.slice().reverse();
+      pressEnter(simple);
+    });
+    expect(ids(p.items.value)).to.eql(simpleIds);
 
-      await click(none);
-      expect(none.getAttribute('aria-pressed')).to.eql('true');
-      expect(simple.getAttribute('aria-pressed')).to.eql('false');
-      expect(p.items.value).to.eql(undefined);
-      expect(storage.read(storageKey)).not.to.have.property('sample');
-      expect(createDebugSignals().props.sample.value).to.eql(undefined);
+    await click(none);
+    expect(pressed(none)).to.equal('true');
+    expect(pressed(simple)).to.equal('false');
+    expect(p.items.value).to.equal(undefined);
+    expect(storage.read(storageKey)).not.to.have.property('sample');
+    expect(createDebugSignals().props.sample.value).to.equal(undefined);
 
-      await click(control(res.container, '(reset)'));
-      expect(comprehensive.getAttribute('aria-pressed')).to.eql('true');
-      expect(p.items.value?.map((item) => item.id)).to.eql(
-        SAMPLE.items('comprehensive')?.map((item) => item.id),
-      );
-    } finally {
-      act(() => res.dispose());
-    }
+    await click(button('(reset)'));
+    expect(pressed(comprehensive)).to.equal('true');
+    expect(ids(p.items.value)).to.eql(ids(SAMPLE.items('comprehensive')));
   });
 
-  it('motion commands preserve direct children, restore order and are disabled during reorder', async () => {
+  it('reorder off → motion commands can rearrange and restore the same items', async () => {
     storage.seed(storageKey, { sample: 'recursive', reorder: true, animation: true });
     const debug = createDebugSignals();
     const p = debug.props;
-    const res = await TestReact.render(<Debug debug={debug} />);
-    try {
-      const shuffle = control(res.container, 'Shuffle direct children');
-      const move = control(res.container, 'Move one direct child');
-      const restore = control(res.container, 'Restore sample order');
-      const commands = [shuffle, move, restore];
-      const before = p.items.value!;
-      const beforeIds = before.map((item) => item.id);
-      for (const command of commands) {
-        expect(command.hasAttribute('aria-pressed')).to.eql(false);
-        expect(command.getAttribute('aria-disabled')).to.eql('true');
-        await click(command);
-        expect(p.items.value).to.equal(before);
-      }
-      await click(control(res.container, 'animation: true'));
-      expect(p.animation.value).to.eql(false);
+    using res = await TestReact.render(<Debug debug={debug} />);
+    const button = buttons(res.container);
+    const move = button('Move one direct child');
+    const shuffle = button('Shuffle direct children');
+    const restore = button('Restore sample order');
+    const commands = [move, shuffle, restore];
+    const before = p.items.value!;
+    const beforeIds = ids(before);
 
-      const reorder = control(res.container, 'reorder: true');
-      await act(async () => pressEnter(control(res.container, 'Turn reorder off')));
-      expect(reorder.textContent).to.eql('reorder: false');
-      expect(res.container.textContent).not.to.include('Turn reorder off');
-      expect(p.animation.value).to.eql(false);
-      expect(p.sample.value).to.eql('recursive');
+    for (const command of commands) {
+      expect(pressed(command)).to.equal(null);
+      expect(command.getAttribute('aria-disabled')).to.equal('true');
+      await click(command);
       expect(p.items.value).to.equal(before);
-      expect(p.items.value?.map((item) => item.id)).to.eql(beforeIds);
-      for (const command of commands) {
-        expect(command.getAttribute('aria-disabled')).not.to.eql('true');
-      }
-
-      for (const command of [move, shuffle]) {
-        await click(command);
-        const after = p.items.value!;
-        expect(after).to.have.members(before);
-        if (command === move) expect(after.map((item) => item.id)).not.to.eql(beforeIds);
-      }
-
-      await click(restore);
-      expect(p.items.value?.map((item) => item.id)).to.eql(beforeIds);
-      const selected = control(res.container, 'Recursive groups');
-      expect(selected.getAttribute('aria-pressed')).to.eql('true');
-    } finally {
-      act(() => res.dispose());
     }
+    await click(button('animation: true'));
+    expect(p.animation.value).to.equal(false);
+    const reorder = button('reorder: true');
+    await act(() => pressEnter(button('Turn reorder off')));
+    expect(reorder.textContent).to.equal('reorder: false');
+    expect(res.container.textContent).not.to.include('Turn reorder off');
+    expect(p.animation.value).to.equal(false);
+    expect(p.sample.value).to.equal('recursive');
+    expect(p.items.value).to.equal(before);
+    expect(ids(p.items.value)).to.eql(beforeIds);
+    for (const command of commands) {
+      expect(command.getAttribute('aria-disabled')).not.to.equal('true');
+    }
+
+    for (const command of [move, shuffle]) {
+      await click(command);
+      expect(p.items.value).to.have.members(before);
+      if (command === move) expect(ids(p.items.value)).not.to.eql(beforeIds);
+    }
+    await click(restore);
+    expect(ids(p.items.value)).to.eql(beforeIds);
+    expect(pressed(button('Recursive groups'))).to.equal('true');
   });
 });
 
-function click(el: HTMLElement) {
-  return act(async () => el.click());
+function buttons(container: HTMLElement) {
+  const view = within(container);
+  return (name: string) => view.getByRole('button', { name });
 }
 
-function pressEnter(el: HTMLElement) {
-  el.focus();
-  keydown(el, 'Enter');
-  keyup(el, 'Enter');
-}
+const pressed = (button: HTMLElement) => button.getAttribute('aria-pressed');
+const click = (button: HTMLElement) => act(() => button.click());
 
-function control(container: HTMLElement, label: string): HTMLElement {
-  const el = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
-    .find((el) => el.textContent === label);
-  if (Is.nil(el)) throw new Error(`Expected control: ${label}`);
-  return el;
+function pressEnter(button: HTMLElement) {
+  button.focus();
+  keydown(button, 'Enter');
+  keyup(button, 'Enter');
 }

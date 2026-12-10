@@ -60,7 +60,7 @@ export declare namespace KeyValue {
        */
       readonly href?: Link.Href;
 
-      /** Row-level `user-select` overrides. */
+      /** CSS `user-select` override for the value cell only. */
       userSelect?: t.Style.Props['userSelect'];
     };
 
@@ -577,7 +577,10 @@ export declare namespace KeyValue {
     size?: Size;
     mono?: boolean;
     truncate?: boolean;
+    /** Currently unused; does not control key or value text selection. */
     selectable?: boolean;
+    /** Allow or prevent key text selection. Omit to leave selection to the CSS cascade. */
+    keySelectable?: boolean;
     enabled?: boolean;
     defaults?: Defaults;
 
@@ -591,6 +594,7 @@ export declare namespace KeyValue {
     item: Item;
     enabled?: boolean;
     disabledOpacity?: t.Percent;
+    keySelectable?: Props['keySelectable'];
     mono?: boolean;
     truncate?: boolean;
     layout?: Layout;

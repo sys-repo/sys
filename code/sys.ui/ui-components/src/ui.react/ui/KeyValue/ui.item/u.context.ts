@@ -12,16 +12,17 @@ export type RenderContext = Omit<t.KeyValue.ItemProps, 'item'> & {
   readonly projection?: ProjectionAnimationModel;
 };
 
-export function toItemContext(context: RenderContext): Omit<t.KeyValue.ItemProps, 'item'> {
+export function toItemContext(ctx: RenderContext): Omit<t.KeyValue.ItemProps, 'item'> {
   return {
-    enabled: context.enabled,
-    disabledOpacity: context.disabledOpacity,
-    mono: context.mono,
-    truncate: context.truncate,
-    layout: context.layout,
-    size: context.size,
-    debug: context.debug,
-    theme: context.theme,
-    style: context.style,
+    enabled: ctx.enabled,
+    disabledOpacity: ctx.disabledOpacity,
+    mono: ctx.mono,
+    truncate: ctx.truncate,
+    keySelectable: ctx.keySelectable,
+    layout: ctx.layout,
+    size: ctx.size,
+    debug: ctx.debug,
+    theme: ctx.theme,
+    style: ctx.style,
   };
 }

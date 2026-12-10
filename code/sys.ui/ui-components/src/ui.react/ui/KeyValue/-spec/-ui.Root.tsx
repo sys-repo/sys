@@ -82,6 +82,7 @@ function SingleTable({ debug }: Props) {
         size={v.size}
         mono={v.mono}
         truncate={v.truncate}
+        keySelectable={v.keySelectable}
         enabled={v.enabled}
         layout={debug.layout}
         items={v.items}

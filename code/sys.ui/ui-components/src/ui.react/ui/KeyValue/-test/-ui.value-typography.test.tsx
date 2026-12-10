@@ -1,6 +1,4 @@
-import React from 'react';
 import {
-  act,
   afterAll,
   beforeAll,
   describe,
@@ -8,93 +6,92 @@ import {
   expect,
   it,
   TestReact,
+  within,
 } from '../../../-test.ts';
 import type { t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
-import { firstChild, selectElement } from './u.fixture.cursor.ts';
+import { firstChild } from './u.fixture.cursor.ts';
 
 const sizes = [
-  { size: 'xs', base: '10px', mono: '10px' },
-  { size: 'sm', base: '11px', mono: '10px' },
-  { size: 'md', base: '13px', mono: '12px' },
+  { size: 'xs', base: '10px', compact: '10px' },
+  { size: 'sm', base: '11px', compact: '10px' },
+  { size: 'md', base: '13px', compact: '12px' },
 ] as const;
 
-const items: t.KeyValue.Item[] = [
+const typography: t.KeyValue.Item.Row[] = [
   { k: 'Port', v: 1234, mono: true },
   { k: 'Origin', v: 'https://example.com:1234/', href: true },
   { k: 'Name', v: 'Example service', mono: false },
   { k: 'Host', v: <span>localhost</span>, mono: true },
   { k: 'Help', v: <a href='/help'>/help</a>, mono: true },
 ];
+const truncation: t.KeyValue.Item[] = [
+  { k: 'Link', v: 'https://example.com', href: true },
+  { k: 'Text', v: 'Plain text', href: true },
+  { k: 'Rich', v: <strong>Rich label</strong>, href: '#rich' },
+  { k: 'Native', v: <a href='#native'>Native link</a>, href: '#ignored' },
+];
+
+function style(el: Element) {
+  return el.ownerDocument.defaultView!.getComputedStyle(el);
+}
 
 describe('KeyValue.UI: value typography', () => {
   DomMock.init({ beforeAll, afterAll });
 
   for (const truncate of [true, false]) {
-    it(`truncate=${truncate}: clips only plain cells and generated text links when enabled`, async () => {
-      using res = await TestReact.render(
-        <KeyValue.UI
-          truncate={truncate}
-          items={[
-            { k: 'Link', v: 'https://example.com', href: true },
-            { k: 'Text', v: 'Plain text', href: true },
-            { k: 'Rich', v: <strong>Rich label</strong>, href: '#rich' },
-            { k: 'Native', v: <a href='#native'>Native link</a>, href: '#ignored' },
-          ]}
-        />,
-      );
-      const root = firstChild(res.container);
-      const link = selectElement(root, 'a[href="https://example.com"]');
-      const rich = selectElement(root, 'a[href="#rich"]');
-      const native = selectElement(root, 'a[href="#native"]');
-      const plain = [...root.querySelectorAll('div')].find((el) =>
-        el.textContent === 'Plain text'
-      )!;
-      const style = (el: Element) => window.getComputedStyle(el);
+    it(`truncate=${truncate} → only plain text and generated text links may ellipsize`, async () => {
+      using res = await TestReact.render(<KeyValue.UI items={truncation} truncate={truncate} />);
+      const view = within(res.container);
+      const link = view.getByRole('link', { name: 'https://example.com' });
+      const rich = view.getByRole('link', { name: 'Rich label' });
+      const native = view.getByRole('link', { name: 'Native link' });
+      const plain = view.getByText('Plain text');
       const ellipsizes = (el: Element) => style(el).textOverflow === 'ellipsis';
 
-      expect([...root.querySelectorAll('a')]).to.eql([link, rich, native]);
-      expect(plain.querySelector('a')).to.eql(null);
-      expect(ellipsizes(plain)).to.eql(truncate);
-      expect(style(link.parentElement!).overflow || 'visible').to.eql('visible');
-      expect(style(link).maxWidth || 'none').to.eql(truncate ? '100%' : 'none');
-      expect(style(link).overflow || 'visible').to.eql(truncate ? 'hidden' : 'visible');
-      expect(ellipsizes(link)).to.eql(truncate);
-      expect(rich.querySelector('strong')?.textContent).to.eql('Rich label');
-      expect(style(rich).maxWidth || 'none').to.eql('none');
-      expect(ellipsizes(rich)).to.eql(false);
-      expect(ellipsizes(native)).to.eql(false);
+      expect(view.getAllByRole('link').map((a) => a.getAttribute('href'))).to.eql([
+        'https://example.com',
+        '#rich',
+        '#native',
+      ]);
+      expect(ellipsizes(plain)).to.equal(truncate);
+      expect(style(link.parentElement!).overflow || 'visible').to.equal('visible');
+      expect(style(link).maxWidth || 'none').to.equal(truncate ? '100%' : 'none');
+      expect(style(link).overflow || 'visible').to.equal(truncate ? 'hidden' : 'visible');
+      expect(ellipsizes(link)).to.equal(truncate);
+      expect(rich.querySelector('strong')?.textContent).to.equal('Rich label');
+      expect(style(rich).maxWidth || 'none').to.equal('none');
+      expect(ellipsizes(rich)).to.equal(false);
+      expect(ellipsizes(native)).to.equal(false);
     });
   }
 
   for (const kind of ['spaced', 'table'] as const) {
-    for (const { size, base, mono } of sizes) {
-      for (const globalMono of [false, true]) {
-        it(`${kind} ${size}, mono=${globalMono}: sizes only owned mono values`, async () => {
-          const res = await TestReact.render(
-            <KeyValue.UI items={items} layout={{ kind }} size={size} mono={globalMono} />,
-          );
-          try {
-            const root = firstChild(res.container);
-            const rows = [...root.children].map((shell) => {
-              const row = selectElement(shell as HTMLElement, ':scope > div');
-              return [...row.children].map((cell) => window.getComputedStyle(cell).fontSize);
-            });
-            expect(window.getComputedStyle(root).fontSize).to.eql(base);
-            expect(rows).to.eql([
-              [base, mono], // Numeric value, row opts in.
-              [base, globalMono ? mono : base], // Generated link inherits the setting.
-              [base, base], // Row opts out.
-              [base, base], // Caller-rendered element.
-              [base, base], // Caller-rendered anchor.
-            ]);
-            const link = selectElement(root, 'a[href="https://example.com:1234/"]');
-            expect(window.getComputedStyle(link).fontSize).to.eql(globalMono ? mono : base);
-          } finally {
-            act(() => res.dispose());
-          }
+    for (const { size, base, compact } of sizes) {
+      for (const mono of [false, true]) {
+        it(`${kind} ${size}, mono=${mono} → compact font only on owned mono values`, async () => {
+          const props = { items: typography, layout: { kind }, size, mono };
+          using res = await TestReact.render(<KeyValue.UI {...props} />);
+          expectFontSizes(firstChild(res.container), base, compact, mono ? compact : base);
         });
       }
     }
   }
 });
+
+function expectFontSizes(root: HTMLElement, base: string, compact: string, inherited: string) {
+  const view = within(root);
+  const pair = (label: string) => {
+    const key = view.getByText(label);
+    return [style(key).fontSize, style(key.nextElementSibling!).fontSize];
+  };
+  const link = view.getByRole('link', { name: 'https://example.com:1234/' });
+
+  expect(style(root).fontSize).to.equal(base);
+  expect(pair('Port')).to.eql([base, compact]);
+  expect(pair('Origin')).to.eql([base, inherited]);
+  expect(pair('Name')).to.eql([base, base]);
+  expect(pair('Host')).to.eql([base, base]);
+  expect(pair('Help')).to.eql([base, base]);
+  expect(style(link).fontSize).to.equal(inherited);
+}
