@@ -9,15 +9,17 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
-import { D } from '../common.ts';
+import { D, LocalStorage } from '../common.ts';
 import type { DebugSignals } from '../-spec/-SPEC.Debug.tsx';
 
 describe('EventsView specimen: disclosure ownership', () => {
-  it('switch disclosure owners → the count follows only the active owner', async () => {
-    await using fixture = await specimenFixture<DebugSignals>(
-      `dev:${D.displayName}`,
-      () => import('../-spec/-SPEC.tsx'),
-    );
+  it('ignore a saved list preference → disclosure still follows the active owner', async () => {
+    const key = `dev:${D.displayName}`;
+    const legacy = { debug: false, theme: 'Light', mode: 'list' };
+    await using fixture = await specimenFixture<DebugSignals>(key, () => {
+      LocalStorage.immutable(key, legacy).reset(legacy);
+      return import('../-spec/-SPEC.tsx');
+    });
     const { host, debug } = fixture;
     const { Debug } = await import('../-spec/-SPEC.Debug.tsx');
     const root = await host.subject();
@@ -44,6 +46,8 @@ describe('EventsView specimen: disclosure ownership', () => {
     const total = number.format(1000);
     const tail = `${number.format(5)} of ${total}`;
     const id = control(total).getAttribute('aria-controls');
+    expect(control('theme: Light')).to.exist;
+    expect(view.queryByRole('button', { name: /^mode:/ })).to.eql(null);
     const expectOpen = (open: boolean) => {
       const count = control(open ? tail : total);
       expect(count.getAttribute('aria-controls')).to.eql(id);
@@ -71,5 +75,8 @@ describe('EventsView specimen: disclosure ownership', () => {
     expect(view.queryByRole('button', { name: 'host expanded: true' })).to.eql(null);
     await click('disclosure owner: component (useState)');
     expectOpen(true);
+
+    await click('theme: Light');
+    expect(fixture.read()).to.eql({ debug: false, theme: 'Dark' });
   });
 });

@@ -8,7 +8,7 @@ export declare namespace EventsView {
   export type Lib = {
     /** Show the latest supplied event and its history together. */
     readonly UI: <E extends t.EventWithKind>(props: Props<E>) => t.ReactNode;
-    /** Show the count or list inside an existing row, without adding a label or frame. */
+    /** Show the count and its disclosure inside an existing row, without adding a label or frame. */
     readonly Value: <E extends t.EventWithKind>(props: ValueProps<E>) => t.ReactNode;
   };
 
@@ -36,8 +36,6 @@ export declare namespace EventsView {
     readonly items: readonly E[];
     /** Host-owned count disclosure. Omit for local state, initially closed. */
     readonly disclosure?: Disclosure;
-    /** Presentation mode; defaults to `count`. */
-    readonly mode?: Mode;
     /**
      * Limit displayed history to the newest N without changing the count or the latest summary.
      * Omitted or non-finite shows all supplied events; finite values round down to a minimum of 0.
@@ -55,7 +53,4 @@ export declare namespace EventsView {
     readonly expanded: boolean;
     readonly onToggle: (next: boolean) => void;
   };
-
-  /** `count` shows the supplied count and reveals history on demand; `list` shows history directly. */
-  export type Mode = 'count' | 'list';
 }

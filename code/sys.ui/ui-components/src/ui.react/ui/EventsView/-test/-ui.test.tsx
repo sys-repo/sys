@@ -181,7 +181,7 @@ describe('EventsView', () => {
   it('host owns the requested value even when a request is declined or history is hidden', async () => {
     const requests: boolean[] = [];
     const items = [observed, finished];
-    type Knobs = { expanded: boolean; tail: number; mode?: 'count' | 'list'; empty?: boolean };
+    type Knobs = { expanded: boolean; tail: number; empty?: boolean };
     let set!: (next: Knobs) => void;
     function Host() {
       const [knobs, update] = useState<Knobs>({ expanded: false, tail: 5 });
@@ -189,7 +189,6 @@ describe('EventsView', () => {
       return (
         <EventsView.UI
           items={knobs.empty ? [] : items}
-          mode={knobs.mode}
           tail={knobs.tail}
           disclosure={{ expanded: knobs.expanded, onToggle: (next) => requests.push(next) }}
         />
@@ -223,7 +222,6 @@ describe('EventsView', () => {
     expect(document.getElementById(id)).to.eql(null);
     act(() => set({ expanded: true, tail: 5 }));
     expect(count().getAttribute('aria-expanded')).to.eql('true');
-    act(() => set({ expanded: true, tail: 5, mode: 'list' }));
     act(() => set({ expanded: true, tail: 5, empty: true }));
     act(() => set({ expanded: true, tail: 5 }));
     expect(document.getElementById(id)?.hidden).to.eql(false);
@@ -233,7 +231,7 @@ describe('EventsView', () => {
   it('disclosure lifetime changes preserve the focused caller-owned label', async () => {
     const items = [observed];
     const binding = { expanded: false, onToggle: () => {} };
-    type Phase = 'empty' | 'local' | 'list' | 'host';
+    type Phase = 'empty' | 'local' | 'host';
     let change!: (phase: Phase) => void;
     function Host() {
       const [phase, setPhase] = useState<Phase>('empty');
@@ -242,7 +240,6 @@ describe('EventsView', () => {
         <EventsView.UI
           labels={{ latest: <button type='button'>Inspect latest</button> }}
           items={phase === 'empty' ? [] : items}
-          mode={phase === 'list' ? 'list' : 'count'}
           disclosure={phase === 'host' ? binding : undefined}
         />
       );
@@ -250,7 +247,7 @@ describe('EventsView', () => {
     using res = await TestReact.render(<Host />);
     const label = within(res.container).getByRole('button', { name: 'Inspect latest' });
     act(() => label.focus());
-    for (const phase of ['local', 'list', 'local', 'host', 'local', 'empty'] as const) {
+    for (const phase of ['local', 'host', 'local', 'empty'] as const) {
       act(() => change(phase));
       expect(document.activeElement === label, `same focused node in ${phase}`).to.eql(true);
     }
@@ -279,19 +276,16 @@ describe('EventsView', () => {
     view.getByText(finished.kind);
   });
 
-  it('open count follows same-length replacement and starts closed after an empty window', async () => {
+  it('open count follows same-length replacement and starts closed after the source empties', async () => {
     type Entry = { kind: string };
     let set!: (items: readonly Entry[]) => void;
-    let list!: (on: boolean) => void;
     let limit!: (n: number) => void;
     function Host() {
       const [items, update] = useState<readonly Entry[]>([observed]);
-      const [isList, setList] = useState(false);
       const [tail, setTail] = useState(5);
       set = update;
-      list = setList;
       limit = setTail;
-      return <EventsView.Value items={items} mode={isList ? 'list' : 'count'} tail={tail} />;
+      return <EventsView.Value items={items} tail={tail} />;
     }
     using res = await TestReact.render(<Host />);
     const { container } = res;
@@ -304,10 +298,6 @@ describe('EventsView', () => {
     expect(container.querySelector(button)).to.eql(null);
     act(() => limit(5));
     expect(container.textContent).to.include(finished.kind);
-    act(() => list(true));
-    act(() => list(false));
-    expect(container.textContent).to.eql(number.format(1));
-    act(() => container.querySelector<HTMLElement>(button)!.click());
     act(() => set([]));
     expect(container.textContent).to.eql('—');
     expect(container.querySelector(button)).to.eql(null);
@@ -315,24 +305,28 @@ describe('EventsView', () => {
     expect(container.textContent).to.eql(number.format(1));
   });
 
-  it('list mode renders only the requested tail inside the host frame, without a toggle', async () => {
+  it('expanded embedded count renders its requested tail inside the host frame', async () => {
     const items = [observed, finished] as const;
     const cases = [
-      { items: [], expected: [] },
-      { items, tail: -1, expected: [] },
-      { items, tail: 1.9, expected: [finished.kind] },
-      { items, tail: Infinity, expected: [finished.kind, observed.kind] },
+      [1.9, [finished.kind]],
+      [Infinity, [finished.kind, observed.kind]],
     ] as const;
-    for (const { expected, ...props } of cases) {
+    for (const [tail, expected] of cases) {
       const value = (
-        <EventsView.Value {...props} mode='list' renderItem={(e) => <em>{e.kind}</em>} />
+        <EventsView.Value items={items} tail={tail} renderItem={(e) => <em>{e.kind}</em>} />
       );
       const history = <section aria-label='History entries'>{value}</section>;
       using res = await TestReact.render(<KeyValue.UI items={[{ k: 'History', v: history }]} />);
       const entries = within(res.container).getByRole('region', { name: 'History entries' });
-      if (expected.length === 0) expect(entries.textContent).to.eql('');
-      else expect(rendered(entries)).to.eql(expected);
-      expect(res.container.querySelector(button)).to.eql(null);
+      const count = within(entries).getByRole('button', { name: number.format(items.length) });
+      expect(rendered(entries)).to.eql([]);
+      act(() => count.click());
+      const panel = document.getElementById(count.getAttribute('aria-controls')!)!;
+      expect(entries.contains(panel)).to.eql(true);
+      expect(rendered(panel)).to.eql(expected);
+      expect(within(panel).queryAllByRole('listitem')).to.have.length(
+        expected.length > 1 ? expected.length : 0,
+      );
       expect(res.container.querySelectorAll('[data-component$=":KeyValue"]').length).to.eql(1);
     }
   });
@@ -363,7 +357,11 @@ describe('EventsView', () => {
     });
   });
 
-  it('requires kind on events and both halves of a supplied disclosure binding', () => {
+  it('types require tagged events and complete bindings, with no list mode', () => {
+    // @ts-expect-error Standalone readouts open history from the count.
+    void <EventsView.UI items={[]} mode='list' />;
+    // @ts-expect-error Embedded readouts also open history from the count.
+    void <EventsView.Value items={[]} mode='list' />;
     // @ts-expect-error A renderer does not make an untagged event valid.
     void <EventsView.Value items={[{ type: 'untagged' }]} renderItem={() => 'custom'} />;
     // @ts-expect-error A host-owned snapshot needs a writer.

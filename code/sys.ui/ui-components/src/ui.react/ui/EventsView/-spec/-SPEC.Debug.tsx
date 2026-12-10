@@ -3,8 +3,8 @@ import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Num, Obj, Signal, type t } from './common.ts';
 import { defaultSample, type SampleId, samples } from './-u.samples.ts';
 
-type Storage = { debug: boolean; theme: t.CommonTheme; mode: t.EventsView.Mode };
-const defaults: Storage = { debug: false, theme: 'Dark', mode: D.mode };
+type Storage = { debug: boolean; theme: t.CommonTheme };
+const defaults: Storage = { debug: false, theme: 'Dark' };
 const defaultTail = 5;
 const renderers = ['kind', 'message', 'link'] as const;
 
@@ -25,7 +25,6 @@ export function createDebugSignals() {
   const props = {
     debug: s(snap.debug ?? defaults.debug),
     theme: s(snap.theme),
-    mode: s(snap.mode ?? defaults.mode),
     sample: s<SampleId>(defaultSample),
     tail: s<number | undefined>(defaultTail),
     renderer: s<(typeof renderers)[number]>('kind'),
@@ -37,11 +36,7 @@ export function createDebugSignals() {
   const p = props;
   const { attach } = Spec.attachments({
     shared() {
-      store.change((d) => {
-        d.debug = p.debug.value;
-        d.theme = p.theme.value;
-        d.mode = p.mode.value;
-      });
+      store.reset({ debug: p.debug.value, theme: p.theme.value });
     },
   });
 
@@ -53,7 +48,6 @@ export function createDebugSignals() {
     Signal.batch(() => {
       p.debug.value = defaults.debug;
       p.theme.value = defaults.theme;
-      p.mode.value = defaults.mode;
       p.sample.value = defaultSample;
       p.tail.value = defaultTail;
       p.renderer.value = 'kind';
@@ -102,12 +96,6 @@ export const Debug: React.FC<DebugProps> = (props) => {
         block
         label={() => `theme: ${v.theme ?? '(undefined)'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
-      />
-
-      <Dev.Button
-        block
-        label={() => `mode: ${v.mode}`}
-        onClick={() => Signal.cycle(p.mode, ['count', 'list'])}
       />
 
       <Dev.Button

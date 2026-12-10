@@ -41,7 +41,6 @@ export default Spec.describe(D.displayName, (e) => {
           ? { latest: 'Latest supplied occurrence', events: 'History' }
           : undefined}
         theme={v.theme}
-        mode={v.mode}
         mono={v.mono}
         debug={v.debug}
       />

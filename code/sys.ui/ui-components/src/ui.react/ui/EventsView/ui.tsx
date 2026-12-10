@@ -1,5 +1,5 @@
 import { KeyValue } from '../KeyValue/mod.ts';
-import { css, D, Is, type t } from './common.ts';
+import { css, Is, type t } from './common.ts';
 import { shownCount } from './u.ts';
 import { History } from './ui.History.tsx';
 import { HistoryPanel } from './ui.History.Panel.tsx';
@@ -7,28 +7,18 @@ import { ValueContent, valueContentStyle } from './ui.Value.Content.tsx';
 import { useDisclosure } from './use.Disclosure.ts';
 
 export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<E>) {
-  const { items, mono, debug, theme, style, mode = D.mode, tail, getOccurrenceKey, renderItem } =
-    props;
+  const { items, mono, debug, theme, style, tail, getOccurrenceKey, renderItem } = props;
   const panel = useDisclosure(props);
-  const isCount = mode === 'count';
-
-  /**
-   * Render:
-   */
-  const styles = {
-    base: css({ minWidth: 0 }),
-    list: css({ display: 'contents' }),
-  };
+  const root = css({ minWidth: 0 }, style);
   return (
-    <div className={isCount ? css(styles.base, style).class : styles.list.class}>
+    <div className={root.class}>
       <KeyValue.UI
         items={toRows(props, panel)}
         layout={{ kind: 'table' }}
-        keySelectable={isCount ? false : undefined}
+        keySelectable={false}
         mono={mono && items.length > 0}
         debug={debug}
         theme={theme}
-        style={isCount ? undefined : style}
       />
       <HistoryPanel panel={panel}>
         {panel?.expanded && (
@@ -46,7 +36,7 @@ function toRows<E extends t.EventWithKind>(
   props: t.EventsView.Props<E>,
   panel?: t.Panel,
 ): t.KeyValue.Item.Row[] {
-  const { items, renderItem, labels, theme, mode = D.mode, tail } = props;
+  const { items, renderItem, labels, theme, tail } = props;
   const latest = items.at(-1);
 
   return [
@@ -56,7 +46,7 @@ function toRows<E extends t.EventWithKind>(
     },
     {
       k: labels?.events ?? 'events',
-      v: <ValueContent {...{ items, mode, tail, renderItem, theme, panel }} externalHistory />,
+      v: <ValueContent {...{ items, tail, renderItem, theme, panel }} externalHistory />,
     },
   ];
 }

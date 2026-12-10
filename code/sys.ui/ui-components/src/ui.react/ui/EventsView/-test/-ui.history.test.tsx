@@ -227,7 +227,6 @@ describe('EventsView history', () => {
       [() => <EventsView.UI items={items} tail={5} disclosure={closed} />, 0],
       [() => <EventsView.UI items={items} tail={0} disclosure={open} />, 0],
       [() => <EventsView.UI items={[]} tail={5} disclosure={open} />, 0],
-      [() => <EventsView.UI items={items} tail={5} mode='list' />, 0],
       [() => <EventsView.Value items={items} tail={5} disclosure={open} />, 0],
       [() => <EventsView.UI items={items} tail={5} disclosure={open} />, 1],
     ] as const;
