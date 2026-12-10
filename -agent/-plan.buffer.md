@@ -6,6 +6,10 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 
+@sys.ui-components
+bullet-list-vertical-focus.plan.md
+- [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
+
 
 
 @sys.ui-components
@@ -31,12 +35,20 @@ event-view.plan.md
 - [x] 27329fc85 fix(ui-components): inherit the shared stroke style in compact focus outlines
 - [x] 85fef99fb fix(ui-components): preserve link focus outlines in truncated KeyValue cells
 - [x] 1f775e15e fix(ui-components): resolve compact focus outlines in the control's inline direction
-- [ ] feat(ui-components): add Button.Copy with confirmed clipboard feedback
-- [ ] feat(ui-components): add Button.Disclosure for controlled icon-only disclosure
+- [x] 9e69981f2 refactor(ui-components)!: remove Buttons.Icons.Tools and use Dev.List in the specimen
+- [x] 2ad2371f0 chore(ui-components): scaffold Button.Copy with the @sys/tmpl UI template
+- [x] 506da25a2 feat(ui-components): add Button.Copy with confirmed clipboard feedback
+- [x] cec2c3d9c feat(ui-components): add Buttons.Disclosure for controlled icon-only disclosure
+- [x] 9e59b4845 fix(ui-components): keep KeyValue table columns aligned during cursor movement
+- [x] a6c93b074 feat(ui-components): briefly show the KeyValue focus ring on keyboard return to a current row
+- [x] c1d72a5c2 feat(ui-components): allow key text selection to be set independently in KeyValue
+- [x] 3c804927f refactor(ui-components): extract the decorative disclosure chevron
 - [ ] refactor(ui-components): show expanded EventsView history at full width
-- [ ] feat(ui-components): copy and inspect individual EventsView occurrences
-- [ ] feat(ui-components): distinguish expanded and collapsed Anchor.Button disclosures with icons
+- [ ] feat(ui-components): show a disclosure chevron on the EventsView count
+- [ ] feat(ui-components): offer Copy all for supplied EventsView events
+- [ ] docs(ui-components): define the interaction contract for copyable labels
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
+- [ ] fix(ui-dev): use platform command modifiers for DevHarness navigation
 
 
 
