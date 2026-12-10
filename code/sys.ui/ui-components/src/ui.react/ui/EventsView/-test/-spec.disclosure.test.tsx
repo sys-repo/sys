@@ -13,7 +13,7 @@ import { D } from '../common.ts';
 import type { DebugSignals } from '../-spec/-SPEC.Debug.tsx';
 
 describe('EventsView specimen: disclosure ownership', () => {
-  it('switches owners without copying values; label and count both update the host control', async () => {
+  it('switch disclosure owners → the count follows only the active owner', async () => {
     await using fixture = await specimenFixture<DebugSignals>(
       `dev:${D.displayName}`,
       () => import('../-spec/-SPEC.tsx'),
@@ -39,28 +39,37 @@ describe('EventsView specimen: disclosure ownership', () => {
     );
     const view = within(res.container);
     const control = (name: string) => view.getByRole('button', { name });
-    const click = (name: string) => act(async () => control(name).click());
-    const label = () => control('events');
-    await click('events');
-    expect(label().getAttribute('aria-expanded')).to.eql('true');
-    await click('disclosure owner: component (useState)');
-    expect(label().getAttribute('aria-expanded')).to.eql('false');
-    await click('host expanded: false');
-    expect(label().getAttribute('aria-expanded')).to.eql('true');
-    await click('events');
-    await click('host expanded: false');
+    const click = (name: string) => act(() => control(name).click());
     const number = new Intl.NumberFormat();
-    const count = control(`${number.format(5)} of ${number.format(1000)}`);
-    await act(async () => {
+    const total = number.format(1000);
+    const tail = `${number.format(5)} of ${total}`;
+    const id = control(total).getAttribute('aria-controls');
+    const expectOpen = (open: boolean) => {
+      const count = control(open ? tail : total);
+      expect(count.getAttribute('aria-controls')).to.eql(id);
+      expect(count.getAttribute('aria-expanded')).to.eql(String(open));
+    };
+    await click(total);
+    expectOpen(true);
+    await click('disclosure owner: component (useState)');
+    expectOpen(false);
+    await click('host expanded: false');
+    expectOpen(true);
+    await click(tail);
+    expectOpen(false);
+    await click('host expanded: false');
+    const count = control(tail);
+    await act(() => {
       count.focus();
       count.dispatchEvent(DomMock.Keyboard.keydownEvent('Enter', { bubbles: true }));
       count.dispatchEvent(DomMock.Keyboard.keyupEvent('Enter', { bubbles: true }));
     });
+    expectOpen(false);
     await click('host expanded: false');
     await click('disclosure owner: host (dev-harness)');
-    expect(label().getAttribute('aria-expanded')).to.eql('false');
+    expectOpen(false);
     expect(view.queryByRole('button', { name: 'host expanded: true' })).to.eql(null);
     await click('disclosure owner: component (useState)');
-    expect(label().getAttribute('aria-expanded')).to.eql('true');
+    expectOpen(true);
   });
 });

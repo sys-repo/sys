@@ -6,17 +6,18 @@ import { defaultSample, type SampleId, samples } from './-u.samples.ts';
 type Storage = { debug: boolean; theme: t.CommonTheme; mode: t.EventsView.Mode };
 const defaults: Storage = { debug: false, theme: 'Dark', mode: D.mode };
 const defaultTail = 5;
+const renderers = ['kind', 'message', 'link'] as const;
 
 /**
  * Types:
  */
 export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
-export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
+export type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 /**
  * Signals:
  */
-export async function createDebugSignals() {
+export function createDebugSignals() {
   const s = Signal.create;
   const store = LocalStorage.immutable<Storage>(`dev:${D.displayName}`, defaults);
   const snap = store.current;
@@ -27,7 +28,7 @@ export async function createDebugSignals() {
     mode: s(snap.mode ?? defaults.mode),
     sample: s<SampleId>(defaultSample),
     tail: s<number | undefined>(defaultTail),
-    showMessage: s(false),
+    renderer: s<(typeof renderers)[number]>('kind'),
     customLabels: s(false),
     disclosureOwner: s<'component' | 'host'>('component'),
     expanded: s(false),
@@ -55,7 +56,7 @@ export async function createDebugSignals() {
       p.mode.value = defaults.mode;
       p.sample.value = defaultSample;
       p.tail.value = defaultTail;
-      p.showMessage.value = false;
+      p.renderer.value = 'kind';
       p.customLabels.value = false;
       p.disclosureOwner.value = 'component';
       p.expanded.value = false;
@@ -116,8 +117,8 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
       <Dev.Button
         block
-        label={() => `renderItem: ${v.showMessage ? 'message' : 'kind (default)'}`}
-        onClick={() => Signal.toggle(p.showMessage)}
+        label={() => `renderItem: ${v.renderer === 'kind' ? 'kind (default)' : v.renderer}`}
+        onClick={() => Signal.cycle(p.renderer, renderers)}
       />
       <Dev.Button
         block

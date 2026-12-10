@@ -1,21 +1,44 @@
 import { KeyValue } from '../KeyValue/mod.ts';
-import { D, type t } from './common.ts';
-import { EventsLabel } from './ui.Label.Events.tsx';
+import { css, D, type t } from './common.ts';
+import { shownCount } from './u.ts';
+import { History } from './ui.History.tsx';
+import { HistoryPanel } from './ui.History.Panel.tsx';
 import { ValueContent } from './ui.Value.Content.tsx';
 import { useDisclosure } from './use.Disclosure.ts';
 
 export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<E>) {
-  const { items, mono, debug, theme, style } = props;
+  const { items, mono, debug, theme, style, mode = D.mode, tail, getOccurrenceKey, renderItem } =
+    props;
   const panel = useDisclosure(props);
+  const isCount = mode === 'count';
+
+  /**
+   * Render:
+   */
+  const styles = {
+    base: css({ minWidth: 0 }),
+    list: css({ display: 'contents' }),
+  };
   return (
-    <KeyValue.UI
-      items={toRows(props, panel)}
-      layout={{ kind: 'table' }}
-      mono={mono && items.length > 0}
-      debug={debug}
-      theme={theme}
-      style={style}
-    />
+    <div className={isCount ? css(styles.base, style).class : styles.list.class}>
+      <KeyValue.UI
+        items={toRows(props, panel)}
+        layout={{ kind: 'table' }}
+        keySelectable={isCount ? false : undefined}
+        mono={mono && items.length > 0}
+        debug={debug}
+        theme={theme}
+        style={isCount ? undefined : style}
+      />
+      <HistoryPanel panel={panel}>
+        {panel?.expanded && (
+          <History
+            {...{ items, getOccurrenceKey, renderItem, mono, debug, theme }}
+            shown={shownCount(items.length, tail)}
+          />
+        )}
+      </HistoryPanel>
+    </div>
   );
 }
 
@@ -36,8 +59,8 @@ function toRows<E extends t.EventWithKind>(
         : latest.kind,
     },
     {
-      k: labels?.events ?? <EventsLabel theme={theme} panel={panel} />,
-      v: <ValueContent {...{ items, mode, tail, renderItem, theme, panel }} />,
+      k: labels?.events ?? 'events',
+      v: <ValueContent {...{ items, mode, tail, renderItem, theme, panel }} externalHistory />,
     },
   ];
 }

@@ -35,45 +35,78 @@ describe('EventsView', () => {
     expect(res.container.textContent).to.eql('Latest—Count—');
   });
 
-  it('label and count disclose the same bounded window of supplied occurrences', async () => {
-    const older = Array.from({ length: 997 }, () => ({ kind: 'sample:ready' } as const));
-    const items = Object.freeze([...older, observed, observed, finished]);
+  it('toggle the count → reveal one persistent panel below the summary', async () => {
+    const older = Array.from(
+      { length: 995 },
+      (_, i) => ({ kind: 'sample:ready', id: `ready:${i}` }) as const,
+    );
+    const repeats = Array.from({ length: 4 }, (_, i) => ({ ...observed, id: `observed:${i}` }));
+    const items = Object.freeze([...older, ...repeats, { ...finished, id: 'finished' }]);
+    const keyed: string[] = [];
     using res = await TestReact.render(
       <EventsView.UI
         items={items}
-        tail={3}
+        tail={5}
+        getOccurrenceKey={(event) => {
+          keyed.push(event.id);
+          return event.id;
+        }}
         renderItem={(event) => (
           <em>{event.kind === 'sample:finished' ? event.result : event.kind}</em>
         )}
       />,
     );
     const { container } = res;
-    const label = container.querySelector<HTMLElement>('[aria-expanded][aria-controls]')!;
-    const count = [...container.querySelectorAll<HTMLElement>(button)]
-      .find((el) => el.textContent === number.format(items.length))!;
-    expect(rendered(container)).to.eql(['Complete']); // Latest supplied event, no history yet.
+    const view = within(container);
+    const label = view.getByText('events');
+    const count = view.getByRole('button', { name: number.format(items.length) });
+    expect(view.getAllByRole('button')).to.eql([count]);
+    expect(label.closest(`${button}, a, [tabindex]`)).to.eql(null);
+    const id = count.getAttribute('aria-controls')!;
+    const panel = document.getElementById(id)!;
+    const expectDisclosure = (expanded: boolean) => {
+      expect(count.getAttribute('aria-controls')).to.eql(id);
+      expect(count.getAttribute('aria-expanded')).to.eql(String(expanded));
+      expect(document.getElementById(id)).to.equal(panel);
+      expect(panel.hidden).to.eql(!expanded);
+    };
     act(() => label.click());
-    const panel = document.getElementById(label.getAttribute('aria-controls')!)!;
-    expect(label.getAttribute('aria-expanded')).to.eql('true');
-    expect(count.textContent).to.include(`${number.format(3)} of ${number.format(items.length)}`);
-    expect(rendered(panel)).to.eql(['Complete', 'sample:observed', 'sample:observed']);
-    expect(container.querySelector('[role="status"], [aria-live]')).to.eql(null); // Host announces.
-    act(() => count.click());
-    expect(label.getAttribute('aria-expanded')).to.eql('false');
-    expect(rendered(container)).to.eql(['Complete']);
-  });
-
-  it('applies both local toggles when label and count activate in the same batch', async () => {
-    using res = await TestReact.render(<EventsView.UI items={[observed, finished]} />);
-    const view = within(res.container);
-    const label = view.getByRole('button', { name: 'events' });
-    const count = view.getByRole('button', { name: number.format(2) });
+    expectDisclosure(false);
+    expect(panel.childElementCount).to.eql(0);
+    expect(rendered(container)).to.eql(['Complete']); // Latest supplied event, no history yet.
+    expect(keyed).to.eql([]);
+    expect(count.closest('[data-component$=":KeyValue"]')?.nextElementSibling === panel).to.eql(
+      true,
+    );
     act(() => {
-      label.click();
+      count.focus();
       count.click();
     });
-    expect(label.getAttribute('aria-expanded')).to.eql('false');
-    expect(count.getAttribute('aria-expanded')).to.eql('false');
+    expect(document.activeElement).to.equal(count);
+    expectDisclosure(true);
+    expect(count.textContent).to.eql(`${number.format(5)} of ${number.format(items.length)}`);
+    expect([...new Set(keyed)]).to.eql(['finished', ...repeats.map(({ id }) => id).reverse()]);
+    expect(rendered(panel)).to.eql(['Complete', ...repeats.map(({ kind }) => kind)]);
+    for (const n of [1000, 999, 998, 997, 996]) within(panel).getByText(number.format(n));
+    expect(container.querySelector('[role="status"], [aria-live]')).to.eql(null); // Host announces.
+    const projections = keyed.length;
+    const root = panel.querySelector<HTMLElement>('[tabindex="0"]')!;
+    act(() => {
+      root.focus();
+      root.dispatchEvent(DomMock.Keyboard.keydownEvent('ArrowDown', { bubbles: true }));
+    });
+    expect(root.querySelector('[data-keyvalue-cursor-current="true"]')?.textContent).to.include(
+      'Complete',
+    );
+    expect(keyed.length).to.eql(projections);
+    act(() => {
+      count.focus();
+      count.click();
+    });
+    expect(document.activeElement).to.equal(count);
+    expectDisclosure(false);
+    expect(panel.childElementCount).to.eql(0);
+    expect(rendered(container)).to.eql(['Complete']);
   });
 
   it('host owns the requested value even when a request is declined or history is hidden', async () => {
@@ -95,16 +128,25 @@ describe('EventsView', () => {
     }
     using res = await TestReact.render(<Host />);
     const view = within(res.container);
-    const label = () => view.getByRole('button', { name: 'events' });
-    const count = () => view.getByRole('button', { name: '2' });
-    const id = label().getAttribute('aria-controls')!;
-    act(() => label().click());
+    const count = () => view.getByRole('button', { name: number.format(2) });
+    const id = count().getAttribute('aria-controls')!;
+    const glyph = count().querySelector<HTMLElement>('span[aria-hidden="true"]')!;
+    const angle = () => glyph.style.getPropertyValue('--sys-disclosure-angle');
+    expect(glyph.querySelector('svg')?.getAttribute('width')).to.eql('14');
+    expect(glyph.hasAttribute('tabindex')).to.eql(false);
+    expect(angle()).to.eql('0deg');
+    act(() => glyph.click());
     expect(requests).to.eql([true]);
-    expect(count().getAttribute('aria-controls')).to.eql(id);
+    expect(angle()).to.eql('0deg');
     expect(count().getAttribute('aria-expanded')).to.eql('false');
     expect(document.getElementById(id)?.hidden).to.eql(true);
     act(() => set({ expanded: true, tail: 5 }));
-    expect(label().getAttribute('aria-expanded')).to.eql('true');
+    expect(count().getAttribute('aria-expanded')).to.eql('true');
+    expect(document.getElementById(id)?.hidden).to.eql(false);
+    expect(angle()).to.eql('90deg');
+    act(() => within(count()).getByText(number.format(2)).click());
+    expect(angle()).to.eql('90deg');
+    expect(count().getAttribute('aria-expanded')).to.eql('true');
     expect(document.getElementById(id)?.hidden).to.eql(false);
     act(() => set({ expanded: true, tail: 0 }));
     view.getByText('2');
@@ -116,7 +158,7 @@ describe('EventsView', () => {
     act(() => set({ expanded: true, tail: 5, empty: true }));
     act(() => set({ expanded: true, tail: 5 }));
     expect(document.getElementById(id)?.hidden).to.eql(false);
-    expect(requests).to.eql([true]);
+    expect(requests).to.eql([true, false]);
   });
 
   it('disclosure lifetime changes preserve the focused caller-owned label', async () => {
@@ -129,7 +171,7 @@ describe('EventsView', () => {
       change = setPhase;
       return (
         <EventsView.UI
-          labels={{ latest: <button>Inspect latest</button> }}
+          labels={{ latest: <button type='button'>Inspect latest</button> }}
           items={phase === 'empty' ? [] : items}
           mode={phase === 'list' ? 'list' : 'count'}
           disclosure={phase === 'host' ? binding : undefined}
@@ -145,22 +187,26 @@ describe('EventsView', () => {
     }
   });
 
-  it('count captions stay sans-serif when event values are mono', async () => {
+  it('open history with mono values → keep both count captions sans-serif', async () => {
     using res = await TestReact.render(
       <EventsView.UI items={[observed, finished]} tail={1} mono />,
     );
     const view = within(res.container);
-    const font = (el: Element) => window.getComputedStyle(el).fontFamily;
-    expect(font(view.getByText('2'))).to.eql('sans-serif');
-    act(() => view.getByRole('button', { name: 'events' }).click());
-    expect(font(view.getByText('1 of 2'))).to.eql('sans-serif');
+    const checkCaption = (text: string) => {
+      const { fontFamily, userSelect } = view.getByText(text).style;
+      expect([fontFamily, userSelect]).to.eql(['sans-serif', 'none']);
+    };
+    checkCaption('2');
+    act(() => view.getByRole('button', { name: '2' }).click());
+    checkCaption('1 of 2');
   });
 
   it('zero visible events → show the supplied count without a disclosure control', async () => {
     using res = await TestReact.render(<EventsView.UI items={[observed, finished]} tail={0} />);
     const view = within(res.container);
     expect(view.queryAllByRole('button')).to.eql([]);
-    view.getByText(number.format(2));
+    expect(view.getByText(number.format(2)).style.userSelect).to.eql('');
+    expect(res.container.querySelector('svg')).to.eql(null);
     view.getByText(finished.kind);
   });
 
@@ -231,7 +277,9 @@ describe('EventsView', () => {
     );
     const view = within(res.container);
     expect(view.getByText('History').closest(button)).to.eql(null);
-    const panels = view.getAllByRole('button').map((el) =>
+    const controls = view.getAllByRole('button');
+    expect(controls.map((el) => el.querySelectorAll('svg').length)).to.eql([1, 0]);
+    const panels = controls.map((el) =>
       document.getElementById(el.getAttribute('aria-controls')!)!
     );
     expect(panels.map((el) => el.hidden)).to.eql([true, false]);

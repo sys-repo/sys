@@ -1,0 +1,47 @@
+import { Component, createRef } from 'react';
+import { css, type t } from './common.ts';
+
+type Props = {
+  readonly panel?: t.Panel;
+  readonly children?: t.ReactNode;
+};
+
+/** Keep the disclosure target mounted. Recover focus when collapse removes a focused history row. */
+export class HistoryPanel extends Component<Props, object, boolean> {
+  readonly #ref = createRef<HTMLElement>();
+
+  override getSnapshotBeforeUpdate(prev: Props) {
+    if (!prev.panel?.expanded || this.props.panel?.expanded) return false;
+    // Sample focus before React removes the open history and the browser blurs it.
+    const panel = this.#ref.current;
+    return panel?.contains(panel.ownerDocument.activeElement) ?? false;
+  }
+
+  override componentDidUpdate(_: Props, _state: object, recoverFocus: boolean) {
+    const panel = this.props.panel;
+    const viewer = this.#ref.current?.parentElement;
+    if (!recoverFocus || !panel || !viewer) return;
+    const { activeElement, body } = viewer.ownerDocument;
+    if (activeElement && activeElement !== body) return;
+    const toggle = [...viewer.querySelectorAll<HTMLElement>('[aria-controls]')]
+      .find((el) => el.getAttribute('aria-controls') === panel.controls);
+    toggle?.focus({ preventScroll: true });
+  }
+
+  override render() {
+    const { panel, children } = this.props;
+    if (!panel) return null;
+    const styles = { base: css({ marginTop: 8, minWidth: 0 }) };
+    return (
+      <section
+        ref={this.#ref}
+        id={panel.controls}
+        aria-label='Event history'
+        hidden={!panel.expanded}
+        className={styles.base.class}
+      >
+        {children}
+      </section>
+    );
+  }
+}

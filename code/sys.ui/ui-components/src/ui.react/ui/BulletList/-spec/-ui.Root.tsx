@@ -9,24 +9,28 @@ export function Root(props: { debug: t.DebugSignals }) {
   const styles = {
     base: css({ fontSize: v.fontSize }),
     customContent: css({ backgroundColor: Color.ruby(0.3), textAlign: 'center' }),
+    dummyText: css({ fontSize: 10, fontStyle: 'italic', opacity: 0.5 }),
     scrollHost: css({ maxHeight: 144, overflowY: 'auto', padding: 6 }),
     spacer: css({ minHeight: 320 }),
   };
 
+  const dummyBox = css(styles.customContent, {
+    minHeight: '1lh',
+    display: 'grid',
+    placeItems: 'center',
+  });
+  const dummy = (
+    <div className={dummyBox.class}>
+      <span className={styles.dummyText.class}>🐷 dummy</span>
+    </div>
+  );
   const halo = v.halo && { mode: v.halo };
   const samples: Record<typeof v.sample, readonly t.BulletList.Item[]> = {
     standard: [
       { id: 'localhost' },
-      { id: 'production', halo },
+      { id: 'production', label: dummy, halo },
       { id: 'foobar' },
-      {
-        kind: 'content',
-        key: 'dummy-content',
-        render() {
-          const cn = styles.customContent.class;
-          return <div className={cn}>dummy content row</div>;
-        },
-      },
+      { kind: 'content', key: 'dummy-content', render: () => dummy },
       { id: 'long', label: Str.Lorem.words(10) },
       { id: 'disabled', enabled: false },
     ],
@@ -35,7 +39,7 @@ export function Root(props: { debug: t.DebugSignals }) {
       { id: 'formatted', label: 'Run **build** with *production* settings and `--release`.' },
       { id: 'code', label: '`deno task build`' },
       { id: 'unsupported', label: 'Save [**help**](/-sample/help)' },
-      { id: 'literal', label: <span>{'Keep **literal** `notation`'}</span> },
+      { id: 'literal', label: <span>Keep **literal** `notation`</span> },
       { id: 'disabled', label: 'Disabled **action** with `--offline`', enabled: false },
     ],
     stress: [

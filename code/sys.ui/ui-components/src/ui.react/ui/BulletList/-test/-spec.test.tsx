@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   afterAll,
@@ -14,6 +13,7 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
+import { key } from '../../Button/-test/u.fixture.ts';
 import { Signal } from '../common.ts';
 
 describe('BulletList specimen', () => {
@@ -58,13 +58,13 @@ describe('BulletList specimen', () => {
     expect(labels).to.eql(samples.map(([label]) => label));
     expect(pressed()).to.eql('Example list');
     for (const [name, sample] of samples) {
-      await act(async () => choices.getByRole('button', { name }).click());
+      await act(() => choices.getByRole('button', { name }).click());
       expect(pressed()).to.eql(name);
       expect(Signal.toObject(p)).to.eql({ ...baseline, sample });
     }
     const reopened = await createDebugSignals();
     expect(Signal.toObject(reopened.props)).to.eql({ ...baseline, sample: 'numbered' });
-    await act(async () => panel.getByRole('button', { name: '(reset)' }).click());
+    await act(() => panel.getByRole('button', { name: '(reset)' }).click());
     expect(pressed()).to.eql('Example list');
     expect(Signal.toObject(p)).to.eql(defaults);
   });
@@ -73,13 +73,32 @@ describe('BulletList specimen', () => {
     const { debug, Debug } = await setup();
     using res = await TestReact.render(<Debug debug={debug} />);
     const panel = within(res.container);
-    const click = (name: string) => act(async () => panel.getByRole('button', { name }).click());
+    const click = (name: string) => act(() => panel.getByRole('button', { name }).click());
     for (const mode of ['off', 'ring', 'spin']) await click(`marker halo: ${mode}`);
     expect(debug.props.halo.value).to.eql('pulse');
     panel.getByRole('button', { name: 'marker halo: pulse' });
     await click('rtl: false');
     expect(debug.props.rtl.value).to.eql(true);
     panel.getByRole('button', { name: 'rtl: true' });
+  });
+
+  it('Example list → the same custom content labels an action or stands alone', async () => {
+    const { debug } = await setup();
+    const { Root } = await import('../-spec/-ui.Root.tsx');
+    using res = await TestReact.render(<Root debug={debug} />);
+    const list = within(res.container);
+    const action = list.getByRole('button', { name: '🐷 dummy' });
+    const labels = list.getAllByText('🐷 dummy');
+    expect(labels.map((el) => el.closest('[role="button"]'))).to.eql([action, null]);
+
+    const start = list.getByRole('button', { name: 'localhost' });
+    act(() => start.focus());
+    key(start, 'keydown', 'ArrowDown');
+    expect(action.ownerDocument.activeElement).to.equal(action);
+    expect(debug.props.selected.value).to.eql('localhost');
+    key(action, 'keydown', 'Enter');
+    key(action, 'keyup', 'Enter');
+    expect(debug.props.selected.value).to.eql('production');
   });
 
   it('Markdown sample → renders the formatted build action', async () => {

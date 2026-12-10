@@ -27,7 +27,10 @@ export const samples = {
   repeated: { label: 'Mixed with repeats', items: repeated },
   large: {
     label: 'Large mixed set',
-    items: Array.from({ length: 1000 }, (_, i) => repeated[i % repeated.length]),
+    items: Array.from(
+      { length: 1000 },
+      (_, i) => i === 998 ? events.long : repeated[i % repeated.length],
+    ),
   },
   long: { label: 'Long identifier', items: [events.long] },
 } satisfies Record<string, { label: string; items: readonly Event[] }>;

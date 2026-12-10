@@ -1,36 +1,42 @@
 import { Button } from '../Button/mod.ts';
-import { Num, type t } from './common.ts';
-import { newest } from './u.ts';
-import { Items } from './ui.Value.Items.tsx';
+import { DisclosureGlyph } from '../Buttons.Disclosure/ui.Glyph.tsx';
+import { css, Num, type t } from './common.ts';
 
-type Props<E extends t.EventWithKind> = t.ItemsProps<E> & {
-  readonly panel?: t.Panel;
+type Props = {
+  readonly total: number;
   readonly shown: number;
+  readonly showChevron?: boolean;
   readonly theme?: t.CommonTheme;
+  readonly panel?: t.Panel;
 };
 
-export function Count<E extends t.EventWithKind>(props: Props<E>) {
-  const { items, shown, renderItem, theme, panel } = props;
-  const total = items.length;
+export function Count({ total, shown, theme, panel, showChevron }: Props) {
   const count = Num.toString(total);
   const text = panel?.expanded && shown < total ? `${Num.toString(shown)} of ${count}` : count;
-  const caption = <span style={{ fontFamily: 'sans-serif' }}>{text}</span>;
+  const selection = panel && showChevron ? 'none' : undefined;
+  const styles = {
+    caption: css({ fontFamily: 'sans-serif', userSelect: selection, WebkitUserSelect: selection }),
+    trigger: css({ display: 'inline-flex', alignItems: 'center', gap: 1 }),
+  };
+  const caption = <span style={styles.caption.style}>{text}</span>;
   if (!panel) return caption;
-  const { expanded: open, controls, onToggle } = panel;
+  const label = showChevron
+    ? (
+      <span className={styles.trigger.class}>
+        {caption}
+        <DisclosureGlyph expanded={panel.expanded} size={14} />
+      </span>
+    )
+    : caption;
   return (
-    <>
-      <Button
-        label={caption}
-        tone='accent'
-        theme={theme}
-        tooltip='Show or hide supplied events'
-        aria-expanded={open}
-        aria-controls={controls}
-        onClick={onToggle}
-      />
-      <div id={controls} hidden={!open}>
-        {open && <Items items={newest(items, shown)} renderItem={renderItem} />}
-      </div>
-    </>
+    <Button
+      label={label}
+      tone='accent'
+      theme={theme}
+      tooltip='Show or hide supplied events'
+      aria-expanded={panel.expanded}
+      aria-controls={panel.controls}
+      onClick={panel.onToggle}
+    />
   );
 }

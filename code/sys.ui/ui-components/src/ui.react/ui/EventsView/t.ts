@@ -15,10 +15,16 @@ export declare namespace EventsView {
   /** Event display options with controls for the surrounding readout. */
   export type Props<E extends t.EventWithKind = t.EventWithKind> = ValueProps<E> & {
     /**
-     * Defaults to `latest event` and `events`. A custom `events` label is rendered as supplied
-     * rather than made into a disclosure control. The count still toggles when history is available.
+     * Defaults to `latest event` and `events`. Custom labels are rendered as supplied.
+     * The count alone toggles history when it is available.
      */
     readonly labels?: { readonly latest?: t.ReactNode; readonly events?: t.ReactNode };
+    /**
+     * Stable occurrence identity for browsing standalone count history across snapshots.
+     * Blank or duplicate keys in the visible window are not navigable. Without this callback,
+     * replacing the items array clears the current row.
+     */
+    readonly getOccurrenceKey?: (event: E) => string;
     /** Use monospace for event values only; labels and counts remain sans-serif. Defaults to false. */
     readonly mono?: boolean;
     readonly debug?: boolean;
