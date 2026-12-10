@@ -8,11 +8,7 @@ type Base = Pick<
   'theme' | 'debug' | 'style' | 'mono' | 'truncate' | 'size' | 'enabled'
 >;
 
-export type CellCursor = {
-  readonly current?: boolean;
-  readonly fill?: t.Color.Rgba;
-};
-
+export type CellCursor = { readonly current?: boolean; readonly fill?: t.Color.Rgba };
 export type CellProps = Base & {
   disabledOpacity?: t.Percent;
   layout: t.KeyValue.Layout;
@@ -44,6 +40,8 @@ export const Cell: React.FC<CellProps> = (props) => {
     ? resolveHref({ href: props.href, side, children: props.children })
     : undefined;
   const child = !enabled && isAnchorChild ? toDisabledAnchor(props.children) : props.children;
+  const truncatePlainText = truncateText && !link;
+  const overflowHint = useOverflowHint(truncatePlainText ? String(props.children) : undefined);
 
   /**
    * Render:
@@ -67,7 +65,7 @@ export const Cell: React.FC<CellProps> = (props) => {
       userSelect: props.userSelect,
       transition: 'opacity 120ms ease',
       // Generated links truncate themselves so the cell does not clip their focus outline.
-      ...(truncateText && !link ? toEllipsis(true) : {}),
+      ...(truncatePlainText ? toEllipsis(true) : {}),
 
       // In spaced layout, use an inner grid so
       // JSX <element>'s right-align consistently.
@@ -85,8 +83,9 @@ export const Cell: React.FC<CellProps> = (props) => {
 
   const className = css(styles.base, isKey && styles.asKey, props.style).class;
   const label = toDisplayLabel(link, child);
-  const content = link
-    ? (
+  let content = label;
+  if (link) {
+    content = (
       <A
         theme={theme.name}
         href={link.href}
@@ -99,8 +98,8 @@ export const Cell: React.FC<CellProps> = (props) => {
       >
         {label}
       </A>
-    )
-    : label;
+    );
+  }
 
   // React serializes the prefixed property needed for native selection in WebKit.
   const inlineStyle = cursorFill || keySelection
@@ -111,12 +110,48 @@ export const Cell: React.FC<CellProps> = (props) => {
     <div
       className={className}
       {...{ [DataAttr.cellCurrent]: props.cursor?.current ? 'true' : undefined }}
+      {...overflowHint}
       style={inlineStyle}
     >
       {content}
     </div>
   );
 };
+
+/**
+ * Helpers:
+ */
+
+/** Install a native title for clipped text without taking ownership of an existing title. */
+function useOverflowHint(text: string | undefined) {
+  type Hint = { readonly el: HTMLDivElement; readonly text: string };
+  const installed = React.useRef<Hint | undefined>(undefined);
+  const clear = React.useCallback((el: HTMLDivElement) => {
+    const hint = installed.current;
+    if (hint?.el !== el) return;
+    installed.current = undefined;
+    if (el.getAttribute('title') === hint.text) el.removeAttribute('title');
+  }, []);
+
+  // A new text value detaches the old ref even when React keeps the same cell node.
+  const ref = React.useCallback((el: HTMLDivElement | null) => {
+    if (!el || text === undefined) return;
+    return () => clear(el);
+  }, [clear, text]);
+
+  if (text === undefined) return;
+  return {
+    ref,
+    onPointerEnter({ currentTarget: el, pointerType }: React.PointerEvent<HTMLDivElement>) {
+      if (pointerType === 'touch') return;
+      clear(el);
+      if (el.hasAttribute('title') || el.scrollWidth <= el.clientWidth) return;
+      el.title = text;
+      installed.current = { el, text };
+    },
+    onPointerLeave: ({ currentTarget }: React.PointerEvent<HTMLDivElement>) => clear(currentTarget),
+  };
+}
 
 function toDisabledAnchor(node: React.ReactNode): React.ReactNode {
   if (!React.isValidElement(node) || node.type !== 'a') return node;

@@ -1,9 +1,9 @@
 import { KeyValue } from '../KeyValue/mod.ts';
-import { css, D, type t } from './common.ts';
+import { css, D, Is, type t } from './common.ts';
 import { shownCount } from './u.ts';
 import { History } from './ui.History.tsx';
 import { HistoryPanel } from './ui.History.Panel.tsx';
-import { ValueContent } from './ui.Value.Content.tsx';
+import { ValueContent, valueContentStyle } from './ui.Value.Content.tsx';
 import { useDisclosure } from './use.Disclosure.ts';
 
 export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<E>) {
@@ -52,15 +52,20 @@ function toRows<E extends t.EventWithKind>(
   return [
     {
       k: labels?.latest ?? 'latest event',
-      v: !latest
-        ? <KeyValue.EmptyValue />
-        : renderItem
-        ? <ValueContent items={[latest]} mode='list' renderItem={renderItem} />
-        : latest.kind,
+      v: latest ? renderLatest(latest, renderItem) : <KeyValue.EmptyValue />,
     },
     {
       k: labels?.events ?? 'events',
       v: <ValueContent {...{ items, mode, tail, renderItem, theme, panel }} externalHistory />,
     },
   ];
+}
+
+function renderLatest<E extends t.EventWithKind>(
+  event: E,
+  renderItem: t.EventsView.Props<E>['renderItem'],
+) {
+  const value = renderItem ? renderItem(event) : event.kind;
+  if (Is.string(value) || Is.number(value)) return value;
+  return <div className={valueContentStyle.class}>{value}</div>;
 }

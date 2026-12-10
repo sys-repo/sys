@@ -10,7 +10,7 @@ type Props<E extends t.EventWithKind> = Omit<t.EventsView.ValueProps<E>, 'disclo
   readonly externalHistory?: boolean;
 };
 
-const valueStyle = css({ minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' });
+export const valueContentStyle = css({ minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' });
 
 export function ValueContent<E extends t.EventWithKind>(props: Props<E>) {
   const content = renderContent(props);
@@ -19,7 +19,7 @@ export function ValueContent<E extends t.EventWithKind>(props: Props<E>) {
   const onKeyDown = externalHistory && panel
     ? (e: KeyboardEvent<HTMLDivElement>) => handleDisclosureArrow(e, panel)
     : undefined;
-  return <div className={css(valueStyle, style).class} onKeyDown={onKeyDown}>{content}</div>;
+  return <div className={css(valueContentStyle, style).class} onKeyDown={onKeyDown}>{content}</div>;
 }
 
 /** Let the focused count request open on Right and close on Left. */

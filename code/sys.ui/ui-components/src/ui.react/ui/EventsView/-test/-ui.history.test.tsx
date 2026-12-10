@@ -37,6 +37,16 @@ function history(container: HTMLElement) {
   return { panel, root: roots[0] };
 }
 
+/** Locate the two value cells independently of the content supplied by the event renderer. */
+function eventValueCells(container: HTMLElement) {
+  const latestKey = within(container).getByText('latest event');
+  const latest = latestKey.nextElementSibling as HTMLElement;
+  const occurrence = history(container).root.querySelector<HTMLElement>(
+    '[data-keyvalue-item-boundary] > div > :last-child',
+  )!;
+  return [latest, occurrence] as const;
+}
+
 function expectContinuation(root: HTMLElement, description: string) {
   const view = within(root);
   const glyph = view.getByText('…');
@@ -193,57 +203,54 @@ describe('EventsView history', () => {
     }
   });
 
-  it('hover clipped text → add a title only while the label overflows', async () => {
-    const first = { ...older, kind: 'sample:long:waiting-for-confirmation' };
-    const replacement = { ...first, kind: 'sample:updated' };
-    let replace!: (next: typeof first) => void;
-    function Host() {
-      const [item, set] = useState(first);
-      replace = set;
-      return (
-        <EventsView.UI
-          items={[item, appended]}
-          getOccurrenceKey={(e) => e.key}
-          renderItem={(e) =>
-            e.key === appended.key
-              ? <a href='#caller' title='Caller tooltip'>Caller link</a>
-              : e.kind}
-        />
+  it('render a kind or scalar → both latest and history delegate hints to the cell', async () => {
+    const items = [older];
+    const disclosure = { expanded: true, onToggle: () => {} };
+    for (const value of [undefined, 'Rendered label', 0] as const) {
+      const rendered: typeof older[] = [];
+      const renderItem = value === undefined ? undefined : (event: typeof older) => {
+        rendered.push(event);
+        return value;
+      };
+      using res = await TestReact.render(
+        <EventsView.UI {...{ items, disclosure, renderItem }} mono />,
+        { strict: false },
       );
+      const cells = eventValueCells(res.container);
+      const text = String(value ?? older.kind);
+      let clipped = cells[0];
+      for (const cell of cells) {
+        Object.defineProperties(cell, {
+          scrollWidth: { value: 140 },
+          clientWidth: { get: () => cell === clipped ? 80 : 140 },
+        });
+      }
+      for (clipped of cells) {
+        for (const cell of cells) {
+          const label = within(cell.parentElement!).getByText(text);
+          const { MouseEvent } = label.ownerDocument.defaultView!;
+          const pointer = (type: string) => new MouseEvent(type, { bubbles: true });
+          act(() => label.dispatchEvent(pointer('pointerover')));
+          expect(cell.getAttribute('title')).to.eql(cell === clipped ? text : null);
+          act(() => label.dispatchEvent(pointer('pointerout')));
+        }
+      }
+      expect(rendered).to.eql(renderItem ? [older, older] : []);
     }
-    using res = await TestReact.render(<Host />);
-    const { panel } = openHistory(res.container);
-    const view = within(panel);
-    const text = view.getByText(first.kind);
-    const link = view.getByRole('link', { name: 'Caller link' });
-    const pointer = (el: HTMLElement, type: 'pointerover' | 'pointerout') => {
-      const { MouseEvent } = el.ownerDocument.defaultView!;
-      act(() => el.dispatchEvent(new MouseEvent(type, { bubbles: true })));
-    };
-    let width = 80;
-    let reads = 0;
-    Object.defineProperties(text, {
-      scrollWidth: { get: () => (++reads, 140) },
-      clientWidth: { get: () => width },
-    });
-    expect(text.hasAttribute('title')).to.eql(false);
-    pointer(link, 'pointerover');
-    expect(link.getAttribute('title')).to.eql('Caller tooltip');
-    expect(reads).to.eql(0);
-    pointer(text, 'pointerover');
-    expect(text.getAttribute('title')).to.eql(first.kind);
-    pointer(text, 'pointerout');
-    expect(text.hasAttribute('title')).to.eql(false);
-    width = 140;
-    pointer(text, 'pointerover');
-    expect(text.hasAttribute('title')).to.eql(false);
-    pointer(text, 'pointerout');
-    width = 80;
-    pointer(text, 'pointerover');
-    expect(text.getAttribute('title')).to.eql(first.kind);
-    expect(reads).to.eql(3);
-    act(() => replace(replacement));
-    expect(view.getByText(replacement.kind).hasAttribute('title')).to.eql(false);
+  });
+
+  it('render an empty result → do not substitute the event kind', async () => {
+    for (const value of ['', null, undefined] as const) {
+      using res = await TestReact.render(
+        <EventsView.UI
+          items={[older]}
+          disclosure={{ expanded: true, onToggle: () => {} }}
+          renderItem={() => value}
+        />,
+      );
+      const cells = eventValueCells(res.container);
+      expect(cells.map((cell) => cell.textContent)).to.eql(['', '']);
+    }
   });
 
   it('host collapse → recover from a removed descendant without taking outside focus', async () => {

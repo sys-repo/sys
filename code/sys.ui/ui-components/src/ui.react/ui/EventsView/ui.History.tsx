@@ -23,13 +23,6 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
       fontVariantNumeric: 'tabular-nums',
       opacity: 0.5,
     }),
-    label: css({
-      display: 'block',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-      fontSize: mono ? 'calc(1em - 1px)' : undefined,
-    }),
   };
   const eventRows = newest(items, shown).map((event, index): t.KeyValue.Item.Row => {
     const ordinal = items.length - index;
@@ -37,7 +30,7 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
     return {
       id: getOccurrenceKey ? toOccurrenceId(getOccurrenceKey(event)) : `position:${ordinal}`,
       k: <span className={styles.ordinal.class}>{Num.toString(ordinal)}</span>,
-      v: renderValue(label, styles.label.class),
+      v: label,
     };
   });
   const omitted = items.length - shown;
@@ -51,26 +44,4 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
 function toOccurrenceId(key: string) {
   if (!Is.string(key) || Is.blank(key)) return;
   return `event:${key}`;
-}
-
-function renderValue(label: t.ReactNode, className: t.Style.Classname) {
-  if (!Is.string(label) && !Is.number(label)) return label;
-  const text = String(label);
-  return <HistoryLabel key={text} {...{ text, className }} />;
-}
-
-/** Give clipped text a native hover hint without measuring idle rows. */
-function HistoryLabel({ text, className }: { readonly text: string; readonly className: string }) {
-  return (
-    <span
-      className={className}
-      onPointerEnter={({ currentTarget: el, pointerType }) => {
-        if (pointerType !== 'touch' && el.scrollWidth > el.clientWidth) el.title = text;
-        else el.removeAttribute('title');
-      }}
-      onPointerLeave={({ currentTarget: el }) => el.removeAttribute('title')}
-    >
-      {text}
-    </span>
-  );
 }

@@ -32,7 +32,7 @@ export const samples = {
       (_, i) => i === 998 ? events.long : repeated[i % repeated.length],
     ),
   },
-  long: { label: 'Long identifier', items: [events.long] },
+  long: { label: 'Long and short identifiers', items: [open, events.long] },
 } satisfies Record<string, { label: string; items: readonly Event[] }>;
 
 export type SampleId = keyof typeof samples;
