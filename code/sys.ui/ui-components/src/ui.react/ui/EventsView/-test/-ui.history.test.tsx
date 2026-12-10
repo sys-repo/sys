@@ -19,8 +19,8 @@ const number = new Intl.NumberFormat();
 const current = (root: HTMLElement) => root.querySelector('[data-keyvalue-cursor-current="true"]');
 const ordinal = (root: HTMLElement) => current(root)?.querySelector('span')?.textContent;
 
-function keydown(target: HTMLElement, key: string) {
-  const e = DomMock.Keyboard.keydownEvent(key, { bubbles: true, cancelable: true });
+function keydown(target: HTMLElement, key: string, init?: KeyboardEventInit) {
+  const e = DomMock.Keyboard.keydownEvent(key, { bubbles: true, cancelable: true, ...init });
   act(() => target.dispatchEvent(e));
   return e.defaultPrevented;
 }
@@ -59,6 +59,126 @@ function expectContinuation(root: HTMLElement, description: string) {
 
 describe('EventsView history', () => {
   DomMock.init({ beforeAll, afterAll });
+
+  it('Left on the focused history root → close and return focus with or without a current row', async () => {
+    using res = await TestReact.render(<EventsView.UI items={[older, newer]} />);
+    const count = within(res.container).getByRole('button', { name: number.format(2) });
+    const { panel, root } = openHistory(res.container);
+    act(() => root.focus());
+    expect(current(root)).to.eql(null);
+    expect(keydown(root, 'ArrowLeft')).to.eql(true);
+    expect(panel.hidden).to.eql(true);
+    expect(document.activeElement).to.equal(count);
+
+    const reopened = openHistory(res.container);
+    act(() => reopened.root.focus());
+    keydown(reopened.root, 'Enter');
+    expect(current(reopened.root)).not.to.eql(null);
+    expect(keydown(reopened.root, 'ArrowLeft')).to.eql(true);
+    expect(panel.hidden).to.eql(true);
+    expect(document.activeElement).to.equal(count);
+  });
+
+  it('Left closes history in a shadow root → return focus to the count', async () => {
+    using host = await TestReact.render(null);
+    // React may try to refocus the shadow host during commit. This div is not focusable
+    // in a browser; the DOM mock would accept its programmatic focus.
+    host.container.focus = () => {};
+    const shadow = host.container.attachShadow({ mode: 'open' });
+    using res = await TestReact.render(<EventsView.UI items={[older]} />);
+    shadow.append(res.container);
+    const count = within(res.container).getByRole('button', { name: number.format(1) });
+    const { panel, root } = openHistory(res.container, 1);
+    act(() => root.focus());
+    expect(shadow.activeElement).to.equal(root);
+
+    expect(keydown(root, 'ArrowLeft', { composed: true })).to.eql(true);
+    expect(panel.hidden).to.eql(true);
+    expect(shadow.activeElement).to.equal(count);
+  });
+
+  it('host moves focus during a shadow-root collapse → keep the new focus', async () => {
+    for (const destination of ['inside', 'outside'] as const) {
+      using host = await TestReact.render(<button type='button'>Outside</button>);
+      const shadow = host.container.attachShadow({ mode: 'open' });
+      const outside = within(host.container).getByRole('button', { name: 'Outside' });
+      const Host = () => {
+        const [expanded, setExpanded] = useState(true);
+        return (
+          <>
+            <button
+              type='button'
+              ref={(el) => {
+                // This sibling commits before the viewer's focus recovery.
+                if (el && !expanded) (destination === 'inside' ? el : outside).focus();
+              }}
+            >
+              Inside
+            </button>
+            <EventsView.UI
+              items={[older]}
+              disclosure={{ expanded, onToggle: setExpanded }}
+            />
+          </>
+        );
+      };
+      using res = await TestReact.render(<Host />);
+      shadow.append(res.container);
+      const { panel, root } = history(res.container);
+      const inside = within(res.container).getByRole('button', { name: 'Inside' });
+      act(() => root.focus());
+      expect(shadow.activeElement).to.equal(root);
+
+      expect(keydown(root, 'ArrowLeft', { composed: true })).to.eql(true);
+      expect(panel.hidden).to.eql(true);
+      const focused = destination === 'inside' ? shadow.activeElement : document.activeElement;
+      expect(focused, destination).to.equal(destination === 'inside' ? inside : outside);
+    }
+  });
+
+  it('history Left → ignore other owners and let a controlled host decline without moving focus', async () => {
+    const requests: boolean[] = [];
+    using res = await TestReact.render(
+      <EventsView.UI
+        items={[older, newer]}
+        disclosure={{ expanded: true, onToggle: (next) => requests.push(next) }}
+        renderItem={(event) => {
+          if (event.key === older.key) return <a href='#detail'>{event.key}</a>;
+          return <button type='button'>{event.key}</button>;
+        }}
+      />,
+    );
+    const { panel, root } = history(res.container);
+    const view = within(panel);
+    for (const control of [view.getByRole('link'), view.getByRole('button')]) {
+      act(() => control.focus());
+      expect(keydown(control, 'ArrowLeft')).to.eql(false);
+      expect(keydown(root, 'ArrowLeft')).to.eql(false);
+      expect(document.activeElement).to.equal(control);
+    }
+    act(() => root.focus());
+    expect(keydown(root, 'ArrowRight')).to.eql(false);
+    const handled = DomMock.Keyboard.keydownEvent('ArrowLeft', { bubbles: true, cancelable: true });
+    handled.preventDefault();
+    act(() => root.dispatchEvent(handled));
+    expect(requests).to.eql([]);
+    keydown(root, 'Enter');
+    keydown(root, 'ArrowDown');
+    expect(current(root)?.textContent).to.include(older.key);
+    expect(keydown(root, 'ArrowLeft')).to.eql(true);
+    expect(requests).to.eql([false]);
+    expect(keydown(root, 'ArrowLeft', { repeat: true })).to.eql(true);
+    expect(requests).to.eql([false]);
+    expect(current(root)?.textContent).to.include(older.key);
+    expect(document.activeElement).to.equal(root);
+    // Option+Left can enter a KeyValue lane, so exercise it last.
+    for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'isComposing', 'altKey'] as const) {
+      keydown(root, 'ArrowLeft', { [flag]: true });
+      expect(requests, flag).to.eql([false]);
+    }
+    expect(panel.hidden).to.eql(false);
+    expect(document.activeElement).to.equal(root);
+  });
 
   it('mark a bounded tail → skip the marker and preserve the selected event on append', async () => {
     const items = Array.from({ length: 6 }, (_, index) => ({

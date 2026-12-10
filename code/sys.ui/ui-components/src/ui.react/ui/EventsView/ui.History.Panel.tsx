@@ -1,5 +1,6 @@
 import { Component, createRef } from 'react';
 import { css, type t } from './common.ts';
+import { activeElementInScope, requestDisclosureArrow } from './u.ts';
 
 type Props = {
   readonly panel?: t.Panel;
@@ -14,13 +15,14 @@ export class HistoryPanel extends Component<Props, object, boolean> {
     if (!prev.panel?.expanded || this.props.panel?.expanded) return false;
     // Sample focus before React removes the open history and the browser blurs it.
     const panel = this.#ref.current;
-    return panel?.contains(panel.ownerDocument.activeElement) ?? false;
+    return panel ? panel.contains(activeElementInScope(panel)) : false;
   }
 
   override componentDidUpdate(_: Props, _state: object, recoverFocus: boolean) {
     const panel = this.props.panel;
     const viewer = this.#ref.current?.parentElement;
     if (!recoverFocus || !panel || !viewer) return;
+    // Check the document here: focus can have moved to a different DOM tree during collapse.
     const { activeElement, body } = viewer.ownerDocument;
     if (activeElement && activeElement !== body) return;
     const toggle = [...viewer.querySelectorAll<HTMLElement>('[aria-controls]')]
@@ -39,6 +41,7 @@ export class HistoryPanel extends Component<Props, object, boolean> {
         aria-label='Event history'
         hidden={!panel.expanded}
         className={styles.base.class}
+        onKeyDown={(e) => requestDisclosureArrow(e, 'ArrowLeft', panel.onToggle)}
       >
         {children}
       </section>

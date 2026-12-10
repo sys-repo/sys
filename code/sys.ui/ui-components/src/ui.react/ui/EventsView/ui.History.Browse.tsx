@@ -16,9 +16,8 @@ type Props = Pick<t.EventsView.Props, 'mono' | 'debug' | 'theme'> & {
 export function Browse({ rows, snapshot, mono, debug, theme }: Props) {
   const [selection, setSelection] = useState<Selection>();
   const current = selection?.snapshot === snapshot ? selection?.current : undefined;
-  const valid = current &&
-    KeyValue.Cursor.scope(rows).items.some(({ id }) => id === current.path[0]);
-  if (selection && !valid) setSelection(undefined);
+  const model = KeyValue.Cursor.set({}, rows, current);
+  if (selection && !model.current) setSelection(undefined);
 
   return (
     <KeyValue.UI
@@ -26,7 +25,7 @@ export function Browse({ rows, snapshot, mono, debug, theme }: Props) {
       layout={{ kind: 'table', keyAlign: 'right', columnGap: 8 }}
       keySelectable={false}
       cursor={{
-        model: { current: valid ? current : undefined },
+        model,
         onChange(e) {
           const current = e.next.current;
           setSelection(current ? { current, snapshot } : undefined);
