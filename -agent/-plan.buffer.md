@@ -5,10 +5,10 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
-
 @sys.ui-components
-bullet-list-vertical-focus.plan.md
-- [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
+bullet-list-content-and-keyvalue-focus-return.plan.md
+- [ ] docs(ui-components): distinguish custom BulletList labels from standalone content
+- [ ] feat(ui-components): flash the KeyValue outline on click focus return to a current row
 
 
 
