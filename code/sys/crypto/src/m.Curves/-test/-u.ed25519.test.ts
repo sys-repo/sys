@@ -122,8 +122,8 @@ describe('Curves.Ed25519 public-key admission', () => {
 
   it('pinned decoder rejection signals → false', () => {
     const errors = [
-      new Error(invalidY),
-      new Error(negativeZero),
+      new RangeError(invalidY),
+      new RangeError(negativeZero),
       new RangeError(`${rangePrefix}${ed25519.Point.Fp.ORDER}`),
     ];
     for (const error of errors) {
@@ -137,7 +137,8 @@ describe('Curves.Ed25519 public-key admission', () => {
     const errors = [
       new Error('UNEXPECTED_DECODER_FAILURE'),
       new TypeError(invalidY),
-      new RangeError(invalidY),
+      new Error(invalidY),
+      new Error(negativeZero),
       new Error(`${rangePrefix}${ed25519.Point.Fp.ORDER}`),
       new RangeError(`${rangePrefix}UNEXPECTED_FAILURE`),
       new RangeError(rangePrefix),
@@ -146,7 +147,7 @@ describe('Curves.Ed25519 public-key admission', () => {
       new RangeError(`${rangePrefix}${ed25519.Point.Fp.ORDER}\u2028`),
       new RangeError(`${rangePrefix}${ed25519.Point.Fp.ORDER} `),
       new RangeError('expected valid coordinate y: unexpected failure'),
-      new Error(`${invalidY}: unexpected suffix`),
+      new RangeError(`${invalidY}: unexpected suffix`),
     ];
     for (const error of errors) {
       const decode = () => {
@@ -189,7 +190,7 @@ describe('Curves.Ed25519 public-key admission', () => {
 
   for (const operation of ['is0', 'isTorsionFree'] as const) {
     it(`${operation} fault with decoder rejection text → propagates outside decode catch`, () => {
-      const error = new Error(invalidY);
+      const error = new RangeError(invalidY);
       const point = { is0: () => false, isTorsionFree: () => true };
       point[operation] = () => {
         throw error;

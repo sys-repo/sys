@@ -29,16 +29,14 @@ export function isValidPublicKeyWith(bytes: Uint8Array, decode: Decode): boolean
  * Helpers:
  */
 
-/** Match only Noble 2.4.0's constructor/message signals for malformed point encodings. */
+/** Match only Noble 2.5.0's constructor/message signals for malformed point encodings. */
 function isPointDecodeRejection(error: unknown): boolean {
-  if (!Is.error(error)) return false;
+  if (!Is.error(error) || error.constructor !== RangeError) return false;
+  if (
+    error.message === 'bad point: invalid y coordinate' ||
+    error.message === 'bad point: x=0 and x_0=1'
+  ) return true;
 
-  if (error.constructor === Error) {
-    return error.message === 'bad point: invalid y coordinate' ||
-      error.message === 'bad point: x=0 and x_0=1';
-  }
-
-  if (error.constructor !== RangeError) return false;
   const min = ed25519.Point.Fp.ORDER;
   const prefix = `expected valid point.y: 0 <= n < ${min}, got `;
   if (!error.message.startsWith(prefix)) return false;

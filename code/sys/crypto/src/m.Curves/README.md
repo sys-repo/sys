@@ -51,14 +51,14 @@ to a protocol that requires a different acceptance policy.
 
 ## Implementation and failures
 
-Decoding and group operations are delegated to the public API of `@noble/curves` 2.4.0. No curve
+Decoding and group operations are delegated to the public API of `@noble/curves` 2.5.0. No curve
 arithmetic is implemented here, and no vendor point objects or types are exposed.
 
 Noble has no dedicated malformed-point error type. At the decoding boundary, the adapter translates
-only its pinned constructor/message signals into `false`: invalid y, an invalid sign bit for zero x,
-and an out-of-field y coordinate. Identity and subgroup checks run outside that catch. Other
-failures propagate unchanged. A fault with an indistinguishable decoder signal cannot be classified
-by origin; dependency upgrades must revalidate this boundary, not merely preserve the boolean API.
+only its pinned `RangeError` signals into `false`: invalid y, an invalid sign bit for zero x, and an
+out-of-field y coordinate. Identity and subgroup checks run outside that catch. Other failures
+propagate unchanged. A fault with an indistinguishable decoder signal cannot be classified by
+origin; dependency upgrades must revalidate this boundary, not merely preserve the boolean API.
 
 Signing and signature verification belong to `/sign` and `/sign/ed25519`. Those entrypoints use
 WebCrypto and do not import the curve-validation engine. Validation is an explicit, separate
