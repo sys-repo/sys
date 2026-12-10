@@ -33,13 +33,13 @@ deno.json:
     dev: true
   - import: npm:magic-string@1.4.5
     dev: true
-  - import: npm:@oxc-project/runtime@0.161.0
+  - import: npm:@oxc-project/runtime@0.162.0
     dev: true
     subpaths: [ helpers/usingCtx ]
   - import: npm:parse5@8.1.1
-  - import: npm:@noble/curves@2.4.0
+  - import: npm:@noble/curves@2.5.0
     subpaths: [ ed25519.js ]
-  - import: npm:@noble/hashes@2.4.0
+  - import: npm:@noble/hashes@2.5.0
     subpaths: [ legacy.js, sha2.js ]
   - import: npm:@sinclair/typebox-codegen@0.11.1
   - import: npm:gpt-tokenizer@3.4.0
@@ -54,7 +54,7 @@ deno.json:
   - import: npm:monaco-editor@0.58.0
   - import: npm:prosemirror-model@1.25.13
   - import: npm:prosemirror-state@1.4.4
-  - import: npm:prosemirror-view@1.44.1
+  - import: npm:prosemirror-view@1.44.2
   - import: npm:prosemirror-example-setup@1.2.4
   - import: npm:prosemirror-schema-basic@1.2.5
   - import: npm:yaml@2.9.1
@@ -80,7 +80,7 @@ deno.json:
   - import: npm:fast-json-patch@3.1.2
   - import: npm:happy-dom@20.14.6
   - import: npm:hash-it@7.1.1
-  - import: npm:hono@4.13.23
+  - import: npm:hono@4.13.24
     subpaths: [ cors, types ]
   - import: npm:ignore@7.0.17
   - import: npm:ora@9.4.1
@@ -92,7 +92,7 @@ deno.json:
   - import: npm:pretty-bytes@7.2.0
   - import: npm:rxjs@7.8.2
     subpaths: [ operators ]
-  - import: npm:shiki@4.6.0
+  - import: npm:shiki@4.6.1
   - import: npm:strip-ansi@7.2.0
   - import: npm:tinycolor2@1.6.0
   - import: npm:ts-essentials@10.2.1
@@ -102,7 +102,7 @@ deno.json:
   - import: npm:csstype@3.2.4
   - import: npm:bowser@2.15.1
   - import: npm:@svgdotjs/svg.js@3.2.8
-  - import: npm:react-error-boundary@6.1.6
+  - import: npm:react-error-boundary@6.1.7
   - import: npm:react-inspector@9.0.0
   - import: npm:react-icons@5.7.0
     subpaths: [ bs, fa, fa6, fi, gr, hi, lia, lu, md, pi, ri, tb, vsc ]
@@ -122,7 +122,7 @@ package.json:
     dev: true
   - import: npm:magic-string@1.4.5
     dev: true
-  - import: npm:@oxc-project/runtime@0.161.0
+  - import: npm:@oxc-project/runtime@0.162.0
     dev: true
     subpaths: [ helpers/usingCtx ]
   - import: npm:parse5@8.1.1
