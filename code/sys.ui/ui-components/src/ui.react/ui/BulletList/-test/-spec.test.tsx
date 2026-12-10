@@ -87,8 +87,9 @@ describe('BulletList specimen', () => {
     const { Root } = await import('../-spec/-ui.Root.tsx');
     using res = await TestReact.render(<Root debug={debug} />);
     const list = within(res.container);
-    const action = list.getByRole('button', { name: '🐷 dummy' });
-    const labels = list.getAllByText('🐷 dummy');
+    const name = 'custom content';
+    const action = list.getByRole('button', { name });
+    const labels = list.getAllByText(name);
     expect(labels.map((el) => el.closest('[role="button"]'))).to.eql([action, null]);
 
     const start = list.getByRole('button', { name: 'localhost' });

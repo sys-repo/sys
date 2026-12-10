@@ -60,16 +60,19 @@ export declare namespace BulletList {
    * Action and content cells.
    */
   export namespace Item {
-    /** Non-interactive label; missing/null uses a literal id. Callers supply a non-empty name. */
+    /**
+     * Use `label` to place content beside the bullet, inside the action button.
+     * The button handles focus and activation; the caller controls selection.
+     */
     export type Action<Id extends string = string> = {
       kind?: 'item';
       id: Id;
       /**
-       * Strings use Text.Label for one CommonMark paragraph: strong, emphasis and Chip-backed code.
-       * Escapes/entities affect displayed text. Unsupported inline spans stay literal;
-       * other document shapes render wholly literal.
-       * Other nodes pass through unchanged and must be non-interactive.
-       * For literal notation use ``<span>{'**literal** `code`'}</span>``.
+       * Omitted or null displays the literal `id`. Either way, give the button a non-empty
+       * accessible name and keep its label non-interactive.
+       * A string supports strong, emphasis, and inline code in a single CommonMark paragraph.
+       * Escapes and entities affect displayed text; unsupported inline spans stay literal.
+       * Other document shapes display verbatim. React elements bypass parsing: `<span>**literal**</span>`.
        */
       label?: t.ReactNode;
       enabled?: boolean;
@@ -79,7 +82,10 @@ export declare namespace BulletList {
        */
       halo?: Pick<t.Bullet.Halo.Props, 'mode' | 'trackColor'>;
     };
-    /** Content outside a row button; descendants retain their own interaction. */
+    /**
+     * Use `render()` for one grid cell without a bullet or action button.
+     * Put links or other independent controls here, not in an action label.
+     */
     export type Content = {
       kind: 'content';
       key: string;
