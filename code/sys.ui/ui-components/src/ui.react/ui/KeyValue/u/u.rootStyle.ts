@@ -1,5 +1,6 @@
+import { composeFocusReturn } from '../../../../m.style/m.FocusStyle/m.FocusStyle.ts';
 import { Color, css, FocusStyle, type t } from '../common.ts';
-import { focusReturnAccent } from '../m.Cursor/u/u.affordance.ts';
+import { focusReturnAttr } from '../m.Cursor/u/u.affordance.ts';
 import { toCssSize, toFont } from './u.style.ts';
 
 type Args = Pick<t.KeyValue.Props, 'size' | 'mono' | 'style'> & {
@@ -39,22 +40,17 @@ export function toRootClass(args: Args): t.Style.Classname {
   });
 
   if (!navigable) return css(base, style).class;
-  return FocusStyle.compose({
-    base,
-    style,
-    paint: {
-      ...rootOutline.paint,
-      // With a current row, only a keyboard focus arrival supplies ink; let the row carry focus
-      // afterward. Keep the shared geometry, animation, caller overrides, and forced-colors ring.
-      arrival: hasLocalCurrent
-        ? { outlineColor: `var(${focusReturnAccent})` }
-        : rootOutline.paint.arrival,
-      defaults: {
-        ...rootOutline.paint.defaults,
-        '--sys-keyvalue-focus-offset': '3px',
-        [focusReturnAccent]: 'transparent',
-        ...(hasLocalCurrent ? { '--sys-keyvalue-focus-rest': 'transparent' } : {}),
-      },
+  const paint = {
+    ...rootOutline.paint,
+    defaults: {
+      ...rootOutline.paint.defaults,
+      '--sys-keyvalue-focus-offset': '3px',
+      // After focus returns, the current row carries focus in place of a persistent table ring.
+      ...(hasLocalCurrent ? { '--sys-keyvalue-focus-rest': 'transparent' } : {}),
     },
+  };
+  return composeFocusReturn({ base, style, paint }, {
+    attribute: focusReturnAttr,
+    hasCurrent: hasLocalCurrent,
   }).class;
 }

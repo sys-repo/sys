@@ -2,7 +2,7 @@ import type React from 'react';
 import { Color, type t } from '../../common.ts';
 import { DataAttr } from './u.render.ts';
 
-export const focusReturnAccent = '--sys-keyvalue-focus-return-accent';
+export const focusReturnAttr = 'data-keyvalue-focus-return';
 
 type CursorFill = {
   readonly current: t.Color.Rgba;
@@ -30,12 +30,11 @@ export function toCursorAffordance(
     part: Color.ruby(0.12),
   };
 
-  const onBlur = toFocusHandler(blurred, (root) => root.style.removeProperty(focusReturnAccent));
-  const onFocus = toFocusHandler(focused, (root) => {
-    if (canCueReturn && root.matches(':focus-visible')) {
-      root.style.setProperty(focusReturnAccent, 'var(--sys-keyvalue-focus-accent)');
-    }
-  });
+  const onBlur = toFocusHandler(blurred, (root) => root.removeAttribute(focusReturnAttr));
+  const onFocus = toFocusHandler(
+    focused,
+    (root) => root.toggleAttribute(focusReturnAttr, canCueReturn),
+  );
   return {
     fill: rootFocused ? focused : blurred,
     handlers: { onFocus, onBlur },

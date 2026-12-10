@@ -2,8 +2,13 @@ import { css, Is, Obj, Style, type t } from './common.ts';
 import { outline } from './u.outline.ts';
 
 type Input = t.FocusStyle.Input & { via?: `--${string}` };
+type FocusReturn = {
+  attribute: `data-${string}`;
+  hasCurrent: boolean;
+};
 
 const animationVar = '--sys-focus-animation';
+const returnOutline = '--sys-focus-return-outline';
 // Backwards fill shows arrival during the hold; name last keeps preference-mode `none` unambiguous.
 const animation = `220ms ease-out 70ms 1 normal backwards running var(${animationVar})`;
 
@@ -25,7 +30,20 @@ export function compose(
   input: Input,
   register?: (selector: string) => void,
 ): t.FocusStyle.Target | t.FocusStyle.Child {
+  return composeTarget(input, { register });
+}
+
+/** Internally opt an outline into a root-focus cue, without changing native focus policy. */
+export function composeFocusReturn(input: t.FocusStyle.Input, focusReturn: FocusReturn) {
+  return composeTarget(input, { focusReturn });
+}
+
+function composeTarget(
+  input: Input,
+  options: { register?: (selector: string) => void; focusReturn?: FocusReturn },
+): t.FocusStyle.Target | t.FocusStyle.Child {
   const { base, style, paint, via } = input;
+  const { focusReturn, register } = options;
   const caller: t.Style.Value = css(style).style;
   if (!via && Obj.hasOwn(caller, ':focus-visible')) return { class: css(base, style).class };
 
@@ -41,6 +59,7 @@ export function compose(
     base,
     paint.defaults,
     recipe.variables,
+    focusReturn && { [returnOutline]: focusReturn.hasCurrent ? paint.settled.outline : 'none' },
     { [animationVar]: via ? `var(${via}, none)` : recipe.name },
     via ? { ...active, opacity: `var(${via}-visible, 0)` } : { ':focus-visible': active },
     style,
@@ -67,6 +86,19 @@ export function compose(
   });
 
   if (!via) {
+    const ownsFocus = Obj.hasOwn(caller, ':focus') || Obj.hasOwn(caller, ':focus-within');
+    if (focusReturn && !ownsAnimation && !ownsFocus) {
+      const returning = `${selector}[${focusReturn.attribute}]`;
+      const normal = {
+        context: '@media (prefers-reduced-motion: no-preference) and (forced-colors: none)',
+      };
+      // Focus starts the animation; changing the cursor may change the stroke, not restart it.
+      sheet.rule(returning, { animation }, normal);
+      sheet.rule(`${returning}:where(:not(:focus-visible))`, {
+        outline: `var(${returnOutline})`,
+        outlineOffset: paint.settled.outlineOffset,
+      }, normal);
+    }
     register?.(`${selector}:focus-visible`);
     return target;
   }

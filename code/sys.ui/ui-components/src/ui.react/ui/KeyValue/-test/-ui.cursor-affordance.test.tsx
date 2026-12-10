@@ -13,6 +13,7 @@ import {
 import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
+  currentCells,
   currentSelector,
   cursorRoot,
   firstBoundary,
@@ -33,12 +34,11 @@ function Table(props: {
   arrival?: t.KeyValue.Cursor.Arrival;
   theme?: t.CommonTheme;
   reorder?: t.KeyValue.Reorder;
-  items?: t.KeyValue.Item[];
 }) {
   const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({ current: props.initial });
   return (
     <KeyValue.UI
-      items={props.items ?? [row('alpha'), row('bravo')]}
+      items={[row('alpha'), row('bravo')]}
       theme={props.theme}
       reorder={props.reorder}
       cursor={{ model, arrival: props.arrival, onChange: (e) => setModel(e.next) }}
@@ -70,45 +70,66 @@ describe('KeyValue.UI: cursor affordance', () => {
     });
   }
 
-  it('keyboard focus returns to the root → the ring gets ink and the row stays current', async () => {
-    const items = [row('alpha'), { ...row('bravo'), v: <a href='#bravo'>Bravo</a> }];
-    using res = await TestReact.render(<Table items={items} />, { strict: false });
+  it('first focus and cursor entry do not arm a return cue; refocusing with a current row does', async () => {
+    using res = await TestReact.render(<Table />, { strict: false });
     const root = cursorRoot(res.container);
-    const link = selectElement(root, 'a');
-    const returnInk = () => root.style.getPropertyValue('--sys-keyvalue-focus-return-accent');
-    // The mock has no input-modality heuristic. Exercise the browser's two focus-visible answers.
-    let keyboard = true;
-    const element: { matches(selector: string): boolean } = root;
-    const matches = root.matches.bind(root);
-    element.matches = (selector) => selector === ':focus-visible' ? keyboard : matches(selector);
-
     act(() => root.focus());
+    expect(hasFocusReturn(root)).to.equal(false);
     keydown(root, 'Enter');
-    keydown(root, 'ArrowDown');
-    expect(returnInk()).to.equal('');
-    const remembered = currentBoundary(root);
-    const focused = backgroundAlpha(remembered);
-
-    act(() => link.focus());
-    expect(document.activeElement).to.equal(link);
-    const blurred = backgroundAlpha(remembered);
-    expect(blurred).to.be.lessThan(focused);
-    expect(returnInk()).to.equal('');
-    keyboard = false;
+    expect(currentBoundary(root).getAttribute('data-keyvalue-cursor-path')).to.equal('/alpha');
+    expect(hasFocusReturn(root)).to.equal(false);
+    act(() => root.blur());
     act(() => root.focus());
-    expect(returnInk()).to.equal('');
-
-    act(() => link.focus());
-    keyboard = true;
-    act(() => root.focus());
-    expect(returnInk()).to.equal('var(--sys-keyvalue-focus-accent)');
-    expect(document.activeElement).to.equal(root);
-    expect(currentBoundary(root)).to.equal(remembered);
-    expect(backgroundAlpha(remembered)).to.equal(focused);
-    act(() => link.focus());
-    expect(returnInk()).to.equal('');
-    expect(backgroundAlpha(remembered)).to.equal(blurred);
+    expect(hasFocusReturn(root)).to.equal(true);
   });
+
+  for (const mode of ['static', 'reorder'] as const) {
+    it(`${mode}: clicking the current row only cues focus when the root regains it`, async () => {
+      let changes = 0;
+      function Subject() {
+        // The child action redraws the same selection, clearing its first-adoption cue.
+        const [, redraw] = React.useReducer((n: number) => n + 1, 0);
+        const control = <button type='button' onClick={redraw}>Bravo</button>;
+        return (
+          <KeyValue.UI
+            items={[row('alpha'), { ...row('bravo'), v: control }]}
+            reorder={mode === 'reorder' ? { onChange: () => undefined } : undefined}
+            cursor={{ model: { current: bravo }, onChange: () => changes++ }}
+          />
+        );
+      }
+      using res = await TestReact.render(<Subject />, { strict: false });
+      const root = cursorRoot(res.container);
+      const control = selectElement(root, 'button');
+      const remembered = currentBoundary(root);
+      const { key } = currentCells(root);
+      const clickRow = () => act(() => DomMock.Mouse.click(key));
+      let focusCount = 0;
+      root.addEventListener('focus', () => focusCount++);
+
+      act(() => control.focus());
+      act(() => DomMock.Mouse.click(control));
+      expect(document.activeElement).to.equal(control);
+      expect(hasFocusReturn(root)).to.equal(false);
+      expect(root.querySelector(arrival)).to.equal(null);
+
+      clickRow();
+      expect(document.activeElement).to.equal(root);
+      expect(hasFocusReturn(root)).to.equal(true);
+      expect(root.querySelector(arrival)).to.equal(null);
+      clickRow();
+      expect(focusCount).to.equal(1);
+      expect(currentBoundary(root)).to.equal(remembered);
+      expect(root.querySelector(arrival)).to.equal(null);
+
+      act(() => control.focus());
+      expect(hasFocusReturn(root)).to.equal(false);
+      clickRow();
+      expect(focusCount).to.equal(2);
+      expect(hasFocusReturn(root)).to.equal(true);
+      expect(changes).to.equal(0);
+    });
+  }
 
   it('two tables redraw → only the focused root keeps the stronger fill', async () => {
     const Pair = () => {
@@ -227,6 +248,10 @@ describe('KeyValue.UI: cursor affordance', () => {
     expect(keyCue.style.animation).to.match(/\bkeyvalue-cursor-arrival-cue-key\b/);
   });
 });
+
+function hasFocusReturn(root: HTMLElement) {
+  return root.hasAttribute('data-keyvalue-focus-return');
+}
 
 function expectCue(root: HTMLElement, key: string, kind: 'first-adoption' | 'target-change') {
   const cue = currentBoundary(root);

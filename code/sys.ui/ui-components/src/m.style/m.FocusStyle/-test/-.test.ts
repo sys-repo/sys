@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from '@sys/te
 import { DomMock } from '@sys/testing/server/dom';
 import { FocusStyle } from '@sys/ui-components/style/focus';
 import { Color, css, Obj, Style, type t } from '../common.ts';
+import { composeFocusReturn } from '../m.FocusStyle.ts';
 import { controlFocus, focusInk } from '../u.controlFocus.ts';
 import { base, focus, halo, outline, rules } from './u.fixture.ts';
 
@@ -120,6 +121,57 @@ describe('FocusStyle', () => {
     });
     expect(base(result)['--sys-focus-forced-outline']).to.eql(outline.forcedColors.outline);
     expect(own[4].rule).not.to.include('forced-color-adjust');
+  });
+
+  it('a focus-return outline reuses native geometry and timing only in normal preferences', () => {
+    const { paint } = FocusStyle.outline('--test-focus');
+    const native = FocusStyle.compose({ paint });
+    const style = { '--test-focus-rest': 'rebeccapurple' };
+    const current = focusReturnRules({ hasCurrent: true, style });
+    expect(base(current.target)['--test-focus-rest']).to.equal('rebeccapurple');
+    expect(focus(current.target)).to.eql(focus(native));
+    const timing = current.rules.find(({ style }) => style.animation);
+    const pointer = current.rules.find(({ style }) => style.outline);
+    expect(timing?.style.animation).to.equal(focus(native)?.animation);
+    expect(pointer?.selector).to.include(':not(:focus-visible)');
+    expect(pointer?.style).to.eql({
+      outline: 'var(--sys-focus-return-outline)',
+      outlineOffset: paint.settled.outlineOffset,
+    });
+    expect(base(current.target)['--sys-focus-return-outline']).to.equal(paint.settled.outline);
+    current.rules.forEach(({ rule }) => {
+      expect(rule).to.include(
+        '@media (prefers-reduced-motion: no-preference) and (forced-colors: none)',
+      );
+    });
+    // Enter then Escape without blur: the native animation name must never drop out.
+    const empty = focusReturnRules({ hasCurrent: false, style });
+    expect(focus(empty.target)?.animation).to.equal(focus(current.target)?.animation);
+    const name = '--sys-focus-animation';
+    expect(base(empty.target)[name]).to.equal(base(current.target)[name]);
+    expect(base(empty.target)['--sys-focus-return-outline']).to.equal('none');
+  });
+
+  it('a focus-return outline leaves caller focus and animations in control', () => {
+    const focusVisible = { ':focus-visible': { outline: '3px dotted red' } };
+    const animated = { ':hover': { animationName: 'caller' } };
+    expect(focusReturnRules({ hasCurrent: true, style: focusVisible }).rules).to.eql([]);
+    expect(focusReturnRules({ hasCurrent: true, style: animated }).rules).to.eql([]);
+    const custom = focusReturnRules({ hasCurrent: true, style: { ':focus': { outline: 'none' } } });
+    expect(custom.rules).to.eql([]);
+    const native = FocusStyle.compose({ paint: outline });
+    expect(focus(custom.target)?.animation).to.equal(focus(native)?.animation);
+  });
+
+  it('leaves a caller focus-within outline in place on pointer return', () => {
+    const outline = '3px dashed red';
+    const style = { ':focus-within': { outline } };
+    const { target, rules } = focusReturnRules({ hasCurrent: true, style });
+    const caller = Style.Dom.stylesheet().rules.items.find((item) =>
+      item.selector === `.${target.class}:focus-within`
+    );
+    expect(caller?.style).to.eql({ outline });
+    expect(rules).to.eql([]);
   });
 
   it('keeps paint-structure names stable across palettes and isolates different structures', () => {
@@ -285,3 +337,16 @@ describe('FocusStyle', () => {
     expect(independent.activation).not.to.have.property('--run-focus');
   });
 });
+
+function focusReturnRules(args: { hasCurrent: boolean; style?: t.Style.Input }) {
+  const attribute = 'data-test-focus-return';
+  const { paint } = FocusStyle.outline('--test-focus');
+  const target = composeFocusReturn({ paint, style: args.style }, {
+    attribute,
+    hasCurrent: args.hasCurrent,
+  });
+  const rules = Style.Dom.stylesheet().rules.items.filter((item) =>
+    item.selector.startsWith(`.${target.class}`) && item.selector.includes(`[${attribute}]`)
+  );
+  return { target, rules };
+}
