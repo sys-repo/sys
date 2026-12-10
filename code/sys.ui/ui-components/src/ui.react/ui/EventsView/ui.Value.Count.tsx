@@ -16,7 +16,7 @@ export function Count({ total, shown, theme, panel, showChevron }: Props) {
   const selection = panel && showChevron ? 'none' : undefined;
   const styles = {
     caption: css({ fontFamily: 'sans-serif', userSelect: selection, WebkitUserSelect: selection }),
-    trigger: css({ display: 'inline-flex', alignItems: 'center', gap: 1 }),
+    trigger: css({ display: 'inline-flex', alignItems: 'center', gap: 3 }),
   };
   const caption = <span style={styles.caption.style}>{text}</span>;
   if (!panel) return caption;

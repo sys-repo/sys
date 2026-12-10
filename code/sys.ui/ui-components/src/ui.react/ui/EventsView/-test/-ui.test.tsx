@@ -20,6 +20,20 @@ const finished = { kind: 'sample:finished', result: 'Complete' } as const;
 const button = 'button, [role="button"]';
 const number = new Intl.NumberFormat();
 
+function pressArrow(
+  target: HTMLElement,
+  key: 'ArrowRight' | 'ArrowLeft',
+  init?: KeyboardEventInit,
+) {
+  const event = DomMock.Keyboard.keydownEvent(key, {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  act(() => target.dispatchEvent(event));
+  return event.defaultPrevented;
+}
+
 /** Read the content supplied by the test renderer, independent of the viewer's row markup. */
 function rendered(root: Element) {
   return [...root.querySelectorAll('em')].map((el) => el.textContent);
@@ -107,6 +121,61 @@ describe('EventsView', () => {
     expectDisclosure(false);
     expect(panel.childElementCount).to.eql(0);
     expect(rendered(container)).to.eql(['Complete']);
+  });
+
+  it('Right opens and Left closes on the focused count → retain focus without selecting a row', async () => {
+    using res = await TestReact.render(<EventsView.UI items={[observed, finished]} />);
+    const view = within(res.container);
+    const count = view.getByRole('button', { name: number.format(2) });
+
+    expect(pressArrow(count, 'ArrowRight')).to.eql(false);
+    act(() => count.focus());
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'isComposing'] as const) {
+      expect(pressArrow(count, 'ArrowRight', { [modifier]: true }), modifier).to.eql(false);
+    }
+    const caption = within(count).getByText(number.format(2));
+    expect(pressArrow(caption, 'ArrowRight')).to.eql(false);
+    expect(pressArrow(count, 'ArrowLeft')).to.eql(false);
+    expect(count.getAttribute('aria-expanded')).to.eql('false');
+    expect(pressArrow(count, 'ArrowRight')).to.eql(true);
+    expect(count.getAttribute('aria-expanded')).to.eql('true');
+    expect(document.activeElement).to.equal(count);
+    const history = view.getByRole('region', { name: 'Event history' });
+    expect(history.querySelector('[data-keyvalue-cursor-current="true"]')).to.eql(null);
+    expect(pressArrow(count, 'ArrowRight')).to.eql(false);
+    expect(pressArrow(count, 'ArrowLeft', { shiftKey: true })).to.eql(false);
+    expect(pressArrow(count, 'ArrowLeft')).to.eql(true);
+    expect(count.getAttribute('aria-expanded')).to.eql('false');
+    expect(history.hidden).to.eql(true);
+    expect(document.activeElement).to.equal(count);
+  });
+
+  it('directional keys request once per press → honor host refusal and leave embedded counts alone', async () => {
+    for (const [expanded, key] of [[false, 'ArrowRight'], [true, 'ArrowLeft']] as const) {
+      const requests: boolean[] = [];
+      const disclosure = { expanded, onToggle: (next: boolean) => requests.push(next) };
+      using res = await TestReact.render(
+        <>
+          <EventsView.UI items={[observed, finished]} disclosure={disclosure} />
+          <EventsView.Value items={[observed]} disclosure={disclosure} />
+        </>,
+      );
+      const view = within(res.container);
+      const embedded = view.getByRole('button', { name: number.format(1) });
+      act(() => embedded.focus());
+      expect(pressArrow(embedded, key)).to.eql(false);
+      expect(requests).to.eql([]);
+
+      const count = view.getByRole('button', { name: number.format(2) });
+      act(() => count.focus());
+      expect(pressArrow(count, key)).to.eql(true);
+      expect(pressArrow(count, key, { repeat: true })).to.eql(true);
+      expect(requests).to.eql([!expanded]);
+      expect(count.getAttribute('aria-expanded')).to.eql(String(expanded));
+      const panel = document.getElementById(count.getAttribute('aria-controls')!);
+      expect(panel?.hidden).to.eql(!expanded);
+      expect(document.activeElement).to.equal(count);
+    }
   });
 
   it('host owns the requested value even when a request is declined or history is hidden', async () => {
