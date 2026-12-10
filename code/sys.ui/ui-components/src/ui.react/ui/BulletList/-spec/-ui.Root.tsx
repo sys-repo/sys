@@ -9,7 +9,7 @@ export function Root(props: { debug: t.DebugSignals }) {
   const styles = {
     base: css({ fontSize: v.fontSize }),
     customContent: css({ backgroundColor: Color.ruby(0.3), textAlign: 'center' }),
-    dummyText: css({ fontSize: 10, fontStyle: 'italic', opacity: 0.5 }),
+    dummyText: css({ fontSize: 10, fontStyle: 'italic', opacity: 0.8 }),
     scrollHost: css({ maxHeight: 144, overflowY: 'auto', padding: 6 }),
     spacer: css({ minHeight: 320 }),
   };
