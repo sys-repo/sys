@@ -31,7 +31,7 @@ export class HistoryPanel extends Component<Props, object, boolean> {
   override render() {
     const { panel, children } = this.props;
     if (!panel) return null;
-    const styles = { base: css({ marginTop: 8, minWidth: 0 }) };
+    const styles = { base: css({ marginTop: 6, minWidth: 0 }) };
     return (
       <section
         ref={this.#ref}
