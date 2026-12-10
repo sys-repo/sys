@@ -1,5 +1,7 @@
+import type { KeyboardEvent } from 'react';
 import { TextLabel } from '../Text.Label/mod.ts';
 import { Bullet, Button, Color, css, D, Is, Keyboard, Num, type t } from './common.ts';
+import { isEnabledAction, moveFocus } from './u.focus.ts';
 
 /**
  * Render actions or controlled pressed choices in ordinary list and Tab order.
@@ -42,11 +44,14 @@ export function BulletList<Id extends string = string>(props: t.BulletList.Props
     bullet: css({ height: '1lh', display: 'grid', placeItems: 'center' }),
   };
 
-  const cells = items.map((item) => {
+  const cells = items.map((item, index) => {
     const isContent = item.kind === 'content';
     const key = isContent ? item.key : item.id;
     const body = isContent ? item.render() : renderAction(item);
-    return <li key={key} className={styles.cell.class}>{body}</li>;
+    const onKeyDown = isEnabledAction(item)
+      ? (e: KeyboardEvent<HTMLLIElement>) => moveFocus(e, items, columns, index)
+      : undefined;
+    return <li key={key} className={styles.cell.class} onKeyDown={onKeyDown}>{body}</li>;
   });
   return <ul role='list' className={css(styles.base, props.style).class}>{cells}</ul>;
 

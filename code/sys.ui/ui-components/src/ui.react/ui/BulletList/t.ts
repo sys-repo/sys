@@ -43,6 +43,10 @@ export declare namespace BulletList {
      * Equal-width, row-major columns (default 1); no automatic collapse.
      * Finite values are floored and clamped to 1..cell count (1 when empty).
      * Non-finite values fall back to 1.
+     * Plain Up/Down move focus through enabled actions in column order. At either end
+     * they keep focus in place without cycling or scrolling.
+     * Left/Right move to the adjacent visual column, at the same row or nearest enabled
+     * action above it. Arrows do not change selection, activation, or Tab order.
      */
     columns?: number;
     debug?: boolean;

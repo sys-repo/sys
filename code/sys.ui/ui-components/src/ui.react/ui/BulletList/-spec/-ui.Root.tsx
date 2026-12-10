@@ -5,9 +5,12 @@ import { Color, css, Signal, Str, type t } from './common.ts';
 export function Root(props: { debug: t.DebugSignals }) {
   const p = props.debug.props;
   const v = Signal.toObject(p);
+  const scroll = v.sample === 'scroll';
   const styles = {
     base: css({ fontSize: v.fontSize }),
     customContent: css({ backgroundColor: Color.ruby(0.3), textAlign: 'center' }),
+    scrollHost: css({ maxHeight: 144, overflowY: 'auto', padding: 6 }),
+    spacer: css({ minHeight: 320 }),
   };
 
   const halo = v.halo && { mode: v.halo };
@@ -27,6 +30,7 @@ export function Root(props: { debug: t.DebugSignals }) {
       { id: 'long', label: Str.Lorem.words(10) },
       { id: 'disabled', enabled: false },
     ],
+    numbered: Array.from({ length: 11 }, (_, index) => ({ id: `item-${index + 1}` })),
     markdown: [
       { id: 'formatted', label: 'Run **build** with *production* settings and `--release`.' },
       { id: 'code', label: '`deno task build`' },
@@ -69,16 +73,25 @@ export function Root(props: { debug: t.DebugSignals }) {
         enabled: false,
       },
     ],
+    scroll: [
+      { id: 'localhost', label: 'Action A' },
+      { kind: 'content', key: 'between', render: () => <div className={styles.spacer.class} /> },
+      { id: 'production', label: 'Action B' },
+      { kind: 'content', key: 'after', render: () => <div className={styles.spacer.class} /> },
+    ],
     empty: [],
   };
 
   return (
-    <div dir={v.rtl ? 'rtl' : 'ltr'} className={styles.base.class}>
+    <div
+      dir={v.rtl ? 'rtl' : 'ltr'}
+      className={css(styles.base, scroll && styles.scrollHost).class}
+    >
       <BulletList.UI
         debug={v.debug}
         theme={v.theme}
         selected={v.selected ?? []}
-        columns={v.columns}
+        columns={scroll ? 1 : v.columns}
         size={v.size}
         itemPadding={[3, 5]}
         items={samples[v.sample]}

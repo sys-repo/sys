@@ -9,7 +9,7 @@ type Storage = Pick<P, 'debug' | 'theme' | 'selected' | 'columns' | 'size'> & {
   fontSize: number;
   rtl: boolean;
   halo?: t.Bullet.Halo.Props['mode'];
-  sample: 'standard' | 'markdown' | 'stress' | 'empty';
+  sample: 'standard' | 'numbered' | 'markdown' | 'stress' | 'scroll' | 'empty';
 };
 export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
@@ -148,6 +148,8 @@ export const Debug: React.FC<DebugProps> = (props) => {
           { id: 'standard', label: 'Example list' },
           { id: 'markdown', label: 'Markdown labels' },
           { id: 'stress', label: 'Layout stress' },
+          { id: 'scroll', label: 'Focus scrolling' },
+          { id: 'numbered', label: 'Numbered items' },
         ] as const).map(({ id, label }) => ({
           id,
           label,
