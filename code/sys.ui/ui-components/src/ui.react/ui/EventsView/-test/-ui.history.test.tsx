@@ -180,6 +180,28 @@ describe('EventsView history', () => {
     expect(document.activeElement).to.equal(root);
   });
 
+  it('inset dashed rules → divide numbered rows only', async () => {
+    const events = Array.from({ length: 6 }, (_, index) => ({ kind: `sample:${index}` }));
+    const cases = [
+      { items: events.slice(1), tail: 5, ruled: 4, omitted: false },
+      { items: events, tail: 5, ruled: 4, omitted: true },
+      { items: events, tail: 1, ruled: 0, omitted: true },
+      { items: events.slice(-1), tail: 1, ruled: 0, omitted: false },
+    ];
+    for (const { items, tail, ruled, omitted } of cases) {
+      using res = await TestReact.render(<EventsView.UI {...{ items, tail }} />);
+      const { root } = openHistory(res.container, items.length);
+      expect(root.children.length).to.eql(tail + Number(omitted));
+      const styles = Array.from(root.children, (row) => (row as HTMLElement).style);
+      for (const [index, style] of styles.entries()) {
+        const hasRule = index < ruled;
+        expect(style.backgroundPosition).to.eql(hasRule ? 'left 13px bottom 0px' : '');
+        if (hasRule) expect(style.backgroundImage).to.match(/^repeating-linear-gradient\(/);
+        else expect(style.backgroundImage).to.eql('');
+      }
+    }
+  });
+
   it('mark a bounded tail → skip the marker and preserve the selected event on append', async () => {
     const items = Array.from({ length: 6 }, (_, index) => ({
       kind: `sample:${index}`,

@@ -12,31 +12,35 @@ type Props<E extends t.EventWithKind> =
 export function History<E extends t.EventWithKind>(props: Props<E>) {
   const { items, getOccurrenceKey, renderItem, shown, mono, debug, theme } = props;
   const snapshot = getOccurrenceKey ? undefined : items;
+  const inset: t.KeyValue.Item.Spacing = [13, 0];
+  const divider: t.KeyValue.Item.Divider = { edge: 'bottom', opacity: 0.12, dash: [3, 3] };
+  const ordinalStyle = css({
+    whiteSpace: 'nowrap',
+    fontVariantNumeric: 'tabular-nums',
+    opacity: 0.5,
+  });
 
-  /**
-   * Render:
-   */
-  const styles = {
-    ordinal: css({
-      paddingInlineStart: '8px',
-      whiteSpace: 'nowrap',
-      fontVariantNumeric: 'tabular-nums',
-      opacity: 0.5,
-    }),
-  };
-  const eventRows = newest(items, shown).map((event, index): t.KeyValue.Item.Row => {
+  const visible = newest(items, shown);
+  const last = visible.length - 1;
+  const rows = visible.map((event, index): t.KeyValue.Item.Row => {
     const ordinal = items.length - index;
     const label = renderItem ? renderItem(event) : event.kind;
+    const id = getOccurrenceKey ? toOccurrenceId(getOccurrenceKey(event)) : `position:${ordinal}`;
     return {
-      id: getOccurrenceKey ? toOccurrenceId(getOccurrenceKey(event)) : `position:${ordinal}`,
-      k: <span className={styles.ordinal.class}>{Num.toString(ordinal)}</span>,
+      id,
+      k: <span className={ordinalStyle.class}>{Num.toString(ordinal)}</span>,
       v: label,
+      x: inset,
+      divider: index < last ? divider : undefined,
     };
   });
+
   const omitted = items.length - shown;
-  const rows = shown > 0 && omitted > 0
-    ? [...eventRows, { k: <ContinuationMarker omitted={omitted} ordinalStyle={styles.ordinal} /> }]
-    : eventRows;
+  if (shown > 0 && omitted > 0) {
+    const k = <ContinuationMarker {...{ omitted, ordinalStyle }} />;
+    rows.push({ k, x: inset });
+  }
+
   return <Browse {...{ rows, snapshot, mono, debug, theme }} />;
 }
 
