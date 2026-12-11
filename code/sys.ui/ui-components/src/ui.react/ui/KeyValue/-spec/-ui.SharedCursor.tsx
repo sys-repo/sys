@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Color, css, type t } from './common.ts';
-import { Button } from '../../Button/mod.ts';
+import { Button, Color, css, type t } from './common.ts';
 import { KeyValue } from '../mod.ts';
 
 type Props =

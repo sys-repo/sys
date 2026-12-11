@@ -1,11 +1,12 @@
-import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
-import { Foo } from './-ui.Foo.tsx';
 import { KeyValue } from '../mod.ts';
+import { Foo } from './-ui.Foo.tsx';
+import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
 
 export type SampleKind =
   | 'comprehensive'
   | 'shared-cursor'
   | 'cursor-alignment'
+  | 'row-dividers'
   | 'simple'
   | 'action-buttons'
   | 'opacity'
@@ -27,6 +28,7 @@ export const SAMPLE = {
     if (sample === 'comprehensive') return withSampleIds(sample, comprehensive());
     if (sample === 'simple') return withSampleIds(sample, simple());
     if (sample === 'cursor-alignment') return withSampleIds(sample, cursorAlignment());
+    if (sample === 'row-dividers') return withSampleIds(sample, rowDividers());
     if (sample === 'action-buttons') return withSampleIds(sample, actionButtons());
     if (sample === 'opacity') return withSampleIds(sample, opacity());
     if (sample === 'links') return withSampleIds(sample, links());
@@ -39,6 +41,66 @@ export const SAMPLE = {
 /** Apply deterministic sample IDs so the reorder prop behaves uniformly in specs. */
 function withSampleIds(sample: SampleKind, items: t.KeyValue.Item[]) {
   return items.map((item, index) => ({ ...item, id: item.id ?? `${sample}:${index}` }));
+}
+
+const dividerSample = {
+  upper: 'row-dividers:truncate',
+  lower: 'row-dividers:columns.gap',
+  ink: { opacity: 0.18, dash: [3, 2] },
+} as const;
+
+/** Move only the dashed rule's declaration, leaving the sample's row IDs intact. */
+export function swapDividerOwner(items: t.KeyValue.Item[]) {
+  const { upper, lower, ink } = dividerSample;
+  const index = items.findIndex((item) => item.id === upper);
+  if (index < 0 || items[index + 1]?.id !== lower) return items;
+  const rows = items.slice(index, index + 2);
+  const marked = rows[0].kind === undefined && rows[0].divider !== undefined ? lower : upper;
+  return items.map((item) => {
+    if (item.kind !== undefined || (item.id !== upper && item.id !== lower)) return item;
+    const edge = item.id === upper ? 'bottom' : 'top';
+    const divider: t.KeyValue.Item.Divider | undefined = item.id === marked
+      ? { edge, ...ink }
+      : undefined;
+    return { ...item, divider };
+  });
+}
+
+function rowDividers(): t.KeyValue.Item[] {
+  const { upper, lower, ink } = dividerSample;
+  const x = 20;
+  const sectionBreak = { kind: 'hr', thickness: 3, y: 12 } as const;
+  return [
+    { kind: 'title', v: 'Row dividers' },
+    { k: 'boolean', v: 'true', mono, divider: 'bottom' },
+    { id: upper, k: 'truncate', v: 'Yes', mono, x, y: [1, 2], divider: { edge: 'bottom', ...ink } },
+    { id: lower, k: 'columns.gap', v: '12 px', mono, x },
+    sectionBreak,
+    { k: 'label-1', v: 'foo' },
+    { k: 'label-2', v: 'bar' },
+    {
+      k: 'description',
+      v: (
+        <>
+          A value that spans<br />two lines
+        </>
+      ),
+      divider: 'bottom',
+    },
+    { k: 'status', v: 'Ready' },
+    sectionBreak,
+    { k: 'item-1', v: 'bottom · [1, 2]', mono, divider: { edge: 'bottom', dash: [1, 2] } },
+    { k: 'item-2', v: 'bottom · [3, 3]', mono, divider: { edge: 'bottom', dash: [3, 3] } },
+    { k: 'item-3', v: 'bottom · [7, 3]', mono, divider: { edge: 'bottom', dash: [7, 3] } },
+    { k: 'item-4', v: 'none · item-5 owns line', mono },
+    {
+      k: 'item-5',
+      v: 'top · [3, 2] · 30%',
+      mono,
+      x,
+      divider: { edge: 'top', dash: [3, 2], opacity: 0.3 },
+    },
+  ];
 }
 
 function cursorAlignment(): t.KeyValue.Item[] {
@@ -90,6 +152,7 @@ function simple(): t.KeyValue.Item[] {
 }
 
 function comprehensive(): t.KeyValue.Item[] {
+  const audioInset = [25, 10] as const;
   return [
     { kind: 'title', v: 'Video Stream' },
     { kind: 'row', k: 'id', v: 'crdt:2esGLgD5SoQkeucytmGeadm9cC7y', userSelect: 'text' },
@@ -100,15 +163,15 @@ function comprehensive(): t.KeyValue.Item[] {
     { kind: 'hr' },
 
     { kind: 'title', v: ['Audio Input', 'Right Aligned Title'] },
-    { k: 'label', v: 'Yeti Nano', x: 10 },
-    { k: 'sampleRate', v: '48000 Hz', x: 10 },
-    { k: 'channels', v: '2', y: [6, 5], x: 10 },
+    { k: 'label', v: 'Yeti Nano', x: audioInset },
+    { k: 'sampleRate', v: '48000 Hz', x: audioInset },
+    { k: 'channels (↑6 ↓5 px)', v: '2', y: [6, 5], x: audioInset },
 
     { kind: 'spacer', size: 8 },
 
     { kind: 'title', v: <Foo />, x: -15, y: [20, 8] },
-    { k: 'boolean', v: true ? 'true' : 'false', mono: true },
-    { k: 'truncate', v: 'Yes', mono },
+    { k: 'boolean', v: true ? 'true' : 'false', mono: true, divider: 'bottom' },
+    { k: 'truncate', v: 'Yes', mono, divider: { edge: 'bottom', dash: [3, 2] } },
     { k: 'columns.gap', v: '12 px', mono },
 
     { kind: 'hr', x: 20, y: [20, 5], thickness: 3 },

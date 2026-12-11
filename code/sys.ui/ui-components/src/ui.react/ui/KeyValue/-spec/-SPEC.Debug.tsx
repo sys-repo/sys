@@ -1,10 +1,9 @@
-import { Spec } from '../../-test.ui.ts';
-import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
-import { SAMPLE, type SampleKind } from './-samples.tsx';
+import { Color, css, D, Dev, LocalStorage, Obj, Signal, Spec, type t } from './common.ts';
+import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
 import { CursorDebug } from './mod.ts';
-import { SampleControls } from './-ui.SampleControls.tsx';
+import { SampleControls } from './-ui.Sample.Controls.tsx';
 import { ProjectionMotion } from './-ui.ProjectionMotion.tsx';
-import { Samples } from './-ui.Samples.tsx';
+import { SamplePicker } from './-ui.Sample.Picker.tsx';
 
 type P = t.KeyValue.Props;
 type DebugStorage = Pick<P, 'theme' | 'debug' | 'size' | 'mono' | 'truncate' | 'enabled'> & {
@@ -165,7 +164,7 @@ export function Debug({ debug, style }: DebugProps) {
       />
       <SampleControls debug={debug} theme={theme.name} />
       <hr style={{ marginTop: 15 }} />
-      <Samples debug={debug} theme={theme.name} />
+      <SamplePicker debug={debug} theme={theme.name} />
       {showProjection && <ProjectionMotion debug={debug} theme={theme.name} />}
       <hr style={{ marginTop: 25 }} />
       {!alignment && (

@@ -27,7 +27,7 @@ import {
   visibleBackground,
 } from './u.fixture.cursor.ts';
 import { keydown } from './u.fixture.keyboard.ts';
-import { Style } from '../common.ts';
+import { CssVar, DataAttr, Style } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 
 const items: t.KeyValue.Item[] = [
@@ -257,14 +257,12 @@ describe('KeyValue.UI: cursor navigation', () => {
       keydown(root, 'ArrowLeft', { altKey: true });
       await Schedule.micro();
       expect(current).to.eql({ path: ['alpha'], part: 'key' });
-      expect(currentBoundary(res.container).getAttribute('data-keyvalue-cursor-current-part')).to
-        .eql('key');
+      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('key');
 
       keydown(root, 'ArrowRight', { altKey: true });
       await Schedule.micro();
       expect(current).to.eql({ path: ['alpha'], part: 'value' });
-      expect(currentBoundary(res.container).getAttribute('data-keyvalue-cursor-current-part')).to
-        .eql('value');
+      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('value');
 
       keydown(root, 'ArrowDown');
       await Schedule.micro();
@@ -274,7 +272,7 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(current).to.eql({ path: ['bravo'], part: 'key' });
       keydown(root, 'ArrowUp');
       expect(current).to.eql({ path: ['alpha'] });
-      expect(currentBoundary(root).hasAttribute('data-keyvalue-cursor-current-part')).to.eql(false);
+      expect(currentBoundary(root).hasAttribute(DataAttr.currentPart)).to.eql(false);
 
       expect(changes.map((e) => navigationChange(e).command.name)).to.eql([
         'cursor:left',
@@ -317,24 +315,18 @@ describe('KeyValue.UI: cursor navigation', () => {
       await Schedule.micro();
       expect(entryEvent.defaultPrevented).to.eql(true);
       expect(current).to.eql({ path: ['alpha'], part: 'value' });
-      expect(currentBoundary(res.container).getAttribute('data-keyvalue-cursor-current-part')).to
-        .eql('value');
-      expect(currentCells(res.container).value.getAttribute('data-keyvalue-cursor-cell-current'))
-        .to.eql('true');
-      expect(currentCells(res.container).key.getAttribute('data-keyvalue-cursor-cell-current')).to
-        .eql(null);
+      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('value');
+      expect(currentCells(res.container).value.getAttribute(DataAttr.cellCurrent)).to.eql('true');
+      expect(currentCells(res.container).key.getAttribute(DataAttr.cellCurrent)).to.eql(null);
       expect(visibleBackground(currentCells(res.container).value)).to.eql(true);
 
       const laneEvent = keydown(root, 'ArrowLeft', { altKey: true });
       await Schedule.micro();
       expect(laneEvent.defaultPrevented).to.eql(true);
       expect(current).to.eql({ path: ['alpha'], part: 'key' });
-      expect(currentBoundary(res.container).getAttribute('data-keyvalue-cursor-current-part')).to
-        .eql('key');
-      expect(currentCells(res.container).key.getAttribute('data-keyvalue-cursor-cell-current')).to
-        .eql('true');
-      expect(currentCells(res.container).value.getAttribute('data-keyvalue-cursor-cell-current'))
-        .to.eql(null);
+      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('key');
+      expect(currentCells(res.container).key.getAttribute(DataAttr.cellCurrent)).to.eql('true');
+      expect(currentCells(res.container).value.getAttribute(DataAttr.cellCurrent)).to.eql(null);
       expect(visibleBackground(currentCells(res.container).key)).to.eql(true);
 
       expect(entryChange(changes[0]).entry).to.eql('option-arrow-right');
@@ -624,7 +616,7 @@ function hasSettledFocusOutline(root: HTMLElement) {
   const style = (selector: string) =>
     rules.find((e) => e.selector === selector && !e.rule.startsWith('@media'))?.style;
   const outline = style(`${selector}:focus-visible`)?.outline;
-  const rest = style(selector)?.['--sys-keyvalue-focus-rest'];
+  const rest = style(selector)?.[CssVar.focusRest];
   return !!outline && outline !== 'none' && rest !== 'transparent';
 }
 

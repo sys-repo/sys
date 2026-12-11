@@ -10,7 +10,7 @@ import {
   type t,
   TestReact,
 } from '../../../-test.ts';
-import { Color } from '../common.ts';
+import { Color, CssVar, DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
@@ -25,8 +25,8 @@ import {
 } from './u.fixture.cursor.ts';
 import { keydown } from './u.fixture.keyboard.ts';
 
-const arrival = '[data-keyvalue-cursor-arrival-cue="true"]';
-const cell = '[data-keyvalue-cursor-cell-current="true"]';
+const arrival = `[${DataAttr.arrivalCue}="true"]`;
+const cell = `[${DataAttr.cellCurrent}="true"]`;
 const alpha = target('alpha');
 const bravo = target('bravo');
 
@@ -78,7 +78,7 @@ describe('KeyValue.UI: cursor affordance', () => {
     act(() => root.focus());
     expect(hasFocusReturn(root)).to.equal(false);
     keydown(root, 'Enter');
-    expect(currentBoundary(root).getAttribute('data-keyvalue-cursor-path')).to.equal('/alpha');
+    expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.equal('/alpha');
     expect(hasFocusReturn(root)).to.equal(false);
     act(() => root.blur());
     act(() => root.focus());
@@ -218,7 +218,7 @@ describe('KeyValue.UI: cursor affordance', () => {
     keydown(root, 'ArrowDown', { composed: true });
     expect(shadow.activeElement).to.equal(root);
     const current = currentBoundary(root);
-    expect(current.getAttribute('data-keyvalue-cursor-path')).to.equal('/bravo');
+    expect(current.getAttribute(DataAttr.cursorPath)).to.equal('/bravo');
     expect(background(current)).to.equal(active);
     act(() => root.blur());
     expect(background(current)).to.equal(remembered);
@@ -286,7 +286,7 @@ describe('KeyValue.UI: cursor affordance', () => {
     enter();
     const strong = arrivalAlpha(expectCue(root, '/alpha:atom', 'first-adoption'));
     act(() => DomMock.Mouse.click(selectElement(res.container, 'button')));
-    expect(currentBoundary(root).getAttribute('data-keyvalue-cursor-path')).to.equal('/alpha');
+    expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.equal('/alpha');
     expect(root.querySelector(arrival)).to.equal(null);
 
     keydown(root, 'ArrowDown');
@@ -304,10 +304,10 @@ describe('KeyValue.UI: cursor affordance', () => {
       strict: false,
     });
     const root = cursorRoot(res.container);
-    expect(currentBoundary(root).getAttribute('data-keyvalue-cursor-path')).to.equal('/alpha');
+    expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.equal('/alpha');
     expect(root.querySelector(arrival)).to.equal(null);
     keydown(root, 'ArrowDown');
-    expect(currentBoundary(root).getAttribute('data-keyvalue-cursor-path')).to.equal('/bravo');
+    expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.equal('/bravo');
     expect(root.querySelector(arrival)).to.equal(null);
   });
 
@@ -335,23 +335,23 @@ describe('KeyValue.UI: cursor affordance', () => {
 });
 
 function hasFocusReturn(root: HTMLElement) {
-  return root.hasAttribute('data-keyvalue-focus-return');
+  return root.hasAttribute(DataAttr.focusReturn);
 }
 
 function expectCue(root: HTMLElement, key: string, kind: 'first-adoption' | 'target-change') {
   const cue = currentBoundary(root);
   expect([...root.querySelectorAll(currentSelector)]).to.eql([cue]);
   expect([...root.querySelectorAll(arrival)]).to.eql([cue]);
-  const path = cue.getAttribute('data-keyvalue-cursor-path');
-  const lane = cue.getAttribute('data-keyvalue-cursor-current-part') ?? 'atom';
+  const path = cue.getAttribute(DataAttr.cursorPath);
+  const lane = cue.getAttribute(DataAttr.currentPart) ?? 'atom';
   expect(`${path}:${lane}`).to.equal(key);
-  expect(cue.getAttribute('data-keyvalue-cursor-arrival-key')).to.equal(key);
-  expect(cue.getAttribute('data-keyvalue-cursor-arrival-kind')).to.equal(kind);
+  expect(cue.getAttribute(DataAttr.arrivalKey)).to.equal(key);
+  expect(cue.getAttribute(DataAttr.arrivalKind)).to.equal(kind);
   return cue;
 }
 
 function arrivalAlpha(el: HTMLElement) {
-  return colorAlpha(el.style.getPropertyValue('--sys-keyvalue-cursor-arrival-fill'));
+  return colorAlpha(el.style.getPropertyValue(CssVar.arrivalFill));
 }
 
 function background(el: HTMLElement) {

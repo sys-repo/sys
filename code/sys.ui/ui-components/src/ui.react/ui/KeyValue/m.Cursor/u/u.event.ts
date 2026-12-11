@@ -1,8 +1,7 @@
 import type React from 'react';
-import { Dom, Keyboard, type t } from '../../common.ts';
+import { DataAttr, Dom, Keyboard, type t } from '../../common.ts';
 import { Cursor } from '../mod.ts';
 import { toElement } from './u.dom.ts';
-import { DataAttr } from './u.render.ts';
 
 export type EntryEvent = Pick<
   React.MouseEvent<Element>,

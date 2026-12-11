@@ -1,12 +1,11 @@
 import type React from 'react';
-import { type t } from '../../common.ts';
+import { DataAttr, type t } from '../../common.ts';
 import {
   navigationMode,
   toKeyboardEntryChange,
   toNavigationChange,
   toNavigationIntent,
 } from './u.event.ts';
-import { DataAttr } from './u.render.ts';
 
 export type Handler = React.KeyboardEventHandler<HTMLElement>;
 

@@ -12,7 +12,7 @@ import {
   within,
 } from '../../../-test.ts';
 import { D, type t } from '../common.ts';
-import { SAMPLE } from '../-spec/-samples.tsx';
+import { SAMPLE } from '../-spec/-u.sample.items.tsx';
 import { createDebugSignals, Debug } from '../-spec/-SPEC.Debug.tsx';
 import { keydown, keyup } from './u.fixture.keyboard.ts';
 
@@ -49,7 +49,7 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(createDebugSignals().props.sample.value).to.equal('simple');
     expect(ids(p.items.value)).to.eql(simpleIds);
 
-    await act(() => {
+    await act(async () => {
       p.items.value = p.items.value?.slice().reverse();
       pressEnter(simple);
     });
@@ -89,13 +89,12 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     await click(button('animation: true'));
     expect(p.animation.value).to.equal(false);
     const reorder = button('reorder: true');
-    await act(() => pressEnter(button('Turn reorder off')));
+    await act(async () => pressEnter(button('Turn reorder off')));
     expect(reorder.textContent).to.equal('reorder: false');
     expect(res.container.textContent).not.to.include('Turn reorder off');
     expect(p.animation.value).to.equal(false);
     expect(p.sample.value).to.equal('recursive');
     expect(p.items.value).to.equal(before);
-    expect(ids(p.items.value)).to.eql(beforeIds);
     for (const command of commands) {
       expect(command.getAttribute('aria-disabled')).not.to.equal('true');
     }
@@ -117,7 +116,7 @@ function buttons(container: HTMLElement) {
 }
 
 const pressed = (button: HTMLElement) => button.getAttribute('aria-pressed');
-const click = (button: HTMLElement) => act(() => button.click());
+const click = (button: HTMLElement) => act(async () => button.click());
 
 function pressEnter(button: HTMLElement) {
   button.focus();

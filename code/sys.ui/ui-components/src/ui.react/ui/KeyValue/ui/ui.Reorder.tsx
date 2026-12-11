@@ -4,12 +4,15 @@ import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import { toNavigationRootProps } from '../m.Cursor/u/u.navigation.ts';
 import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
 import { type ReorderModel, sameIds, toReorderChange, toReorderedItems } from '../u/mod.ts';
-import { CursorArrivalStyles, cursorPaintProps } from '../ui.item/u.cursorPaint.tsx';
-import { itemShellClass } from '../ui.item/ui.ItemShell.tsx';
+import { CursorArrivalStyles } from '../ui.item/u.paint.tsx';
+import { itemShellProps } from '../ui.item/ui.ItemShell.tsx';
+import type { DividerSlot } from '../ui.item/u.dividers.ts';
 
 type P = {
   dataComponent: string;
   layout: t.KeyValue.Layout;
+  dividerSlots?: readonly DividerSlot[];
+  fg: t.Color.Theme['fg'];
   model: ReorderModel;
   className: t.Style.Classname;
   onStart?: t.KeyValue.Reorder.StartHandler;
@@ -77,22 +80,25 @@ export const ReorderList: React.FC<P> = (props) => {
     onChange({ next: change.next });
   };
 
-  const elItems = model.ids.map((id) => {
+  const elItems = model.ids.map((id, index) => {
     const item = model.byId.get(id);
     if (!item) return null;
     const cursor = props.cursorBoundary?.(item);
+    const divider = props.dividerSlots?.[index];
     return (
       <ReorderBase.Item
         as='div'
         key={id}
         value={id}
-        className={itemShellClass(item, layout)}
-        {...cursorPaintProps(cursor, props.cursorCurrentFill, props.cursorArrival)}
-        data-keyvalue-item-boundary={cursor ? 'true' : undefined}
-        data-keyvalue-cursor-path={cursor?.encodedPath}
-        data-keyvalue-cursor-current={cursor?.current ? 'true' : undefined}
-        data-keyvalue-cursor-current-part={cursor?.currentPart}
-        onClick={cursor?.onClick}
+        {...itemShellProps({
+          item,
+          layout,
+          divider,
+          cursor,
+          currentFill: props.cursorCurrentFill,
+          arrival: props.cursorArrival,
+          fg: props.fg,
+        })}
         onDragStart={() => onDragStart(id)}
         onDragEnd={() => onDragEnd(id)}
       >

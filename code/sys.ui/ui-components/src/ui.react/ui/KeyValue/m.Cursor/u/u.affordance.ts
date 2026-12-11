@@ -1,8 +1,6 @@
 import type React from 'react';
-import { Color, D, Is, type t } from '../../common.ts';
-import { DataAttr } from './u.render.ts';
+import { Color, D, DataAttr, Is, type t } from '../../common.ts';
 
-export const focusReturnAttr = 'data-keyvalue-focus-return';
 const keyValueRoot = `[data-component="${D.displayName}"]`;
 
 type CursorFill = {
@@ -33,10 +31,10 @@ export function toCursorAffordance(
     part: Color.ruby(0.12),
   };
 
-  const onBlur = toFocusHandler(blurred, (root) => root.removeAttribute(focusReturnAttr));
+  const onBlur = toFocusHandler(blurred, (root) => root.removeAttribute(DataAttr.focusReturn));
   const onFocus = toFocusHandler(
     focused,
-    (root) => root.toggleAttribute(focusReturnAttr, canCueReturn),
+    (root) => root.toggleAttribute(DataAttr.focusReturn, canCueReturn),
   );
   return {
     fill: rootFocused ? focused : blurred,

@@ -2,15 +2,6 @@ import type React from 'react';
 import { Obj, type t } from '../../common.ts';
 import { Cursor } from '../mod.ts';
 
-export const DataAttr = {
-  root: 'data-keyvalue-cursor-root',
-  boundary: 'data-keyvalue-item-boundary',
-  cursorPath: 'data-keyvalue-cursor-path',
-  current: 'data-keyvalue-cursor-current',
-  currentPart: 'data-keyvalue-cursor-current-part',
-  cellCurrent: 'data-keyvalue-cursor-cell-current',
-} as const;
-
 export type Boundary = {
   readonly item?: t.KeyValue.Cursor.Item;
   readonly encodedPath?: string;
@@ -37,8 +28,4 @@ export function toBoundary(
     current,
     currentPart,
   };
-}
-
-export function childScope(boundary: Boundary | undefined): t.ObjectPath | undefined {
-  return boundary?.item?.target.path;
 }

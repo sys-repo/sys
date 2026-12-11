@@ -1,5 +1,4 @@
 import React from 'react';
-
 import {
   act,
   afterEach,
@@ -8,200 +7,100 @@ import {
   DomMock,
   expect,
   it,
-  Schedule,
   type t,
   TestReact,
 } from '../../../-test.ts';
+import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
+import { firstChild } from './u.fixture.cursor.ts';
+
+const projected = `[${DataAttr.projection}="direct-child"]`;
+const layout = { kind: 'table' } as const;
+const reorder = { onChange() {} };
+const row = (id: string): t.KeyValue.Item.Row => ({ id, k: id });
+const group: t.KeyValue.Item.Group = {
+  id: 'group',
+  kind: 'group',
+  items: [row('child-a'), row('child-b')],
+};
+const items: t.KeyValue.Item[] = [
+  row('alpha'),
+  { id: 'title', kind: 'title', v: 'Title' },
+  { id: 'hr', kind: 'hr' },
+  { id: 'spacer', kind: 'spacer', size: 8 },
+  group,
+  row('bravo'),
+];
 
 describe('KeyValue.UI: item boundaries', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  const items: t.KeyValue.Item[] = [
-    { id: 'row:a', k: 'alpha', v: 'one' },
-    { id: 'title', kind: 'title', v: 'Title' },
-    { id: 'hr', kind: 'hr' },
-    { id: 'spacer', kind: 'spacer', size: 8 },
-    { id: 'row:b', k: 'bravo', v: 'two' },
-  ];
-  const layout: t.KeyValue.Layout = { kind: 'table' };
+  for (const mode of ['static', 'reorder'] as const) {
+    it(`${mode}: one shell per sibling; group children stay inside their group`, async () => {
+      using res = await TestReact.render(
+        <KeyValue.UI
+          items={items}
+          layout={layout}
+          reorder={mode === 'reorder' ? reorder : undefined}
+        />,
+      );
+      const root = firstChild(res.container);
+      expect(root.children.length).to.eql(items.length);
+      const nested = root.children[items.indexOf(group)];
+      expect(Array.from(nested.children, (el) => el.textContent)).to.eql([
+        'child-a',
+        'child-b',
+      ]);
+    });
+  }
 
-  it('renders one direct table child per KeyValue item', async () => {
-    const el = <KeyValue.UI items={items} layout={layout} />;
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
+  it('projection → mark each direct shell, never a nested child', async () => {
+    using res = await TestReact.render(<KeyValue.UI items={items} layout={layout} animation />);
+    const root = firstChild(res.container);
     expect(root.children.length).to.eql(items.length);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    expect(Array.from(root.querySelectorAll(projected))).to.eql(Array.from(root.children));
   });
 
-  it('renders one direct table child per KeyValue item in reorder mode', async () => {
-    const el = <KeyValue.UI
-      items={items}
-      layout={layout}
-      reorder={{ onChange: () => undefined }}
-    />;
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
+  it('unstable root identity → render both rows without projection or a reorder requirement', async () => {
+    const invalid = [row('alpha'), { k: 'bravo' }];
+    for (const drag of [undefined, reorder]) {
+      using res = await TestReact.render(
+        <KeyValue.UI items={invalid} layout={layout} animation reorder={drag} />,
+      );
+      const root = firstChild(res.container);
+      expect(Array.from(root.children, (el) => el.textContent)).to.eql(['alpha', 'bravo']);
+      expect(root.querySelector(projected)).to.eql(null);
+    }
+  });
+
+  it('reorder owns motion → no projection markers', async () => {
+    using res = await TestReact.render(
+      <KeyValue.UI items={items} layout={layout} animation reorder={reorder} />,
+    );
+    const root = firstChild(res.container);
     expect(root.children.length).to.eql(items.length);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    expect(root.querySelector(projected)).to.eql(null);
   });
 
-  it('falls back to the static path when reorder identity is invalid', async () => {
-    const invalid: t.KeyValue.Item[] = [{ id: 'a', k: 'alpha' }, { k: 'bravo' }];
-    const el = (
-      <KeyValue.UI
-        items={invalid}
-        layout={layout}
-        reorder={{ onChange: () => undefined }}
-      />
-    );
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    expect(root.children.length).to.eql(invalid.length);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('renders recursive groups as one direct child', async () => {
-    const group = statusGroup();
-    const grouped: t.KeyValue.Item[] = [group, { id: 'events', k: 'events', v: 'on' }];
-    const el = <KeyValue.UI items={grouped} layout={layout} />;
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const groupEl = root.children.item(0) as HTMLElement;
-
-    expect(root.children.length).to.eql(grouped.length);
-    expect(groupEl.children.length).to.eql(group.items.length);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('renders recursive groups as one direct reorder child', async () => {
-    const group = statusGroup();
-    const grouped: t.KeyValue.Item[] = [group, { id: 'events', k: 'events', v: 'on' }];
-    const el = (
-      <KeyValue.UI
-        items={grouped}
-        layout={layout}
-        reorder={{ onChange: () => undefined }}
-      />
-    );
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const groupEl = root.children.item(0) as HTMLElement;
-
-    expect(root.children.length).to.eql(grouped.length);
-    expect(groupEl.children.length).to.eql(group.items.length);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('marks only root direct children as projection animation boundaries', async () => {
-    const group = statusGroup();
-    const grouped: t.KeyValue.Item[] = [group, { id: 'events', k: 'events', v: 'on' }];
-    const el = <KeyValue.UI items={grouped} layout={layout} animation />;
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const groupEl = root.children.item(0) as HTMLElement;
-
-    expect(root.children.length).to.eql(grouped.length);
-    expect(root.querySelectorAll('[data-keyvalue-projection="direct-child"]').length).to.eql(
-      grouped.length,
-    );
-    expect(groupEl.querySelectorAll('[data-keyvalue-projection="direct-child"]').length).to.eql(
-      0,
-    );
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('disables projection boundaries when root direct-child identity is unstable', async () => {
-    const invalid: t.KeyValue.Item[] = [{ id: 'a', k: 'alpha' }, { k: 'missing id' }];
-    const el = <KeyValue.UI items={invalid} layout={layout} animation />;
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-
-    expect(root.children.length).to.eql(invalid.length);
-    expect(root.querySelectorAll('[data-keyvalue-projection="direct-child"]').length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('lets the reorder path own motion when projection animation is also requested', async () => {
-    const el = (
-      <KeyValue.UI
-        items={items}
-        layout={layout}
-        animation
-        reorder={{ onChange: () => undefined }}
-      />
-    );
-    const res = await TestReact.render(el, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-
-    expect(root.children.length).to.eql(items.length);
-    expect(root.querySelectorAll('[data-keyvalue-projection="direct-child"]').length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('keeps projection boundaries across direct-child insert, remove, and order changes', async () => {
-    const a: t.KeyValue.Item.Row = { id: 'a', k: 'alpha', v: 'one' };
-    const b: t.KeyValue.Item.Row = { id: 'b', k: 'bravo', v: 'two' };
-    const c: t.KeyValue.Item.Row = { id: 'c', k: 'charlie', v: 'three' };
-    let setItems: React.Dispatch<React.SetStateAction<t.KeyValue.Item[]>> | undefined;
-
-    const Probe: React.FC = () => {
+  it('insert, reorder, remove → projected shells follow the current items', async () => {
+    const a = row('a'), b = row('b'), c = row('c');
+    let setItems: React.Dispatch<React.SetStateAction<t.KeyValue.Item[]>>;
+    function Probe() {
       const [items, set] = React.useState<t.KeyValue.Item[]>([a, b]);
       setItems = set;
       return <KeyValue.UI items={items} layout={layout} animation />;
-    };
-
-    const res = await TestReact.render(<Probe />, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const projectionCount = () =>
-      root.querySelectorAll('[data-keyvalue-projection="direct-child"]').length;
-    const childText = () => Array.from(root.children).map((el) => el.textContent ?? '');
-
-    expect(projectionCount()).to.eql(2);
-    expect(childText().map((text) => text.includes('alpha'))).to.eql([true, false]);
-
-    act(() => setItems?.([c, a, b]));
-    await Schedule.micro();
-    expect(projectionCount()).to.eql(3);
-    expect(childText().map((text) => text.includes('charlie'))).to.eql([true, false, false]);
-
-    act(() => setItems?.([b, c, a]));
-    await Schedule.micro();
-    expect(childText().map((text) => text.includes('bravo'))).to.eql([true, false, false]);
-
-    act(() => setItems?.([b, a]));
-    await Schedule.micro();
-    expect(projectionCount()).to.eql(2);
-    expect(childText().some((text) => text.includes('charlie'))).to.eql(false);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    }
+    using res = await TestReact.render(<Probe />);
+    const root = firstChild(res.container);
+    const order = () =>
+      Array.from(root.querySelectorAll(`:scope > ${projected}`), (el) => el.textContent);
+    expect(order()).to.eql(['a', 'b']);
+    act(() => setItems([c, a, b]));
+    expect(order()).to.eql(['c', 'a', 'b']);
+    act(() => setItems([b, c, a]));
+    expect(order()).to.eql(['b', 'c', 'a']);
+    act(() => setItems([b, a]));
+    expect(order()).to.eql(['b', 'a']);
+    expect(root.children.length).to.eql(2);
   });
 });
-
-function statusGroup(): t.KeyValue.Item.Group {
-  return {
-    id: 'group:status',
-    kind: 'group',
-    items: [
-      { id: 'status', k: 'status', v: 'on' },
-      { id: 'status:title', k: 'title status', v: 'on' },
-    ],
-  };
-}

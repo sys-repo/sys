@@ -12,93 +12,79 @@ import {
 } from '../../../-test.ts';
 import { createDebugSignals } from '../-spec/-SPEC.Debug.tsx';
 import { Root } from '../-spec/-ui.Root.tsx';
-
-const currentSelector = '[data-keyvalue-cursor-current="true"]';
-const cursorRootSelector = '[data-keyvalue-cursor-root="true"]';
+import { DataAttr } from '../common.ts';
+import { currentBoundary, focusRoot } from './u.fixture.cursor.ts';
 
 describe('KeyValue spec UI: HR insertion', () => {
   DomMock.init({ beforeEach, afterEach });
 
   it('inserts one hr through the host-owned Option+Enter insertion path', async () => {
-    const ctx = await renderRoot({
+    using ctx = await renderRoot({
       items: [
         { id: 'alpha', k: 'alpha' },
         { id: 'bravo', k: 'bravo' },
       ],
-      current: ['alpha'],
+      current: 'alpha',
     });
 
-    const first = dispatchOptionEnter(ctx.root);
-    releaseEnter();
-    await Schedule.micro();
-    const second = dispatchOptionEnter(ctx.root);
-    releaseEnter();
-    await Schedule.micro();
+    ctx.focus();
+    const first = await pressOptionEnter();
+    const second = await pressOptionEnter();
 
     expect(first.defaultPrevented).to.eql(true);
     expect(second.defaultPrevented).to.eql(false);
-    expect(ctx.items().map((item) => item.id)).to.eql(['alpha', 'inserted:hr:1', 'bravo']);
-
-    await ctx.dispose();
+    expect(ctx.ids()).to.eql(['alpha', 'inserted:hr:1', 'bravo']);
   });
 
   it('does not insert adjacent to an existing current hr', async () => {
-    const ctx = await renderRoot({
+    using ctx = await renderRoot({
       items: [
         { id: 'alpha', k: 'alpha' },
         { id: 'cut', kind: 'hr' },
         { id: 'bravo', k: 'bravo' },
       ],
-      current: ['cut'],
+      current: 'cut',
     });
 
-    const event = dispatchOptionEnter(ctx.root);
-    releaseEnter();
-    await Schedule.micro();
+    ctx.focus();
+    const event = await pressOptionEnter();
 
     expect(event.defaultPrevented).to.eql(false);
-    expect(ctx.items().map((item) => item.id)).to.eql(['alpha', 'cut', 'bravo']);
-
-    await ctx.dispose();
+    expect(ctx.ids()).to.eql(['alpha', 'cut', 'bravo']);
   });
 });
 
 async function renderRoot(args: {
   readonly items: t.KeyValue.Item[];
-  readonly current: t.ObjectPath;
+  readonly current: string;
 }) {
   const debug = createDebugSignals();
   const p = debug.props;
   p.cursor.value = true;
   p.items.value = args.items;
-  p.cursorModel.value = { current: { path: args.current } };
+  p.cursorModel.value = { current: { path: [args.current] } };
 
   const res = await TestReact.render(<Root debug={debug} />, { strict: false });
   await Schedule.micro();
-  expect(!!res.container.querySelector(currentSelector)).to.eql(true);
-  const root = res.container.querySelector(cursorRootSelector) as HTMLElement;
-  act(() => root.focus());
-
   return {
-    root,
-    items: () => p.items.value ?? [],
-    async dispose() {
-      act(() => res.dispose());
-      await Schedule.micro();
+    focus() {
+      const root = focusRoot(res.container);
+      expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.eql(
+        `/${args.current}`,
+      );
     },
+    ids: () => p.items.value?.map((item) => item.id),
+    [Symbol.dispose]: () => res.dispose(),
   };
 }
 
-function dispatchOptionEnter(root: HTMLElement): KeyboardEvent {
+async function pressOptionEnter() {
   const event = DomMock.Keyboard.keydownEvent('Enter', {
     altKey: true,
     cancelable: true,
   });
   act(() => DomMock.Keyboard.fire(event));
-  return event;
-}
 
-function releaseEnter() {
   const enter = DomMock.Keyboard.keyupEvent('Enter', {
     altKey: true,
     bubbles: true,
@@ -109,4 +95,6 @@ function releaseEnter() {
     DomMock.Keyboard.fire(enter);
     DomMock.Keyboard.fire(alt);
   });
+  await Schedule.micro();
+  return event;
 }

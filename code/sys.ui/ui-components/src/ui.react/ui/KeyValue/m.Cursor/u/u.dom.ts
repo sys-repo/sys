@@ -1,5 +1,4 @@
-import { Dom } from '../../common.ts';
-import { DataAttr } from './u.render.ts';
+import { DataAttr, Dom } from '../../common.ts';
 
 export function cursorRoot(host?: HTMLElement) {
   return host?.querySelector<HTMLElement>(`[${DataAttr.root}]`);

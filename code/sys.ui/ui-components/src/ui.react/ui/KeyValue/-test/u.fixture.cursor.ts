@@ -1,9 +1,10 @@
 import { act, expect, type t } from '../../../-test.ts';
+import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 
-export const boundarySelector = '[data-keyvalue-item-boundary]';
-export const currentSelector = '[data-keyvalue-cursor-current="true"]';
-export const cursorRootSelector = '[data-keyvalue-cursor-root="true"]';
+export const boundarySelector = `[${DataAttr.boundary}]`;
+export const currentSelector = `[${DataAttr.current}="true"]`;
+export const cursorRootSelector = `[${DataAttr.root}="true"]`;
 
 export function row(id: string): t.KeyValue.Item.Row {
   return { id, k: id, v: id };

@@ -37,6 +37,18 @@ export declare namespace KeyValue {
      */
     export type Opacity = t.Percent | { readonly k?: t.Percent; readonly v?: t.Percent };
 
+    /** Top or bottom edge of a row. */
+    export type DividerEdge = 'top' | 'bottom';
+
+    /** A 1px theme-foreground rule with its own space outside the row padding, inset by `x`. */
+    export type Divider = DividerEdge | {
+      readonly edge: DividerEdge;
+      /** Ink opacity; omit for the muted default. */
+      readonly opacity?: t.Percent;
+      /** Positive finite ink/gap lengths in CSS pixels; omitted or invalid lengths give a solid rule. */
+      readonly dash?: readonly [ink: t.Pixels, gap: t.Pixels];
+    };
+
     /** A single key/value row. */
     export type Row = {
       readonly id?: string;
@@ -47,6 +59,8 @@ export declare namespace KeyValue {
       readonly truncate?: boolean;
       readonly x?: Spacing; // spacing: [left, right]
       readonly y?: Spacing; // spacing: [top, bottom]
+      /** Marks a row edge without starting a new cursor block. Declare a shared edge on one row only. */
+      readonly divider?: Divider;
       /**
        * Row-level opacity overrides.
        * - Number: dims both key and value by this factor.
@@ -73,7 +87,7 @@ export declare namespace KeyValue {
       readonly y?: Spacing; // spacing: [top, bottom]
     };
 
-    /** A horizontal divider (<hr>). */
+    /** A separate horizontal rule that divides sibling items into cursor-navigation blocks. */
     export type Hr = {
       readonly id?: string;
       readonly kind: 'hr';
@@ -586,6 +600,11 @@ export declare namespace KeyValue {
 
     debug?: boolean;
     theme?: t.CommonTheme;
+    /**
+     * Root CSS override. Use `layout.rowGap` for row spacing.
+     * When a CSS gap override must stay on the grid, dividers stay on their declaring rows;
+     * the neighboring selection may not reach the rule.
+     */
     style?: t.Style.Input;
   };
 
@@ -657,6 +676,11 @@ export declare namespace KeyValue {
     /** Common layout options shared by KeyValue row layouts. */
     export type Common = {
       columnGap?: t.Pixels;
+      /**
+       * Vertical spacing budget between items (default: 4px). Each data row
+       * takes half the budget inside each edge; any remainder stays between
+       * items. Row `y` spacing is separate.
+       */
       rowGap?: t.Pixels;
       align?: 'baseline' | 'start' | 'center' | 'end';
     };

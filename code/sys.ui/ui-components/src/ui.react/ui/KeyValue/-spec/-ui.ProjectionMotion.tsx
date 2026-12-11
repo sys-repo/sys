@@ -1,6 +1,5 @@
-import { Button } from '../../Button/mod.ts';
-import { Color, css, Dev, Signal, type t } from './common.ts';
-import { SAMPLE } from './-samples.tsx';
+import { Button, Color, css, Dev, Signal, type t } from './common.ts';
+import { SAMPLE } from './-u.sample.items.tsx';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
 type Props = { debug: DebugSignals; theme?: t.CommonTheme };

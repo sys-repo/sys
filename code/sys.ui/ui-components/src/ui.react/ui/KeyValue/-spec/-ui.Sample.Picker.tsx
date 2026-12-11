@@ -1,5 +1,5 @@
 import { css, Dev, Str, type t } from './common.ts';
-import { SAMPLE, type SampleKind } from './-samples.tsx';
+import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
 type Props = { debug: DebugSignals; theme?: t.CommonTheme };
@@ -11,6 +11,7 @@ const samples = [
   { id: 'comprehensive', label: 'Comprehensive' },
   { id: 'shared-cursor', label: 'Shared cursor' },
   { id: 'cursor-alignment', label: 'Cursor alignment' },
+  { id: 'row-dividers', label: 'Row dividers' },
   { id: 'action-buttons', label: 'Action buttons' },
   { id: 'opacity', label: 'Opacity' },
   { id: 'links', label: 'Links' },
@@ -38,7 +39,13 @@ const cursorAlignmentHelp = Str.dedent(`
   Use **render mode** to repeat in static, projection, and reorder.
 `);
 
-export function Samples({ debug, theme }: Props) {
+const rowDividersHelp = Str.dedent(`
+  With the cursor enabled, Option-click **truncate**, then click **Swap edge owner**.
+  The dashed rule should stay put. The selection should reach it without a bare strip,
+  even between dashes or past the inset ends. Dash patterns are \`[ink, gap]\` in CSS pixels.
+`);
+
+export function SamplePicker({ debug, theme }: Props) {
   const { sample, items } = debug.props;
   const choices: readonly t.Dev.List.Item<SampleId>[] = samples.map(({ id, label }) => ({
     id,
@@ -54,6 +61,8 @@ export function Samples({ debug, theme }: Props) {
     ? cursorAlignmentHelp
     : sample.value === 'shared-cursor'
     ? sharedCursorHelp
+    : sample.value === 'row-dividers'
+    ? rowDividersHelp
     : undefined;
   return (
     <section className={css({ display: 'grid', gap: 4 }).class}>

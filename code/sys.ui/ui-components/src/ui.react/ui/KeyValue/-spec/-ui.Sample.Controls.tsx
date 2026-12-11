@@ -1,5 +1,6 @@
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 import { LayoutButtons } from './-ui.Buttons.Layout.tsx';
+import { swapDividerOwner } from './-u.sample.items.tsx';
 import { Dev, Signal, type t } from './common.ts';
 import { CursorDebug } from './mod.ts';
 
@@ -13,11 +14,28 @@ export function SampleControls({ debug, theme }: Props) {
 
   return (
     <>
+      {p.sample.value === 'row-dividers' && <SwapDividerOwner controls={p} />}
       <TableButtons controls={p} />
       {p.sample.value !== 'shared-cursor' && <InteractionControls controls={p} theme={theme} />}
       <hr />
       <LayoutButtons debug={debug} theme={theme} />
     </>
+  );
+}
+
+function SwapDividerOwner({ controls }: { controls: Controls }) {
+  const items = controls.items.value;
+  if (!items) return null;
+  const next = swapDividerOwner(items);
+  return (
+    <div onMouseDown={(e) => e.preventDefault()}>
+      <Dev.Button
+        block
+        label='Swap edge owner'
+        enabled={next !== items}
+        onClick={() => controls.items.value = next}
+      />
+    </div>
   );
 }
 
@@ -71,4 +89,7 @@ function InteractionControls({ controls, theme }: { controls: Controls; theme: t
   );
 }
 
-const extraSteps = [{ gesture: 'Option + Enter', text: 'inserts a divider after this item.' }];
+const extraSteps = [{
+  gesture: 'Option + Enter',
+  text: 'inserts an `hr` after this item unless that would put two `hr` items together.',
+}];

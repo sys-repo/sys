@@ -1,6 +1,5 @@
 import React from 'react';
-import { A, Color, css, D, Is, type t } from '../common.ts';
-import { DataAttr } from '../m.Cursor/u/u.render.ts';
+import { A, Color, css, D, DataAttr, Is, type t } from '../common.ts';
 import { isAnchorElement, resolveHref, toDisplayLabel, toEllipsis, toFont } from '../u/mod.ts';
 
 type Base = Pick<

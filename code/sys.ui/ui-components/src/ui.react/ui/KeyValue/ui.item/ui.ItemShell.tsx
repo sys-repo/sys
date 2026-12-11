@@ -1,32 +1,67 @@
 import type React from 'react';
-import { css, D, Motion, type t } from '../common.ts';
+import { css, D, DataAttr, Motion, type t } from '../common.ts';
 import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
-import { type ProjectionAnimationModel, toLayout } from '../u/mod.ts';
-import { cursorPaintProps } from './u.cursorPaint.tsx';
+import { type ProjectionAnimationModel, toCssSize, toLayout } from '../u/mod.ts';
+import { itemPaintProps } from './u.paint.tsx';
+import { type DividerSlot, splitsRowGap, toLayoutRowGap } from './u.dividers.ts';
 
-type P = {
+type Shell = {
   item: t.KeyValue.Item;
   layout?: t.KeyValue.Layout;
   cursor?: CursorBoundary;
   currentFill?: t.Color.Rgba;
   arrival?: CursorArrivalCue;
-  children?: t.ReactNode;
+  divider?: DividerSlot;
+  fg: t.Color.Theme['fg'];
 };
 
+type P = Shell & { children?: t.ReactNode };
 type ProjectionP = P & { projection: ProjectionAnimationModel };
 
-/**
- * CSS class for the internal per-item KeyValue boundary.
- */
-export function itemShellClass(item: t.KeyValue.Item, layout?: t.KeyValue.Layout) {
+/** Apply the same boundary and paint to static, projection and reorder items. */
+export function itemShellProps(p: Shell) {
+  const { item, layout, divider, cursor, currentFill, arrival, fg } = p;
+  const ink = divider?.ink;
+  return {
+    className: itemShellClass(item, layout, divider),
+    ...itemPaintProps(cursor, currentFill, arrival, ink ? { ink, fg } : undefined),
+    [DataAttr.boundary]: cursor ? 'true' : undefined,
+    [DataAttr.cursorPath]: cursor?.encodedPath,
+    [DataAttr.current]: cursor?.current ? 'true' : undefined,
+    [DataAttr.currentPart]: cursor?.currentPart,
+    onClick: cursor?.onClick,
+  };
+}
+
+export const ItemShell: React.FC<P> = (props) => (
+  <div {...itemShellProps(props)}>{props.children}</div>
+);
+
+export const ProjectionItemShell: React.FC<ProjectionP> = (props) => (
+  <Motion.div
+    layout='position'
+    transition={props.projection.transition}
+    {...{ [DataAttr.projection]: 'direct-child' }}
+    {...itemShellProps(props)}
+  >
+    {props.children}
+  </Motion.div>
+);
+
+function itemShellClass(
+  item: t.KeyValue.Item,
+  layout?: t.KeyValue.Layout,
+  divider?: DividerSlot,
+) {
   const resolved = toLayout(layout);
   const kind = item.kind ?? 'row';
   const isRow = kind === 'row';
-  const isGroup = kind === 'group';
+  const isGroup = item.kind === 'group';
   const isTable = resolved.kind === 'table';
   const usesSubgrid = isTable && (isRow || isGroup);
-  const isRecursiveShell = isGroup;
+  const rowGap = toLayoutRowGap(resolved);
+  const splitGap = isGroup && splitsRowGap(item.items, rowGap);
 
   /**
    * Table rows and groups use a column subgrid so cells keep participating in
@@ -36,50 +71,20 @@ export function itemShellClass(item: t.KeyValue.Item, layout?: t.KeyValue.Layout
     position: 'relative',
     boxSizing: 'border-box',
     minWidth: 0,
-    display: usesSubgrid || isRecursiveShell ? 'grid' : 'flow-root',
+    display: usesSubgrid || isGroup ? 'grid' : 'flow-root',
     gridColumn: isTable ? '1 / -1' : undefined,
     gridTemplateColumns: usesSubgrid ? 'subgrid' : undefined,
-    rowGap: isRecursiveShell ? (resolved.rowGap ?? D.layout.spaced.rowGap) : undefined,
+    rowGap: isGroup ? (splitGap ? 0 : rowGap) : undefined,
+    marginTop: divider?.marginTop,
+    paddingBlock: toShellPadding(divider),
   }).class;
 }
 
-/**
- * Internal per-item boundary for KeyValue render items.
- */
-export const ItemShell: React.FC<P> = (props) => {
-  return (
-    <div
-      className={itemShellClass(props.item, props.layout)}
-      {...cursorPaintProps(props.cursor, props.currentFill, props.arrival)}
-      data-keyvalue-item-boundary={props.cursor ? 'true' : undefined}
-      data-keyvalue-cursor-path={props.cursor?.encodedPath}
-      data-keyvalue-cursor-current={props.cursor?.current ? 'true' : undefined}
-      data-keyvalue-cursor-current-part={props.cursor?.currentPart}
-      onClick={props.cursor?.onClick}
-    >
-      {props.children}
-    </div>
-  );
-};
-
-/**
- * Motion-backed direct-child shell for opt-in layout projection animation.
- */
-export const ProjectionItemShell: React.FC<ProjectionP> = (props) => {
-  return (
-    <Motion.div
-      layout='position'
-      transition={props.projection.transition}
-      className={itemShellClass(props.item, props.layout)}
-      {...cursorPaintProps(props.cursor, props.currentFill, props.arrival)}
-      data-keyvalue-projection='direct-child'
-      data-keyvalue-item-boundary={props.cursor ? 'true' : undefined}
-      data-keyvalue-cursor-path={props.cursor?.encodedPath}
-      data-keyvalue-cursor-current={props.cursor?.current ? 'true' : undefined}
-      data-keyvalue-cursor-current-part={props.cursor?.currentPart}
-      onClick={props.cursor?.onClick}
-    >
-      {props.children}
-    </Motion.div>
-  );
-};
+/** Reserve the stroke on its painting edge, in addition to the ordinary row inset. */
+function toShellPadding(slot?: DividerSlot) {
+  const inset = slot?.paddingBlock ?? 0;
+  if (!slot?.ink) return inset ? toCssSize(inset) : undefined;
+  const top = inset + (slot.ink.top ? D.divider.thickness : 0);
+  const bottom = inset + (slot.ink.bottom ? D.divider.thickness : 0);
+  return `${top}px ${bottom}px`;
+}

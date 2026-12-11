@@ -6,14 +6,14 @@ import { toNavigationHandler, toNavigationRootProps } from './m.Cursor/u/u.navig
 import { useCursorArrival } from './m.Cursor/u/use.arrival.ts';
 import { toLayout, toProjectionAnimation, toReorderModel } from './u/mod.ts';
 import { toDuplicateIds } from './u/u.identity.ts';
-import { toRootClass } from './u/u.rootStyle.ts';
+import { toRootStyle } from './u/u.rootStyle.ts';
 import {
   type RenderContext,
+  renderItemContent,
   renderItems,
-  renderRootItem,
   toCursorBoundary,
 } from './ui.item/mod.ts';
-import { CursorArrivalStyles } from './ui.item/u.cursorPaint.tsx';
+import { CursorArrivalStyles } from './ui.item/u.paint.tsx';
 import { ReorderList } from './ui/mod.ts';
 
 export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
@@ -40,9 +40,10 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     isCursorRootFocused(cursorRootRef.current),
     !!cursorNavigation && hasLocalCurrent,
   );
-  const className = toRootClass({
+  const { className, dividers } = toRootStyle({
     theme,
     layout,
+    items,
     size,
     mono,
     debug,
@@ -56,10 +57,9 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     ? toReorderModel(items, reorder)
     : undefined;
 
-  /** Motion Reorder owns item motion while active; projection is the static path only. */
-  const projection = reorderModel ? undefined : toProjectionAnimation(props.animation, items);
   const renderContext: RenderContext = {
     theme: theme.name,
+    fg: theme.fg,
     enabled,
     disabledOpacity,
     mono,
@@ -73,7 +73,6 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     cursorPartFill: rootFocus.fill.part,
     size,
     debug,
-    projection,
   };
 
   if (reorderModel && onReorderChange) {
@@ -87,6 +86,8 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         className={className}
         dataComponent={D.displayName}
         layout={layout}
+        dividerSlots={dividers?.slots}
+        fg={theme.fg}
         model={reorderModel}
         onStart={reorder.onStart}
         onChange={onReorderChange}
@@ -97,12 +98,16 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         cursorArrival={cursorArrival}
         cursorBoundary={cursorBoundary}
         cursorRootFocusHandlers={rootFocus.handlers}
-        renderItem={(item, boundary) => renderRootItem(item, renderContext, boundary)}
+        renderItem={(item, boundary) => renderItemContent(item, renderContext, boundary)}
       />
     );
   }
 
-  const elRows = renderItems(items, renderContext, []);
+  const elRows = renderItems(items, renderContext, {
+    path: [],
+    slots: dividers?.slots,
+    projection: toProjectionAnimation(props.animation, items),
+  });
 
   return (
     <div

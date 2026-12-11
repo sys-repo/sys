@@ -1,6 +1,5 @@
 import type React from 'react';
-import { Button } from '../../Button/mod.ts';
-import { Color, type t } from '../common.ts';
+import { Button, Color, type t } from '../common.ts';
 
 /**
  * Compact action button for use in a KeyValue row value cell.

@@ -1,7 +1,7 @@
-import { Is } from './common.ts';
+import { CssVar, DataAttr, Is } from './common.ts';
 
-const row = '[data-keyvalue-item-boundary]';
-const current = '[data-keyvalue-cursor-current]';
+const row = `[${DataAttr.boundary}]`;
+const current = `[${DataAttr.current}]`;
 const value = '[data-cursor-alignment-value]';
 const sample = '[aria-label="Cursor alignment sample"] [data-component$=":KeyValue"]';
 const moves = [
@@ -113,7 +113,7 @@ export async function checkCursorAlignment(
 }
 
 function tint(style: CSSStyleDeclaration) {
-  return style.getPropertyValue('--sys-keyvalue-cursor-arrival-tint').trim();
+  return style.getPropertyValue(CssVar.arrivalTint).trim();
 }
 
 function hasColor(color: string) {
@@ -133,7 +133,7 @@ async function captureArrival(item: HTMLElement, phase: string, activate: () => 
     // Capture at the DOM update, not the next frame, which may arrive after a short flash ends.
     animation?.pause();
   });
-  observer.observe(item, { attributeFilter: ['data-keyvalue-cursor-arrival-cue'] });
+  observer.observe(item, { attributeFilter: [DataAttr.arrivalCue] });
   try {
     activate();
     return await until(() => animation, phase);

@@ -3,6 +3,7 @@ import { D as KeyValueD } from '../KeyValue/common.ts';
 
 export * from '../common.ts';
 export { Switch } from '../Buttons.Switch/mod.ts';
+export { DataAttr } from '../KeyValue/common.ts';
 
 // Cycle-safe renderer seam: avoid importing the aggregate KeyValue lib object.
 export { KeyValue as KeyValueUI } from '../KeyValue/ui.tsx';

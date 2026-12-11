@@ -1,5 +1,4 @@
-import { Harness, Spec } from '../../-test.ui.ts';
-import { D } from './common.ts';
+import { D, Harness, Spec } from './common.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 import { Root } from './-ui.Root.tsx';
 
