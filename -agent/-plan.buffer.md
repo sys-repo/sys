@@ -12,14 +12,12 @@ bullet-list-content-and-keyvalue-focus-return.plan.md
 
 
 
-@sys.ui-components
-bullet-list-vertical-focus.plan.md
-- [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
-
 
 @sys.ui-components
 keyvalue-row-dividers.plan.md
-- [ ] feat(keyvalue): add row-owned dividers
+- [x] 25ac111ed feat(keyvalue): add row-owned dividers
+
+
 
 
 @sys.ui-components
