@@ -174,7 +174,7 @@ function comprehensive(): t.KeyValue.Item[] {
     { k: 'truncate', v: 'Yes', mono, divider: { edge: 'bottom', dash: [3, 2] } },
     { k: 'columns.gap', v: '12 px', mono },
 
-    { kind: 'hr', x: 20, y: [20, 5], thickness: 3 },
+    { kind: 'hr', x: 45, y: [20, 5], thickness: 3 },
 
     { k: 'key for long value →', v: Str.lorem },
     { k: Str.lorem, v: '← value for long key' },
@@ -183,7 +183,7 @@ function comprehensive(): t.KeyValue.Item[] {
       v: <Bullet.UI dot={{ fill: Color.GREEN }} />,
     },
 
-    { kind: 'hr', y: [25, 10] },
+    { kind: 'hr', y: [25, 10], thickness: 6 },
     { k: 'link', v: 'https://fs.db.team', mono, href: true },
     { k: 'theme', v: 'Dark' },
     { k: 'element', v: <Foo /> },
