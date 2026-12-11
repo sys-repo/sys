@@ -17,6 +17,10 @@ bullet-list-vertical-focus.plan.md
 - [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
 
 
+@sys.ui-components
+keyvalue-row-dividers.plan.md
+- [ ] feat(keyvalue): add row-owned dividers
+
 
 @sys.ui-components
 event-view.plan.md
@@ -52,12 +56,12 @@ event-view.plan.md
 - [x] 21942d0ee feat(ui-components): disclose full-width EventsView history from the count
 - [x] c7b35be02 feat(ui-components): mark omitted older EventsView rows
 - [x] aded3a236 feat(ui-components): open and close EventsView history with arrow keys
-- [ ] feat(ui-components): separate EventsView history rows with value-column rules
-- [ ] feat(ui-components): show overflow hints on plain KeyValue text
-- [ ] feat(ui-components): offer Copy all for supplied EventsView events
-- [ ] docs(ui-components): define the interaction contract for copyable labels
+- [x] 067d8fba6 feat(ui-components): show overflow hints on plain KeyValue text
+- [ ] feat(ui-components): let Left close focused EventsView history regardless of row selection
+- [ ] feat(KeyValue): offer an opt-in Copy action on a row
+- [ ] feat(ui-components): offer host-owned Copy all for supplied EventsView events
 - [ ] feat(passkey): use EventsView in the Action callbacks readout
-- [ ] fix(ui-dev): use platform command modifiers for DevHarness navigation
+- [ ] test(ui-components): prove entry and one-level return across composed KeyValue roots
 
 
 
