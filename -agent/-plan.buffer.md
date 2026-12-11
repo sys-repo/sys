@@ -5,18 +5,6 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
-@sys.ui-components
-bullet-list-content-and-keyvalue-focus-return.plan.md
-- [x] b638d0480 docs(ui-components): distinguish custom BulletList labels from standalone content
-- [x] 05fc99c8c feat(ui-components): flash the KeyValue outline on click focus return to a current row
-
-
-
-
-@sys.ui-components
-keyvalue-row-dividers.plan.md
-- [x] 25ac111ed feat(keyvalue): add row-owned dividers
-
 
 
 
