@@ -9,6 +9,15 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 @sys.ui-components
+keyvalue-row-copy.plan.md
+- [ ] refactor(ui-components)!: make Buttons.Copy feedback opt-in and composable
+- [ ] feat(KeyValue): offer an opt-in Copy action on a row
+- [ ] feat(KeyValue): activate the current row's Copy action with the platform shortcut
+
+
+
+
+@sys.ui-components
 event-view.plan.md
 - [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
 - [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
