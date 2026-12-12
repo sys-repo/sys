@@ -17,23 +17,45 @@ fill. Disabled and inactive actions leave the tab order and do not activate.
 ## Specialized actions
 
 Compose `Button` for an icon action so it inherits the same focus ring, Tab order, and press
-behavior. Use `Buttons.Copy` for a copy action. `onCopy` owns the payload and the clipboard write:
+behavior. Use a zero-argument `onCopy` to write the text to paste. That text is independent of what
+you display: a short ID can copy a full URL.
 
 ```tsx
 import { Buttons } from 'jsr:@sys/ui-components/react/buttons';
 
-<Buttons.Copy aria-label='Copy event #12' onCopy={() => navigator.clipboard.writeText(safeText)} />;
+const writeUrl = () => navigator.clipboard.writeText(documentUrl);
+<Buttons.Copy.Confirmed aria-label='Copy document URL' onCopy={writeUrl} />;
 ```
 
-Without `onCopy`, Copy is disabled and skipped by Tab. Return the clipboard write promise, or await
-it and let rejection propagate. Copy ignores repeat presses while the handler is pending and shows a
-tick only when it fulfills. On failure, there is no tick; the visually hidden live status reports
-“Copy failed” without the payload. You can retry.
+- `Buttons.Copy.UI` calls `onCopy` on each activation and can present a supplied `status`. It does
+  not block repeat presses or await the callback. The caller handles throws and rejections.
+- `Buttons.Copy.Confirmed` owns the attempt and presents its status. Return the actual write promise
+  and let failure propagate to this owner. Success shows a brief tick. The live region reports
+  “Copied” or “Copy failed”, never the payload. You can retry after failure.
+- When several triggers share one action, their common owner calls `Buttons.Copy.useAction(write)`.
+  Each trigger calls `activate`; pass the returned `status` to the icon that presents the result.
+  Calls during a pending write join that attempt. Awaiting `activate()` means the outcome has been
+  handled, not that the write succeeded. If the write is optional, disable each trigger when no
+  write is available.
 
-If a row can change which event it represents, key Copy by event ID so an earlier write cannot put a
-tick on the replacement row. The accessible name defaults to “Copy” and stays the same during
-feedback. `size` sets the square SVG viewport in CSS pixels (default 16); use `style` to enlarge the
-hit area independently.
+If a row changes from document A to B, key `Buttons.Copy.Confirmed` or the component calling
+`useAction` by document ID so A’s late result cannot appear on B.
+
+```tsx
+function CopyUrl({ documentUrl }: { documentUrl: string }) {
+  const writeUrl = () => navigator.clipboard.writeText(documentUrl);
+  const { activate, status } = Buttons.Copy.useAction(writeUrl);
+  return (
+    <>
+      <Buttons.Copy.UI aria-label='Copy document URL' onCopy={activate} status={status} />
+      <Button onClick={() => void activate()}>Copy URL</Button>
+    </>
+  );
+}
+```
+
+Without `onCopy`, the button is disabled and skipped by Tab. The accessible name defaults to “Copy”
+and stays stable. `size` sets the square SVG viewport in CSS pixels (default 16), not the hit area.
 
 Use `Buttons.Disclosure` when a chevron button lets someone show or hide a section. The chevron
 points toward the end of the line when closed and down when open. The button requests a change; the
@@ -50,8 +72,8 @@ caller decides whether to apply `e.next` and renders the content separately.
 Use the section’s name as the button’s `aria-label`. If the section has an ID, pass it as
 `aria-controls`.
 
-Both `Buttons.Copy` and `Buttons.Disclosure` accept an optional `tooltip` for the browser’s hover
-hint. It doesn’t replace the accessible name.
+The Copy and Disclosure buttons accept an optional `tooltip` for the browser’s hover hint. The hint
+doesn’t replace the accessible name.
 
 ## Keyboard focus
 

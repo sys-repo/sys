@@ -1,10 +1,12 @@
 import { Button, ButtonGlyph, Color, css, D, Icons, type t } from './common.ts';
-import { useCopyFeedback } from './use.CopyFeedback.ts';
 
+/**
+ * Render a Copy control without owning write state.
+ */
 export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
-  const { onCopy, debug = false, size = D.size, 'aria-label': name = D.label } = props;
-  const { activate, feedback } = useCopyFeedback(onCopy);
-  const Glyph = feedback?.message === 'Copied' ? Icons.Copy.Tick : Icons.Copy.Basic;
+  const { onCopy, status, debug = false, size = D.size, 'aria-label': name = D.label } = props;
+  const Glyph = status?.kind === 'copied' ? Icons.Copy.Tick : Icons.Copy.Basic;
+  const outcome = status?.kind === 'idle' ? undefined : status;
 
   /**
    * Render:
@@ -13,6 +15,12 @@ export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
     base: css({ backgroundColor: Color.ruby(debug) }),
     status: css({ position: 'absolute', Size: 1, overflow: 'hidden', clipPath: 'inset(50%)' }),
   };
+
+  // Keep the region mounted while opted in; a new key republishes identical text.
+  const elMessage = outcome && (
+    <span key={outcome.id}>{outcome.kind === 'copied' ? 'Copied' : 'Copy failed'}</span>
+  );
+  const elStatus = status && <span role='status' className={styles.status.class}>{elMessage}</span>;
 
   return (
     <>
@@ -23,14 +31,11 @@ export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
         theme={props.theme}
         focusBounds='control'
         style={[styles.base, props.style]}
-        onClick={activate}
+        onClick={() => void onCopy?.()}
       >
         <ButtonGlyph Glyph={Glyph} size={size} />
       </Button>
-      <span role='status' className={styles.status.class}>
-        {/* Keep the live region mounted; republish identical text for a new result. */}
-        {feedback && <span key={feedback.id}>{feedback.message}</span>}
-      </span>
+      {elStatus}
     </>
   );
 };

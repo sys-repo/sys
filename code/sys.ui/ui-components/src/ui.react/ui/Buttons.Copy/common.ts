@@ -13,5 +13,5 @@ export const D = {
   displayName: Pkg.toString(pkg, name, false),
   label: 'Copy',
   size: 16,
-  feedbackDelay: 1500,
+  statusDelay: 1500,
 } as const;

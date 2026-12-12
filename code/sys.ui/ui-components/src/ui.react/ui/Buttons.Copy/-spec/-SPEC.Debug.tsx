@@ -4,6 +4,12 @@ import { Color, css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 type Storage = { theme: t.CommonTheme; debug: boolean };
 const defaults: Storage = { theme: 'Dark', debug: false };
 const sizes = [14, 16, 18, 20, 22, 36] as const;
+const samples = [
+  { id: 'managed', label: 'Managed (Confirmed)' },
+  { id: 'shared', label: 'Shared (useAction)' },
+] as const;
+type Sample = (typeof samples)[number]['id'];
+const defaultSample: Sample = 'managed';
 
 /**
  * Types:
@@ -22,6 +28,10 @@ export function createDebugSignals() {
     theme: Signal.create(snap.theme),
     size: Signal.create<t.Pixels>(D.size),
   };
+  const state = {
+    sample: Signal.create<Sample>(defaultSample),
+    result: Signal.create<string | undefined>(undefined),
+  };
   const { attach } = Spec.attachments({
     shared() {
       store.change((d) => {
@@ -33,6 +43,7 @@ export function createDebugSignals() {
 
   function listen() {
     Signal.listen(props, true);
+    Signal.listen(state, true);
   }
 
   function reset() {
@@ -40,10 +51,12 @@ export function createDebugSignals() {
       props.debug.value = defaults.debug;
       props.theme.value = defaults.theme;
       props.size.value = D.size;
+      state.sample.value = defaultSample;
+      state.result.value = undefined;
     });
   }
 
-  return { props, listen, reset, attach };
+  return { props, state, listen, reset, attach };
 }
 
 /**
@@ -51,7 +64,7 @@ export function createDebugSignals() {
  */
 export const Debug: t.FC<DebugProps> = (props) => {
   const { debug } = props;
-  const p = debug.props;
+  const { props: p, state } = debug;
   const v = Signal.toObject(p);
   Signal.useRedrawEffect(debug.listen);
 
@@ -86,10 +99,27 @@ export const Debug: t.FC<DebugProps> = (props) => {
         }))}
       />
 
+      <Dev.DebugPanel.Caption>Sample</Dev.DebugPanel.Caption>
+      <Dev.List
+        theme={theme.name}
+        columns={2}
+        selected={state.sample.value}
+        items={samples.map(({ id, label }) => ({
+          id,
+          label,
+          onActivate: () => (state.sample.value = id),
+        }))}
+      />
+
       <hr />
       <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
       <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
-      <Dev.ObjectView name='debug' data={v} expand={0} style={{ marginTop: 20 }} />
+      <Dev.ObjectView
+        name='debug'
+        data={{ ...v, ...Signal.toObject(state) }}
+        expand={0}
+        style={{ marginTop: 20 }}
+      />
     </div>
   );
 };

@@ -8,7 +8,7 @@ import type { t } from './common.ts';
 /** Button family composition surface. */
 export const Buttons: t.Buttons.Lib = {
   Button: { Default },
-  Copy: CopyButton.UI,
+  Copy: CopyButton,
   Disclosure: DisclosureButton.UI,
   Icons,
   Switch,

@@ -10,7 +10,7 @@ describe('Lib: Buttons', () => {
   it('API', () => {
     expect(Buttons.Icons).to.equal(IconButtons);
     expect(Buttons.Button.Default).to.equal(Button);
-    expect(Buttons.Copy).to.equal(CopyButton.UI);
+    expect(Buttons.Copy).to.equal(CopyButton);
     expect(Button).not.to.have.property('Copy');
     expect(Buttons.Disclosure).to.equal(DisclosureButton.UI);
     expect(Buttons.Switch).to.equal(Switch);
