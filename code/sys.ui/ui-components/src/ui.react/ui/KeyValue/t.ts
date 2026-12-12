@@ -580,7 +580,16 @@ export declare namespace KeyValue {
     }
   }
 
-  /** Component props for the <KeyValue> component. */
+  /**
+   * Props for the whole `KeyValue.UI` instance. Set its width, margins, and surrounding padding
+   * on a caller-owned host. Use `layout.rowGap` and `layout.columnGap` for spacing inside KeyValue
+   * (for example, replace `style={{ gap: '9px 17px' }}` with
+   * `layout={{ kind: 'table', rowGap: 9, columnGap: 17 }}`).
+   *
+   * KeyValue owns its grid, rows, dividers, and keyboard focus indicators. Do not use host CSS
+   * to target those internals or override their focus states. Controls you render in cells can
+   * still be styled through their own public APIs.
+   */
   export type Props = {
     items?: Item[];
     reorder?: Reorder;
@@ -600,12 +609,6 @@ export declare namespace KeyValue {
 
     debug?: boolean;
     theme?: t.CommonTheme;
-    /**
-     * Root CSS override. Use `layout.rowGap` for row spacing.
-     * When a CSS gap override must stay on the grid, dividers stay on their declaring rows;
-     * the neighboring selection may not reach the rule.
-     */
-    style?: t.Style.Input;
   };
 
   /** Component props for a single row within the <KeyValue> component. */

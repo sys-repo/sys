@@ -47,7 +47,6 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     size,
     mono,
     debug,
-    style: props.style,
     navigable: !!cursorNavigation,
     hasLocalCurrent,
   });

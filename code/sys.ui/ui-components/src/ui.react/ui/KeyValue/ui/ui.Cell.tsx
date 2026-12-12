@@ -2,13 +2,11 @@ import React from 'react';
 import { A, Color, css, D, DataAttr, Is, type t } from '../common.ts';
 import { isAnchorElement, resolveHref, toDisplayLabel, toEllipsis, toFont } from '../u/mod.ts';
 
-type Base = Pick<
-  t.KeyValue.Props,
-  'theme' | 'debug' | 'style' | 'mono' | 'truncate' | 'size' | 'enabled'
->;
+type Base = Pick<t.KeyValue.Props, 'theme' | 'debug' | 'mono' | 'truncate' | 'size' | 'enabled'>;
 
 export type CellCursor = { readonly current?: boolean; readonly fill?: t.Color.Rgba };
 export type CellProps = Base & {
+  style?: t.Style.Input;
   disabledOpacity?: t.Percent;
   layout: t.KeyValue.Layout;
   children: React.ReactNode;

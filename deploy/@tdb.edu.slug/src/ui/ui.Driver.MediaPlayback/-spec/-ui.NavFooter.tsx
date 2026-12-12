@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Color, KeyValue, Player, css } from './common.ts';
+import { Color, css, KeyValue, Player, type t } from './common.ts';
 
 export type NavFooterProps = {
   runtime: t.PlaybackRuntime;
@@ -38,22 +38,23 @@ export const NavFooter: React.FC<NavFooterProps> = (props) => {
         <div className={styles.decks.traceline.center.class} />
         <div className={styles.decks.traceline.bottom.class} />
       </div>
-      <KeyValue.UI
-        theme={theme.name}
-        layout={{ kind: 'table' }}
-        style={{ Margin: [0, 20, 15, 20] }}
-        items={[
-          { kind: 'title', v: 'Media Runtime' },
-          {
-            k: 'current:video',
-            v: runtime.currentMediaSrc ?? '(none)',
-            href: runtime.currentMediaSrc
-              ? { v: { infer: true, display: 'trim-http' } }
-              : undefined,
-            mono: true,
-          },
-        ]}
-      />
+      <div className={css({ Margin: [0, 20, 15, 20] }).class}>
+        <KeyValue.UI
+          theme={theme.name}
+          layout={{ kind: 'table' }}
+          items={[
+            { kind: 'title', v: 'Media Runtime' },
+            {
+              k: 'current:video',
+              v: runtime.currentMediaSrc ?? '(none)',
+              href: runtime.currentMediaSrc
+                ? { v: { infer: true, display: 'trim-http' } }
+                : undefined,
+              mono: true,
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 };

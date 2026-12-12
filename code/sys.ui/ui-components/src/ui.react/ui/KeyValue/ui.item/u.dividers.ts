@@ -23,25 +23,24 @@ export function toLayoutRowGap(layout: t.KeyValue.Layout): t.Pixels {
 }
 
 /** Only direct rows can spend a fixed sibling gutter inside their shells. */
-export function splitsRowGap(items: readonly t.KeyValue.Item[], rowGap: t.Pixels | null) {
+export function splitsRowGap(items: readonly t.KeyValue.Item[], rowGap: t.Pixels) {
   return items.length > 1 && Num.positiveOr(rowGap, 0) > 0 && items.some(isRow);
 }
 
 /** Spend each sibling gutter once, independently of divider ink. */
 export function toDividerScope(
   items: readonly t.KeyValue.Item[],
-  rowGap: t.Pixels | null,
+  rowGap: t.Pixels,
 ): DividerScope | undefined {
   const splitGap = splitsRowGap(items, rowGap);
   const rows = items.map(isRow);
   if (!splitGap && !rows.includes(true)) return;
 
-  // A native CSS gap stays on the grid; no part of it can be moved into row padding.
   const gutter = Num.positiveOr(rowGap, 0);
   const inset = gutter / 2;
   const marks = items.map(toDivider);
   const seams = marks.map((upper, index) => {
-    if (rowGap === null || !rows[index] || !rows[index + 1]) return;
+    if (!rows[index] || !rows[index + 1]) return;
     const lower = marks[index + 1];
     return upper?.edge === 'bottom' ? upper : lower?.edge === 'top' ? lower : undefined;
   });

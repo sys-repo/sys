@@ -14,6 +14,7 @@ export function FocusExamples(props: Props) {
     base: css({ display: 'grid', width: 360, color: theme.fg }),
     paragraph: css({ margin: 0, width: 220 }),
     clipped: css({ width: 220, overflow: 'hidden', whiteSpace: 'nowrap' }),
+    table: css({ width: 220 }),
   };
   Style.Dom.stylesheet().rule('from', { textShadow: '0 0 6px currentColor' }, {
     context: '@keyframes sys-anchor-spec-hover',
@@ -61,21 +62,22 @@ export function FocusExamples(props: Props) {
 
       <section className={styles.example.class}>
         <Dev.Caption>KeyValue · truncation on · short and long links</Dev.Caption>
-        <KeyValue.UI
-          theme={theme.name}
-          enabled={props.enabled}
-          truncate
-          layout={{ kind: 'table' }}
-          style={{ width: 220 }}
-          items={[
-            { k: 'Short', v: 'Example link', href: { href: link.href, open: 'inline' } },
-            {
-              k: 'Long',
-              v: 'A longer label truncated inside the actual KeyValue cell',
-              href: { href: link.href, open: 'inline' },
-            },
-          ]}
-        />
+        <div className={styles.table.class}>
+          <KeyValue.UI
+            theme={theme.name}
+            enabled={props.enabled}
+            truncate
+            layout={{ kind: 'table' }}
+            items={[
+              { k: 'Short', v: 'Example link', href: { href: link.href, open: 'inline' } },
+              {
+                k: 'Long',
+                v: 'A longer label truncated inside the actual KeyValue cell',
+                href: { href: link.href, open: 'inline' },
+              },
+            ]}
+          />
+        </div>
       </section>
 
       <Dev.Divider theme={theme.name} />

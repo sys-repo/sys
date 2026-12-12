@@ -10,7 +10,7 @@ import {
   type t,
   TestReact,
 } from '../../../-test.ts';
-import { css, CssVar, DataAttr, Is, Style } from '../common.ts';
+import { CssVar, DataAttr, Is, Style } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { toDividerScope } from '../ui.item/u.dividers.ts';
 import { firstChild, selectElement } from './u.fixture.cursor.ts';
@@ -66,75 +66,64 @@ describe('KeyValue.UI: row dividers', () => {
     }
   });
 
-  describe('root gap overrides', () => {
-    const items: t.KeyValue.Item[] = [upper, { ...lower, divider: 'top' }, { kind: 'hr' }, {
-      k: 'Three',
-    }];
-    async function spacing(style: t.Style.Input, rowGap = 4) {
-      using res = await TestReact.render(
-        <KeyValue.UI items={items} layout={{ kind: 'table', rowGap }} style={style} />,
-      );
-      const root = firstChild(res.container);
-      const grid = styleOf(root, 'root');
-      const [a, b, hr, c] = Array.from(root.children, (el) => styleOf(el, 'item'));
-      expect(grid.gap, 'no competing shorthand').to.eql(undefined);
-      return {
-        grid: [grid.rowGap, grid.columnGap],
-        padding: [a.paddingBlock, b.paddingBlock, c.paddingBlock],
-        besideHr: [hr.marginTop ?? 0, c.marginTop ?? 0],
-      };
+  it('spread caller style → leave the KeyValue and Switches grids unchanged', async () => {
+    const layout: t.KeyValue.Layout = { kind: 'table', rowGap: 9, columnGap: 17 };
+    const extra = { style: { display: 'block', gap: '23px 41px', width: 10 } };
+    const items = [upper, lower];
+    const switches = [{ id: 'one' }, { id: 'two' }];
+    using plain = await TestReact.render(<KeyValue.UI {...{ items, layout }} />);
+    using spread = await TestReact.render(<KeyValue.UI {...{ items, layout }} {...extra} />);
+    using plainSwitches = await TestReact.render(
+      <KeyValue.Switches.UI items={switches} layout={layout} />,
+    );
+    using spreadSwitches = await TestReact.render(
+      <KeyValue.Switches.UI items={switches} layout={layout} {...extra} />,
+    );
+    const switchGrid = (container: HTMLElement) => firstChild(firstChild(container));
+    const grids = [
+      [firstChild(plain.container), firstChild(spread.container)],
+      [switchGrid(plainSwitches.container), switchGrid(spreadSwitches.container)],
+    ] as const;
+    for (const [reference, actual] of grids) {
+      expect(styleOf(actual, 'spread grid')).to.eql(styleOf(reference, 'reference grid'));
+      expect(actual.getAttribute('style')).to.eql(reference.getAttribute('style'));
     }
-
-    it('composed 9px override → split the odd gutter once', async () => {
-      expect(await spacing([{ rowGap: 6 }, css({ rowGap: 9 })])).to.eql({
-        grid: ['0px', '12px'],
-        padding: ['4.5px 5.5px', '4.5px', '4.5px'],
-        besideHr: [4.5, 4.5],
-      });
-    });
-    it('zero override → only the stroke costs space', async () => {
-      expect(await spacing({ rowGap: 0 })).to.eql({
-        grid: ['0px', '12px'],
-        padding: ['0px 1px', undefined, undefined],
-        besideHr: [0, 0],
-      });
-    });
-    it('two-axis shorthand over a zero layout gap → preserve the column gap', async () => {
-      expect(await spacing({ gap: '9px 17px', rowGap: 3 }, 0)).to.eql({
-        grid: ['0px', '17px'],
-        padding: ['4.5px 5.5px', '4.5px', '4.5px'],
-        besideHr: [4.5, 4.5],
-      });
-    });
-    it('relative gap → keep it on the grid and the stroke on the declaring row', async () => {
-      expect(await spacing({ rowGap: '10%' })).to.eql({
-        grid: ['10%', '12px'],
-        padding: [undefined, '1px 0px', undefined],
-        besideHr: [0, 0],
-      });
-    });
   });
 
-  it('column-only overrides → both declarations paint on the same touching seam', async () => {
-    const layout = { kind: 'table', rowGap: 4 } as const;
-    for (const column of ['columnGap', 'gridColumnGap'] as const) {
-      const style = { [column]: '17px' };
-      for (const edge of ['top', 'bottom'] as const) {
-        const name = `${column}: ${edge}`;
-        const items: t.KeyValue.Item[] = edge === 'top'
-          ? [upper, { ...lower, divider: edge }]
-          : [{ ...upper, divider: edge }, lower];
-        using res = await TestReact.render(<KeyValue.UI {...{ items, layout, style }} />);
-        const root = firstChild(res.container);
-        const [one, two] = Array.from(root.children) as HTMLElement[];
-        expect(styleOf(root, name).rowGap, name).to.eql('0px');
-        expect(styleOf(root, name)[column], name).to.eql('17px');
-        expect(styleOf(one, name).paddingBlock, name).to.eql('2px 3px');
-        expect(styleOf(two, name).paddingBlock, name).to.eql('2px');
-        expect(one.style.backgroundPosition, name).to.eql('left 7px bottom 0px');
-        expect(two.style.backgroundImage, name).to.eql('');
-      }
+  it('odd layout gap → split one gutter, preserve columns, and keep the same seam on owner swap', async () => {
+    const layout = { kind: 'table', rowGap: 9, columnGap: 17 } as const;
+    for (const edge of ['top', 'bottom'] as const) {
+      const rows = edge === 'top'
+        ? [upper, { ...lower, divider: edge }]
+        : [{ ...upper, divider: edge }, lower];
+      const items: t.KeyValue.Item[] = [...rows, { kind: 'hr' }, { k: 'Three' }];
+      using res = await TestReact.render(<KeyValue.UI {...{ items, layout }} />);
+      const root = firstChild(res.container);
+      const grid = styleOf(root, edge);
+      const [one, two, hr, tail] = Array.from(root.children) as HTMLElement[];
+      expect([grid.rowGap, grid.columnGap]).to.eql(['0px', '17px']);
+      expect([one, two, tail].map((el) => styleOf(el, edge).paddingBlock)).to.eql([
+        '4.5px 5.5px',
+        '4.5px',
+        '4.5px',
+      ]);
+      expect([hr, tail].map((el) => styleOf(el, edge).marginTop)).to.eql([4.5, 4.5]);
+      expect(one.style.backgroundPosition).to.eql('left 7px bottom 0px');
+      expect(two.style.backgroundImage).to.eql('');
     }
+  });
+
+  it('zero layout gap → only the stroke costs space', async () => {
+    const items: t.KeyValue.Item[] = [upper, { ...lower, divider: 'top' }, { kind: 'hr' }];
+    using res = await TestReact.render(
+      <KeyValue.UI items={items} layout={{ kind: 'spaced', rowGap: 0 }} />,
+    );
+    const root = firstChild(res.container);
+    const [one, two, hr] = Array.from(root.children, (el) => styleOf(el, 'item'));
+    expect(styleOf(root, 'root').rowGap).to.eql('0px');
+    expect(one.paddingBlock).to.eql('0px 1px');
+    expect(two.paddingBlock).to.eql(undefined);
+    expect(hr.marginTop ?? 0).to.eql(0);
   });
 
   it('outer top and shared bottom → reserve each edge once, even with transparent ink', async () => {
@@ -148,24 +137,26 @@ describe('KeyValue.UI: row dividers', () => {
     expect(styleOf(two, 'declares shared top').paddingBlock).to.eql('2px');
   });
 
-  it('root gap override → nested rows keep their layout density', async () => {
+  it('nested scopes use the same layout budget, with native gaps only between non-rows', async () => {
     const items: t.KeyValue.Item[] = [
       upper,
       lower,
       { id: 'group', kind: 'group', items: [upper, { ...lower, divider: 'top' }, { kind: 'hr' }] },
       { id: 'section', kind: 'group', items: [{ kind: 'title', v: 'Title' }, { kind: 'hr' }] },
     ];
-    using res = await TestReact.render(<KeyValue.UI items={items} style={{ rowGap: 9 }} />);
+    using res = await TestReact.render(
+      <KeyValue.UI items={items} layout={{ kind: 'spaced', rowGap: 9 }} />,
+    );
     const [one, , group, section] = Array.from(firstChild(res.container).children);
     const [nestedOne, nestedTwo, hr] = Array.from(group.children);
     const name = 'nested scope';
     expect(styleOf(one, name).paddingBlock).to.eql('4.5px');
     expect(styleOf(group, name).marginTop).to.eql(4.5);
     expect(styleOf(group, name).rowGap).to.eql('0px');
-    expect(styleOf(nestedOne, name).paddingBlock).to.eql('2px 3px');
-    expect(styleOf(nestedTwo, name).paddingBlock).to.eql('2px');
-    expect(styleOf(hr, name).marginTop).to.eql(2);
-    expect(styleOf(section, 'section-only group').rowGap).to.eql('4px');
+    expect(styleOf(nestedOne, name).paddingBlock).to.eql('4.5px 5.5px');
+    expect(styleOf(nestedTwo, name).paddingBlock).to.eql('4.5px');
+    expect(styleOf(hr, name).marginTop).to.eql(4.5);
+    expect(styleOf(section, 'section-only group').rowGap).to.eql('9px');
   });
 
   it('title followed by a row with an invalid dash → solid top rule on the row only', () => {

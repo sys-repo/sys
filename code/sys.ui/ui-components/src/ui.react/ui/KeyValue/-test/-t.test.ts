@@ -64,6 +64,17 @@ describe('KeyValue/t', () => {
   });
 
   describe('Layout', () => {
+    it('accepts typed gaps but no root style on KeyValue or Switches', () => {
+      const layout = { kind: 'table', rowGap: 9, columnGap: 17 } as const;
+      const style = { gap: '9px 17px' };
+      React.createElement(KeyValue.UI, { layout });
+      React.createElement(KeyValue.Switches.UI, { layout });
+      // @ts-expect-error Grid styles are not part of KeyValue's public props.
+      React.createElement(KeyValue.UI, { layout, style });
+      // @ts-expect-error Switches uses the same layout boundary as KeyValue.
+      React.createElement(KeyValue.Switches.UI, { layout, style });
+    });
+
     it('exposes the public Layout type family', () => {
       const common: t.KeyValue.Layout.Common = { columnGap: 8 };
       const spaced: t.KeyValue.Layout.Spaced = { ...common, kind: 'spaced' };

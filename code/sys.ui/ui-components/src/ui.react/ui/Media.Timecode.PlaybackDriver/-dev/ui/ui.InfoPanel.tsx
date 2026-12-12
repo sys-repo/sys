@@ -16,6 +16,7 @@ export type InfoPanelProps = {
 
   debug?: boolean;
   theme?: t.CommonTheme;
+  /** Placement of the panel's outer host, not styling for the KeyValue grid. */
   style?: t.Style.Input;
 };
 
@@ -124,11 +125,11 @@ export const InfoPanel: React.FC<InfoPanelProps> = (props) => {
   /**
    * Render:
    */
-  const styles = {
-    base: css({ userSelect: 'none' }),
-  };
-
-  return <KeyValue.UI style={css(styles.base, props.style)} theme={props.theme} items={items} />;
+  return (
+    <div className={css(props.style).class}>
+      <KeyValue.UI theme={props.theme} items={items} />
+    </div>
+  );
 };
 
 /**

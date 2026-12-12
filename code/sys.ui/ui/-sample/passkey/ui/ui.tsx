@@ -97,12 +97,12 @@ const FramedPanel: t.FC<Omit<t.Passkey.Props, 'view'>> = (props) => {
   };
 
   const elTitle = (
-    <KeyValue.UI
-      key='title'
-      items={[{ id: 'title', kind: 'title', y: [0, 1], v: ['Account', elActivity] }]}
-      theme={theme.name}
-      style={{ marginBottom: D.layout.rowGap }}
-    />
+    <div className={css({ marginBottom: D.layout.rowGap }).class}>
+      <KeyValue.UI
+        items={[{ id: 'title', kind: 'title', y: [0, 1], v: ['Account', elActivity] }]}
+        theme={theme.name}
+      />
+    </div>
   );
   const elStatusDivider = actions && divider('status');
   const elStatus = status && (
