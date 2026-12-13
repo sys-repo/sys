@@ -16,8 +16,7 @@ fill. Disabled and inactive actions leave the tab order and do not activate.
 
 ## Specialized actions
 
-Compose `Button` for an icon action so it inherits the same focus ring, Tab order, and press
-behavior. Use a zero-argument `onCopy` to write the text to paste. That text is independent of what
+Supply a zero-argument `onCopy` to write what should be pasted. The payload is independent of what
 you display: a short ID can copy a full URL.
 
 ```tsx
@@ -32,14 +31,15 @@ const writeUrl = () => navigator.clipboard.writeText(documentUrl);
 - `Buttons.Copy.Confirmed` owns the attempt and presents its status. Return the actual write promise
   and let failure propagate to this owner. Success shows a brief tick. The live region reports
   “Copied” or “Copy failed”, never the payload. You can retry after failure.
-- When several triggers share one action, their common owner calls `Buttons.Copy.useAction(write)`.
-  Each trigger calls `activate`; pass the returned `status` to the icon that presents the result.
-  Calls during a pending write join that attempt. Awaiting `activate()` means the outcome has been
-  handled, not that the write succeeded. If the write is optional, disable each trigger when no
-  write is available.
 
-If a row changes from document A to B, key `Buttons.Copy.Confirmed` or the component calling
-`useAction` by document ID so A’s late result cannot appear on B.
+Without `onCopy`, these controls are disabled and skipped by Tab. Their accessible name defaults to
+“Copy” and stays stable. `size` sets the icon viewport (16 CSS px by default); use button styling to
+set padding or a minimum target size.
+
+When the label and icon are one action, put both inside one `Button`. `Buttons.Copy.Glyph` is
+decorative: it shows a tick on success but does not activate or announce. The button owns the
+accessible name, focus, and press feedback. Use `useAction` for confirmation and let the host
+provide one live region.
 
 ```tsx
 import { Button, Buttons } from 'jsr:@sys/ui-components/react/button';
@@ -49,15 +49,28 @@ function CopyUrl({ documentUrl }: { documentUrl: string }) {
   const { activate, status } = Buttons.Copy.useAction(writeUrl);
   return (
     <>
-      <Buttons.Copy.UI aria-label='Copy document URL' onCopy={activate} status={status} />
-      <Button onClick={() => void activate()}>Copy URL</Button>
+      <Button onClick={() => void activate()}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          Copy URL <Buttons.Copy.Glyph status={status} />
+        </span>
+      </Button>
+      <span role='status'>
+        {status.kind !== 'idle' && (
+          <span key={status.id}>{status.kind === 'copied' ? 'Copied' : 'Copy failed'}</span>
+        )}
+      </span>
     </>
   );
 }
 ```
 
-Without `onCopy`, the button is disabled and skipped by Tab. The accessible name defaults to “Copy”
-and stays stable. `size` sets the square SVG viewport in CSS pixels (default 16), not the hit area.
+Distinct entry points can share the same `activate` and `status`. Use one live region for the
+result: either the host’s or a `Buttons.Copy.UI` with `status`, not both. Calls during a pending
+write join that attempt. Awaiting `activate()` means the outcome was handled, not that the write
+succeeded. If the write is optional, disable each trigger when it is unavailable.
+
+If a row changes from document A to B, key `Buttons.Copy.Confirmed` or the component calling
+`useAction` by document ID so A’s late result cannot appear on B.
 
 Use `Buttons.Disclosure` when a chevron button lets someone show or hide a section. The chevron
 points toward the end of the line when closed and down when open. The button requests a change; the

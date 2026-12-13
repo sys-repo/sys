@@ -1,4 +1,4 @@
-import { Buttons } from '@sys/ui-components/react/buttons';
+import { Buttons } from '@sys/ui-components/react/button';
 import { Harness, Signal, Spec } from '../../-test.ui.ts';
 import { D, type t } from './common.ts';
 import { createOpening, Debug } from './-SPEC.Debug.tsx';

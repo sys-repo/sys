@@ -20,8 +20,7 @@ export {
   useVisibilityThresholdY,
 } from '@sys/ui-react';
 export { Bullet } from '@sys/ui-components/react/bullet';
-export { Button } from '@sys/ui-components/react/button';
-export { Buttons } from '@sys/ui-components/react/buttons';
+export { Button, Buttons } from '@sys/ui-components/react/button';
 export { CenterColumn } from '@sys/ui-components/react/layout/center-column';
 export { Cropmarks } from '@sys/ui-components/react/cropmarks';
 export { FadeElement } from '@sys/ui-components/react/fade-element';

@@ -1,4 +1,4 @@
-import { Buttons } from '@sys/ui-components/react/buttons';
+import { Buttons } from '@sys/ui-components/react/button';
 import {
   act,
   afterAll,
