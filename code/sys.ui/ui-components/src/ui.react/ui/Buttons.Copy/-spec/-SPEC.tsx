@@ -1,5 +1,4 @@
-import { Button } from '@sys/ui-components/react/button';
-import { Buttons } from '@sys/ui-components/react/buttons';
+import { Button, Buttons } from '@sys/ui-components/react/button';
 import { useRef } from 'react';
 import { Harness, Signal, Spec } from '../../-test.ui.ts';
 import { Color, css, D, type t } from './common.ts';
@@ -10,23 +9,31 @@ export default Spec.describe(D.displayName, (e) => {
   const { props: p, state } = debug;
 
   function Root() {
+    Signal.useRedrawEffect(debug.listen);
     const copyCount = useRef(0);
     const v = Signal.toObject(p);
     async function write() {
-      const text = `copied-${++copyCount.current}`;
+      const text = `value-${++copyCount.current}`;
       try {
         await navigator.clipboard.writeText(text);
       } catch (error) {
         state.result.value = 'Copy failed';
         throw error;
       }
-      state.result.value = `${text} copied`;
+      state.result.value = `"${text}" copied to clipboard`;
     }
 
     const props = { ...v, tooltip: 'Copy to clipboard', onCopy: write };
     return state.sample.value === 'managed'
       ? <Buttons.Copy.Confirmed {...props} />
       : <SharedCopy {...props} />;
+  }
+
+  function Footer() {
+    Signal.useRedrawEffect(debug.listen);
+    const theme = Color.theme(p.theme.value);
+    const style = css({ color: theme.fg, fontSize: 12 });
+    return <span className={style.class}>{state.result.value ?? 'Nothing copied yet'}</span>;
   }
 
   e.it('init', (e) => {
@@ -36,13 +43,7 @@ export default Spec.describe(D.displayName, (e) => {
       subject: { size: undefined, display: 'grid', render: () => <Root /> },
       effects: [
         () => void Harness.Theme.background(ctx, p.theme.value, 1),
-        () => {
-          ctx.host.footer.padding([12, 16]).render(() => {
-            const theme = Color.theme(p.theme.value);
-            const style = css({ color: theme.fg, fontSize: 12 });
-            return <span className={style.class}>{state.result.value ?? 'No copy yet'}</span>;
-          });
-        },
+        () => void ctx.host.footer.padding([12, 16]).render(() => <Footer />),
         () => {
           debug.listen();
           void ctx.redraw();
@@ -57,15 +58,43 @@ export default Spec.describe(D.displayName, (e) => {
   });
 });
 
-/** Two triggers share one write; only the icon presents its status. */
+/** Two triggers share one write; only the icon-only control announces the result. */
 function SharedCopy(props: t.CopyButton.ConfirmedProps & { onCopy: t.CopyButton.OnCopy }) {
   const { onCopy, ...button } = props;
   const { activate, status } = Buttons.Copy.useAction(onCopy);
-  const style = css({ display: 'grid', gridAutoFlow: 'column', alignItems: 'center', gap: 12 });
+  const theme = Color.theme(button.theme);
+  const styles = {
+    base: css({ display: 'grid', justifyItems: 'start', gap: 16 }),
+    labelAndGlyph: css({ display: 'inline-flex', alignItems: 'center', gap: 8 }),
+    alternate: css({
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      width: '100%',
+      paddingTop: 10,
+      borderTop: `1px solid ${theme.alpha(0.14).fg}`,
+      color: theme.fg,
+      fontSize: 12,
+    }),
+  };
   return (
-    <div className={style.class}>
-      <Buttons.Copy.UI {...button} onCopy={activate} status={status} />
-      <Button theme={props.theme} onClick={() => void activate()}>Copy from text button</Button>
+    <div className={styles.base.class}>
+      <Button
+        enabled={button.enabled}
+        theme={theme.name}
+        focusBounds='control'
+        onClick={() => void activate()}
+      >
+        <span className={styles.labelAndGlyph.class}>
+          <span>Copy from text button</span>
+          <Buttons.Copy.Glyph size={button.size} status={status} />
+        </span>
+      </Button>
+      <div className={styles.alternate.class}>
+        <span>Icon-only trigger</span>
+        <Buttons.Copy.UI {...button} onCopy={activate} status={status} />
+      </div>
     </div>
   );
 }

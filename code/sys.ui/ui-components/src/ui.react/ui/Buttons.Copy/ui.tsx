@@ -1,11 +1,11 @@
-import { Button, ButtonGlyph, Color, css, D, Icons, type t } from './common.ts';
+import { Button, Color, css, D, type t } from './common.ts';
+import { CopyGlyph } from './ui.Glyph.tsx';
 
 /**
  * Render a Copy control without owning write state.
  */
 export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
-  const { onCopy, status, debug = false, size = D.size, 'aria-label': name = D.label } = props;
-  const Glyph = status?.kind === 'copied' ? Icons.Copy.Tick : Icons.Copy.Basic;
+  const { onCopy, status, debug = false, size, 'aria-label': name = D.label } = props;
   const outcome = status?.kind === 'idle' ? undefined : status;
 
   /**
@@ -33,7 +33,7 @@ export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
         style={[styles.base, props.style]}
         onClick={() => void onCopy?.()}
       >
-        <ButtonGlyph Glyph={Glyph} size={size} />
+        <CopyGlyph size={size} status={status} />
       </Button>
       {elStatus}
     </>

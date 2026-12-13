@@ -21,7 +21,7 @@ behavior. Use a zero-argument `onCopy` to write the text to paste. That text is 
 you display: a short ID can copy a full URL.
 
 ```tsx
-import { Buttons } from 'jsr:@sys/ui-components/react/buttons';
+import { Buttons } from 'jsr:@sys/ui-components/react/button';
 
 const writeUrl = () => navigator.clipboard.writeText(documentUrl);
 <Buttons.Copy.Confirmed aria-label='Copy document URL' onCopy={writeUrl} />;
@@ -42,6 +42,8 @@ If a row changes from document A to B, key `Buttons.Copy.Confirmed` or the compo
 `useAction` by document ID so A’s late result cannot appear on B.
 
 ```tsx
+import { Button, Buttons } from 'jsr:@sys/ui-components/react/button';
+
 function CopyUrl({ documentUrl }: { documentUrl: string }) {
   const writeUrl = () => navigator.clipboard.writeText(documentUrl);
   const { activate, status } = Buttons.Copy.useAction(writeUrl);

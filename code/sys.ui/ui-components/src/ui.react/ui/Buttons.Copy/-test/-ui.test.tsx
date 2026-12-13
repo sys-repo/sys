@@ -1,5 +1,4 @@
-import { Button } from '@sys/ui-components/react/button';
-import { Buttons } from '@sys/ui-components/react/buttons';
+import { Button, Buttons } from '@sys/ui-components/react/button';
 import { useState } from 'react';
 import {
   act,
@@ -15,10 +14,42 @@ import {
 } from '../../../-test.ts';
 import { ruleText } from '../../Button/-test/u.fixture.focus.ts';
 import { key } from '../../Button/-test/u.fixture.ts';
-import { D, Style } from '../common.ts';
+import { D, Icons, Style, type t } from '../common.ts';
 
 describe('Buttons.Copy', () => {
   DomMock.init({ beforeAll, afterAll });
+
+  it('the public Glyph renders status without adding a control or live region', async () => {
+    const statuses: (t.CopyButton.Status | undefined)[] = [
+      undefined,
+      { kind: 'idle' },
+      { kind: 'failed', id: 1 },
+      { kind: 'copied', id: 2 },
+    ];
+    using view = await TestReact.render(
+      <>{statuses.map((status, i) => <Buttons.Copy.Glyph key={i} status={status} />)}</>,
+    );
+    using reference = await TestReact.render(
+      <>
+        <Icons.Copy.Basic as='span' size={16} />
+        <Icons.Copy.Tick as='span' size={16} />
+      </>,
+    );
+    const ui = within(view.container);
+    const icons = [...view.container.querySelectorAll('[aria-hidden="true"] svg')];
+    const [basic, tick] = [...reference.container.querySelectorAll('svg')];
+    const [rest] = icons;
+    expect(icons.map((svg) => svg.innerHTML)).to.eql([
+      basic.innerHTML,
+      basic.innerHTML,
+      basic.innerHTML,
+      tick.innerHTML,
+    ]);
+    expect([rest.getAttribute('width'), rest.getAttribute('height')]).to.eql(['16', '16']);
+    expect(ui.queryByRole('button', { hidden: true })).to.equal(null);
+    expect(ui.queryByRole('status', { hidden: true })).to.equal(null);
+    expect(view.container.querySelector('[tabindex], [aria-live]')).to.equal(null);
+  });
 
   it('plain Copy leaves reporting to the host and allows another press during a write', async () => {
     const thrown = new Error('sync write failure');

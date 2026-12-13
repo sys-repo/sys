@@ -1,26 +1,32 @@
 import type { t } from './common.ts';
 
 /**
- * Icon-only actions for a caller-owned clipboard write.
+ * Copy controls and feedback for caller-owned clipboard writes.
  */
 export declare namespace CopyButton {
-  /** Copy control and its opt-in confirmation surfaces. */
+  /** Copy controls, decorative glyph, and opt-in action owner. */
   export type Lib = {
     readonly UI: t.FC<Props>;
     readonly Confirmed: t.FC<ConfirmedProps>;
+    readonly Glyph: t.FC<GlyphProps>;
     readonly useAction: UseAction;
   };
 
-  /** A Copy control that does not own a write attempt or its status. */
+  /** Decorative Copy icon or success tick; does not activate or announce. */
+  export type GlyphProps = {
+    /** Square SVG viewport in CSS pixels. @default 16 */
+    size?: t.Pixels;
+    /** Optional presentation supplied by the action owner. */
+    status?: Status;
+  };
+
+  /** A Copy control with caller-owned writes and a live region only when status is supplied. */
   export type Props =
     & Pick<t.Button.Props, 'aria-label' | 'tooltip' | 'enabled' | 'debug' | 'theme' | 'style'>
+    & GlyphProps
     & {
-      /** Square SVG viewport in CSS pixels. Does not set the hit area. @default 16 */
-      size?: t.Pixels;
       /** Without a handler, the control is disabled. Plain callers own failure handling. */
       onCopy?: OnCopy;
-      /** Optional presentation from an external action owner. Omit for no live region. */
-      status?: Status;
     };
 
   /** One control owns its status; key it by occurrence when reusing a slot. */
