@@ -30,8 +30,9 @@ export type OcrStartupPreflightResult =
   | {
     readonly enabled: true;
     readonly policy: t.PiOcrExtension.Policy.Resolved;
-    readonly executables: t.PiOcrExtension.Dependency.Executables;
+    readonly executables: t.PiOcrExtension.Dependency.PdfExecutables;
     readonly languages: readonly string[];
+    readonly ocrUnavailable?: string;
     readonly installCommand: t.PiOcrExtension.Install.Command;
   };
 
@@ -84,7 +85,7 @@ export async function preflightOcrStartup(
   });
   let dependencies = await resolveDependencies(input, env, dependencyCommand);
 
-  if (!dependencies.ok) {
+  if (!dependencies.ok && (!hasPoppler(dependencies.found) || input.setup?.installDeps)) {
     dependencies = await installMissingDependencies({
       input,
       env,
@@ -93,29 +94,47 @@ export async function preflightOcrStartup(
     });
   }
 
+  const base = { enabled: true as const, policy, installCommand: dependencies.installCommand };
   if (!dependencies.ok) {
-    throw new Error(`OCR startup preflight failed: ${dependencies.message}`);
+    if (!hasPoppler(dependencies.found)) {
+      throw new Error(`OCR startup preflight failed: ${dependencies.message}`);
+    }
+    assertAbsoluteExecutables(dependencies.found);
+    const { pdfinfo, pdftoppm } = dependencies.found;
+    return {
+      ...base,
+      executables: { pdfinfo, pdftoppm },
+      languages: [],
+      ocrUnavailable: dependencies.message,
+    };
   }
 
   assertAbsoluteExecutables(dependencies.executables);
-
+  const { pdfinfo, pdftoppm, tesseract } = dependencies.executables;
   const languageProbe = input.languageProbe ?? runProcessCommand;
-  const languageOutput = await languageProbe({
-    cmd: dependencies.executables.tesseract,
-    args: ['--list-langs'],
-    env,
-  });
-  assertLanguageProbeOk(dependencies.executables.tesseract, languageOutput);
-
-  const languages = parseTesseractLanguages(languageOutput.stdout);
-  assertInstalledLanguages(policy.pdf, languages);
+  let languageOutput: t.PiOcrExtension.Command.Output;
+  try {
+    languageOutput = await languageProbe({ cmd: tesseract, args: ['--list-langs'], env });
+  } catch (cause) {
+    // The executable can disappear between discovery and spawn. Never degrade on a
+    // permission denial or an unclassified failure, even if its message says “not found”.
+    if (!Is.error(cause) || cause.name !== 'NotFound') throw cause;
+    return {
+      ...base,
+      executables: { pdfinfo, pdftoppm },
+      languages: [],
+      ocrUnavailable: `Tesseract not found at probe time: ${tesseract}`,
+    };
+  }
+  const languages = languageOutput.code === 0 ? parseTesseractLanguages(languageOutput.stdout) : [];
+  const ocrUnavailable = languageProbeIssue(tesseract, languageOutput) ??
+    installedLanguagesIssue(policy.pdf, languages);
 
   return {
-    enabled: true,
-    policy,
-    executables: dependencies.executables,
+    ...base,
+    executables: ocrUnavailable ? { pdfinfo, pdftoppm } : dependencies.executables,
     languages,
-    installCommand: dependencies.installCommand,
+    ...(ocrUnavailable ? { ocrUnavailable } : {}),
   };
 }
 
@@ -262,14 +281,14 @@ function resolveEnvPath(input: OcrStartupPreflightInput, env: Record<string, str
   return input.envPath ?? env.PATH ?? Deno.env.get('PATH');
 }
 
-function assertAbsoluteExecutables(input: t.PiOcrExtension.Dependency.Executables) {
-  const executables = [
-    ['pdfinfo', input.pdfinfo],
-    ['pdftoppm', input.pdftoppm],
-    ['tesseract', input.tesseract],
-  ] as const;
+function hasPoppler(
+  input: Partial<t.PiOcrExtension.Dependency.Executables>,
+): input is t.PiOcrExtension.Dependency.PdfExecutables {
+  return input.pdfinfo !== undefined && input.pdftoppm !== undefined;
+}
 
-  for (const [name, path] of executables) {
+function assertAbsoluteExecutables(input: t.PiOcrExtension.Dependency.PdfExecutables) {
+  for (const [name, path] of Object.entries(input)) {
     if (isAbsolutePath(path)) continue;
     throw new Error(
       `OCR startup preflight failed: resolved executable path must be absolute: ${name}=${path}`,
@@ -277,26 +296,19 @@ function assertAbsoluteExecutables(input: t.PiOcrExtension.Dependency.Executable
   }
 }
 
-function assertLanguageProbeOk(
-  tesseract: t.StringPath,
-  output: t.PiOcrExtension.Command.Output,
-) {
-  if (output.code === 0) return;
+function languageProbeIssue(tesseract: t.StringPath, output: t.PiOcrExtension.Command.Output) {
+  if (output.code === 0) return undefined;
   const stderr = output.stderr.trim();
   const details = stderr ? ` Stderr: ${stderr}` : '';
-  throw new Error(
-    `OCR startup preflight failed: tesseract language probe failed. Command: ${tesseract} --list-langs. Exit code: ${output.code}.${details}`,
-  );
+  return `tesseract language probe failed. Command: ${tesseract} --list-langs. Exit code: ${output.code}.${details}`;
 }
 
 function parseTesseractLanguages(stdout: string) {
-  const languages = Arr.uniq(
+  return Arr.uniq(
     stdout.split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => isLanguageLine(line)),
   );
-  if (languages.length > 0) return languages;
-  throw new Error('OCR startup preflight failed: tesseract --list-langs returned no languages.');
 }
 
 function isLanguageLine(line: string) {
@@ -305,22 +317,20 @@ function isLanguageLine(line: string) {
   return true;
 }
 
-function assertInstalledLanguages(
+function installedLanguagesIssue(
   policy: t.PiOcrExtension.Policy.Pdf,
   languages: readonly string[],
 ) {
   const missing = Arr.uniq([policy.defaultLanguage, ...policy.languages].filter((language) => {
     return !languages.includes(language);
   }));
-  if (missing.length === 0) return;
+  if (missing.length === 0) return undefined;
 
-  throw new Error(
-    `OCR startup preflight failed: missing Tesseract language data: ${
-      missing.join(', ')
-    }. Required by tools.ocr.pdf.languages/defaultLanguage. Available languages: ${
-      formatLanguages(languages)
-    }. Install the language data or adjust the profile.`,
-  );
+  return `missing Tesseract language data: ${
+    missing.join(', ')
+  }. Required by tools.ocr.pdf.languages/defaultLanguage. Available languages: ${
+    formatLanguages(languages)
+  }. Install the language data or adjust the profile.`;
 }
 
 function formatLanguages(languages: readonly string[]) {

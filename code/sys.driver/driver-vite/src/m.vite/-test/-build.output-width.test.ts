@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import {
   c,
   Cli,
@@ -72,10 +73,10 @@ describe('Vite.build output formatting', () => {
           width,
         });
         const row = text.split('\n')[2];
-        expect(row).to.include(`${target.href}/`);
+        const label = stripAnsi(TerminalLink.label(row, new URL(`${target.href}/`)) ?? '');
         expectBounded(text, width);
-        if (width === 24) expect(stripAnsi(row)).to.include('…');
-        else expect(stripAnsi(row)).to.include('build output #1/');
+        if (width === 24) expect(label).to.include('…');
+        else expect(label).to.match(/(?:^|\/)build output #1\/$/);
       }
     }
   });
@@ -95,12 +96,13 @@ describe('Vite.build output formatting', () => {
         });
         expectBounded(text, width);
         if (width <= 13) {
-          expect(text).not.to.include('\x1b]8;;');
+          expect(text).not.to.include(TerminalLink.prefix);
         } else {
-          expect(text).to.include(base);
-          const plain = stripAnsi(text);
-          if (width < 100) expect(plain).not.to.include(base);
-          else expect(plain).to.include(` └─ base:    ${base}`);
+          const row = text.split('\n').at(-1) ?? '';
+          const label = stripAnsi(TerminalLink.label(row, new URL(base)) ?? '');
+          expect(stripAnsi(row)).to.eql(` └─ base:    ${label}`);
+          if (width < 100) expect(label).to.include('…');
+          else expect(label).to.eql(base);
         }
       }
     }
@@ -116,7 +118,7 @@ describe('Vite.build output formatting', () => {
         width: 100,
       });
       const lastLine = text.split('\n').at(-1) ?? '';
-      expect(lastLine).not.to.include('\x1b]8;;');
+      expect(lastLine).not.to.include(TerminalLink.prefix);
       expect(stripAnsi(lastLine).trimEnd()).to.eql(` └─ base:    ${base}`.trimEnd());
     }
   });
@@ -178,8 +180,8 @@ describe('Vite.build output formatting', () => {
     });
     const digest = HashFmt.digest(hash);
 
-    expect(text).to.include(Cli.Fmt.hyperlink('dist.json', manifestUrl, { underline: true }));
-    expect(text).to.not.include(Cli.Fmt.hyperlink(digest, manifestUrl, { underline: true }));
+    expect(TerminalLink.label(text, manifestUrl)).to.eql(c.underline('dist.json'));
+    expect(text.split(TerminalLink.prefix)).to.have.length(3);
     expect(stripAnsi(text)).to.include(`dist/dist.json ← ${stripAnsi(digest)}`);
     expect(manifestUrl.protocol).to.eql('file:');
     expect(manifestUrl.hash).to.eql('');
@@ -197,11 +199,10 @@ describe('Vite.build output formatting', () => {
       elapsed: 4_000,
       width: 40,
     });
-    const compact = HashFmt.digest(hash, { maxWidth: 13 });
 
     expectBounded(text, 40);
-    expect(text).to.include(Cli.Fmt.hyperlink('dist.json', manifestUrl, { underline: true }));
-    expect(text).to.not.include(Cli.Fmt.hyperlink(compact, manifestUrl, { underline: true }));
+    expect(TerminalLink.label(text, manifestUrl)).to.eql(c.underline('dist.json'));
+    expect(text.split(TerminalLink.prefix)).to.have.length(3);
     expect(stripAnsi(text)).to.include('dist/dist.json ← sha256:#ccd11');
   });
 
@@ -217,7 +218,7 @@ describe('Vite.build output formatting', () => {
     });
 
     expectBounded(text, 80);
-    expect(text).to.not.include('\x1b]8;;');
+    expect(text).to.not.include(TerminalLink.prefix);
     const plain = stripAnsi(text);
     expect(plain).to.include('Bundle failed');
     expect(plain).to.include('target: dist');
@@ -246,7 +247,7 @@ describe('Vite.build output formatting', () => {
     expect(plain).not.to.include('[object Object]');
     expect(plain).not.to.include('dist.json');
     expect(plain).not.to.include('\n    at ');
-    expect(text).not.to.include('\x1b]8;;');
+    expect(text).not.to.include(TerminalLink.prefix);
     expect(error.cause).to.equal(cause);
     for (const width of [0, 8, 24, 56, 100]) {
       expectBounded(Log.Build.toString({ ...args, width }), width);

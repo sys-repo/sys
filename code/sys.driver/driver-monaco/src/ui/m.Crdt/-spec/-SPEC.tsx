@@ -5,14 +5,32 @@ import { Monaco } from '../../../m.Monaco/mod.ts';
 import { Harness, PathView, Signal, Spec } from '../../-test.ui.ts';
 import { MonacoEditor } from '../../ui.MonacoEditor/mod.ts';
 
-import { type t, Color, Crdt, D, Obj } from '../common.ts';
-import { createDebugSignals, Debug, STORAGE_KEY } from './-SPEC.Debug.tsx';
+import { Color, Crdt, D, Obj, type t } from '../common.ts';
+import { createDebugSignals, Debug, type DebugProps, STORAGE_KEY } from './-SPEC.Debug.tsx';
 import { LoadSplash } from './-ui.LoadSplash.tsx';
 
 export default Spec.describe(D.displayName, async (e) => {
-  const debug = await createDebugSignals();
-  const repo = debug.repo;
-  const p = debug.props;
+  const specimen = await createDebugSignals();
+  const { repo, props: p } = specimen;
+
+  function Root({ debug }: DebugProps) {
+    return (
+      <>
+        <HostSubject debug={debug} />
+        <HostPath debug={debug} />
+      </>
+    );
+  }
+
+  function DebugFooter() {
+    return (
+      <Crdt.UI.Repo.SyncSwitch
+        repo={repo}
+        storageKey={STORAGE_KEY.DEV}
+        style={{ Padding: [14, 10] }}
+      />
+    );
+  }
 
   function HostDocumentId(props: t.Crdt.DocumentId.Props) {
     const doc = p.doc;
@@ -33,7 +51,8 @@ export default Spec.describe(D.displayName, async (e) => {
     );
   }
 
-  function HostSubject() {
+  function HostSubject({ debug }: DebugProps) {
+    const p = debug.props;
     const v = Signal.toObject(p);
     const { monaco, editor, doc, path } = v;
     const bus$ = debug.bus$;
@@ -70,9 +89,15 @@ export default Spec.describe(D.displayName, async (e) => {
         theme={v.theme}
         //
         language={v.language}
-        autoFocus={true}
+        autoFocus
         spinning={!ready}
         //
+        onDispose={({ editor }) => {
+          if (!editor || p.editor.value !== editor) return;
+          p.editor.value = undefined;
+          p.monaco.value = undefined;
+          p.hiddenAreas.value = undefined;
+        }}
         onMounted={(e) => {
           console.info(`⚡️ MonacoEditor.onReady:`, e);
           p.monaco.value = e.monaco;
@@ -89,8 +114,8 @@ export default Spec.describe(D.displayName, async (e) => {
     );
   }
 
-  function HostPath() {
-    const v = Signal.toObject(p);
+  function HostPath({ debug }: DebugProps) {
+    const v = Signal.toObject(debug.props);
     const { monaco, editor, doc, path } = v;
     const bus$ = debug.bus$;
     const debounce = v.debounce ? 40 : 0;
@@ -118,43 +143,35 @@ export default Spec.describe(D.displayName, async (e) => {
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
-
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      ctx.redraw();
+    const debug = specimen.host(ctx);
+    const life = specimen.attach(ctx, {
+      subject: {
+        size: 'fill',
+        margin: 150,
+        display: 'grid',
+        render: () => <Root debug={debug} />,
+      },
+      effects: [
+        debug.forwardLogs,
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
     });
+    if (life.disposed) return;
 
-    ctx.subject
-      .size('fill', 150)
-      .display('grid')
-      .render(() => {
-        return (
-          <>
-            <HostSubject />
-            <HostPath />
-          </>
-        );
-      });
-
-    ctx.host.header.padding(0).render((e) => <HostDocumentId />);
+    ctx.host.header.padding(0).render(() => <HostDocumentId />);
 
     ctx.debug.footer
       .border(-0.1)
       .padding(0)
-      .render(() => {
-        return (
-          <Crdt.UI.Repo.SyncSwitch
-            repo={repo}
-            storageKey={STORAGE_KEY.DEV}
-            style={{ Padding: [14, 10] }}
-          />
-        );
-      });
+      .render(() => <DebugFooter />);
   });
 
   e.it('ui:debug', (e) => {
     const ctx = Spec.ctx(e);
-    ctx.debug.row(<Debug debug={debug} />);
+    ctx.debug.row(<Debug debug={specimen.host(ctx)} />);
   });
 });

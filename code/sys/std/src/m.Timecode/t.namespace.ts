@@ -37,6 +37,14 @@ export namespace Timecode {
     readonly parse: (timecode: string) => t.Msecs;
 
     /**
+     * Parse a media clock to milliseconds, or return `undefined` for invalid syntax.
+     * Trims surrounding whitespace. Accepts one- or two-digit fields
+     * (`[hours:]minutes:seconds`) and an optional 1–3 digit fraction of a second.
+     * Minutes and seconds must be in the range 0–59.
+     */
+    readonly parseClock: (input: string) => t.Msecs | undefined;
+
+    /**
      * Stable sort by time:
      * - valid timecodes first, ordered by time
      * - non-timecodes after, original relative order preserved

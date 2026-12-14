@@ -1,4 +1,4 @@
-import { run } from '../m.run.ts';
+import { runPrepared } from '../m.run.ts';
 import { PiSandboxFmt } from '../u/u.fmt.sandbox.ts';
 import { PiSandboxReport } from '../u/u.report.sandbox.ts';
 
@@ -150,7 +150,7 @@ export async function mainWith(
   if (parsed.profile) console.info(sheet);
   else deps.repaint(sheet);
 
-  const output = await run(resolved);
+  const output = await runPrepared(resolved);
   return {
     kind: 'run',
     input,

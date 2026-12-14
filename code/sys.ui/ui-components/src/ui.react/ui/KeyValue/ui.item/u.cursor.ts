@@ -4,6 +4,7 @@ import { Cursor } from '../m.Cursor/mod.ts';
 import { entryMode, shouldEnter, shouldRetarget, toEntryChange } from '../m.Cursor/u/u.event.ts';
 import { focusCursorRoot } from '../m.Cursor/u/u.navigation.ts';
 import { type Boundary as CursorBoundary, toBoundary } from '../m.Cursor/u/u.render.ts';
+import { toCursorItem } from '../m.Cursor/u/u.resolve.ts';
 import { type RenderContext } from './u.context.ts';
 
 export type { CursorBoundary };
@@ -12,15 +13,16 @@ export function toCursorBoundary(
   item: t.KeyValue.Item,
   context: RenderContext,
   scopePath: t.ObjectPath | undefined,
+  duplicateIds: ReadonlySet<string>,
 ): CursorBoundary | undefined {
   const cursor = context.cursor;
   if (!cursor || cursor.enabled === false) return undefined;
   if (!scopePath) return {};
 
-  const boundary = toBoundary(context.rootItems, scopePath, item, cursor.model);
+  const cursorItem = toCursorItem(item, scopePath, duplicateIds);
+  const boundary = toBoundary(cursorItem, cursor.model);
   const mode = entryMode(cursor.entry);
   const onChange = cursor.onChange;
-  const cursorItem = boundary.item;
   if (!cursorItem || !mode || !onChange) return boundary;
 
   const onClick: React.MouseEventHandler<HTMLElement> = (event) => {

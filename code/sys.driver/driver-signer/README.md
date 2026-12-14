@@ -63,10 +63,20 @@ including descriptive metadata. Formatting and object-key order changes are tole
 descriptive value invalidates the document signature even when the payload content pin is unchanged.
 Use the same kind when signing and verifying.
 
-In `sign` and `sign-verify` modes, the driver first writes its `build.sign` descriptor into the
-manifest by default, then signs the updated canonical document. A later signing, sidecar-write, or
-verification failure does not roll back the manifest update. Set
-`writeBack.distSignDescriptor: false` to disable that update; `verify` never writes it.
+The signed bytes are UTF-8 JSON with ECMAScript string escaping and finite-number rendering,
+two-space indentation, and exactly two final LF bytes. Arrays keep their order. Object keys that are
+array indices come first in numeric order; other own keys sort by UTF-16 code unit. The driver
+rejects numbers that parse as non-finite (such as `1e400`) before signing, verifying, or updating
+the manifest.
+
+In `sign` and `sign-verify` modes, the driver writes its `build.sign` descriptor into the manifest
+by default, then signs the exact bytes written. If the updated document exceeds the Dist file size
+limit (`Pkg.Dist.limits.manifestBytes`), the driver refuses before writing either file. A later
+signing, sidecar-write, or verification failure does not roll back a completed manifest update.
+
+Set `writeBack.distSignDescriptor: false` to leave the manifest unchanged; `verify` never writes it.
+In either case, the file size limit still applies to the input file, not the reconstructed signature
+message.
 
 Omitting `artifact.kind`, or setting it to `'manifest'`, signs or verifies exact file bytes and
 skips descriptor writeback—even if the filename is `dist.json`. Formatting or key-order changes then

@@ -6,8 +6,9 @@
  * ```ts
  * import { Dir } from '@sys/fs';
  *
- * const hash = await Dir.Hash.compute('./path/to/input-dir');
- * console.log(hash.hash.digest);
+ * const result = await Dir.Hash.compute('./path/to/input-dir');
+ * if (result.error) throw result.error;
+ * console.log(result.hash.digest);
  * ```
  */
 export { Dir } from './m.Dir.ts';

@@ -1,7 +1,7 @@
 import { Constraints, Stats, TestTree } from '../TestSuite.helpers/mod.ts';
 import { TestModel } from './TestModel.ts';
 import { Progress } from './TestSuiteModel.Progress.ts';
-import { DEFAULT, Delete, Hash, slug, type t, Time } from './common.ts';
+import { DEFAULT, Delete, Hash, Json, slug, type t, Time } from './common.ts';
 
 type LazyParent = () => t.TestSuiteModel;
 
@@ -34,11 +34,6 @@ export const TestSuiteModel = (args: {
 }): t.TestSuiteModel => {
   const { parent, description } = args;
   const id = `TestSuite.${slug()}`;
-  const hashCache = {
-    sha1: '',
-    sha256: '',
-  };
-
   const init = async (suite: t.TestSuiteModel) => {
     const state = suite.state;
     if (!state.ready) {
@@ -200,26 +195,16 @@ export const TestSuiteModel = (args: {
     },
 
     hash(algo = 'SHA1') {
-      if (hashCache.sha1 && algo === 'SHA1') return hashCache.sha1;
-      if (hashCache.sha256 && algo === 'SHA256') return hashCache.sha256;
-
-      const identity: string[] = [];
-      TestTree.walkDown(model, (e) => {
-        if (e.test) identity.push(`test:${e.test.description}`);
-        if (!e.test) identity.push(`suite:${e.suite.description}`);
+      const labels: string[] = [];
+      TestTree.walkDown(model, ({ suite, test }) => {
+        labels.push(test ? `test:${test.description}` : `suite:${suite.description}`);
       });
 
+      const text = Json.stringify(labels, 0);
       let hash = '';
-      if (algo === 'SHA1') hash = Hash.sha1(identity);
-      if (algo === 'SHA256') hash = Hash.sha256(identity);
-
-      const res = `suite:${hash}`;
-      if (model.ready) {
-        // Cache result when fully initialized.
-        if (algo === 'SHA1') hashCache.sha1 = res;
-        if (algo === 'SHA256') hashCache.sha256 = res;
-      }
-      return res;
+      if (algo === 'SHA1') hash = Hash.sha1(text);
+      if (algo === 'SHA256') hash = Hash.sha256(text);
+      return `suite:${hash}`;
     },
 
     toString: () => state.description,

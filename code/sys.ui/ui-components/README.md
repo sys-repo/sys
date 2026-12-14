@@ -17,21 +17,14 @@ Start with the group that matches the interface:
   [Tabs](https://jsr.io/@sys/ui-components/doc/react/layout/tabs).
 - **Media:** [Media](https://jsr.io/@sys/ui-components/doc/react/media) and
   [Player](https://jsr.io/@sys/ui-components/doc/react/player).
+- **Focus styling:** `FocusStyle` from `@sys/ui-components/style/focus` shares the focus-arrival
+  policy with component-owned paint.
 
-## Example
+Add a public subpath only when callers need to import a feature on its own. A new directory or API
+member is not reason enough.
 
-Use a React TSX toolchain that resolves JSR imports:
+## Component guides
 
-```tsx
-import { Button } from 'jsr:@sys/ui-components/react/button';
+- [Button](./src/ui.react/ui/Button/README.md) — text actions and keyboard focus.
 
-function MyComponent(props: { text: string }) {
-  return <Button>{props.text}</Button>;
-}
-```
-
-`Button` renders a `div` with `role="button"`, not a native button. Do not assume native keyboard
-activation or form behavior.
-
-See the [API documentation](https://jsr.io/@sys/ui-components/doc) for component props and other
-leaves.
+See the [API documentation](https://jsr.io/@sys/ui-components/doc) for component props and exports.

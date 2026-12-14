@@ -60,6 +60,8 @@ export declare namespace Registry {
         export type Options = J.JsrManifest.Pull.Options;
         /** Manifest pull response. */
         export type Response = J.JsrManifest.Pull.Response;
+        /** One selected manifest member's acquisition result. */
+        export type File = J.JsrManifest.Pull.File;
       }
     }
 

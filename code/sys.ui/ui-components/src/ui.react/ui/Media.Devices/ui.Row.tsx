@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Bullet, Button, Color, css } from './common.ts';
+import { Bullet, Button, Color, css, type t } from './common.ts';
 import { Icons } from './ui.Icons.ts';
 
 export type RowProps = {
@@ -8,7 +8,7 @@ export type RowProps = {
   device: MediaDeviceInfo;
   selected?: boolean;
   theme?: t.CommonTheme;
-  style?: t.CssInput;
+  style?: t.Style.Input;
   onSelect?: t.MediaDeviceHandler;
 };
 
@@ -59,7 +59,7 @@ export const Row: React.FC<RowProps> = (props) => {
   const Icon = wrangle.icon(device);
   const elBody = (
     <div className={styles.body.class}>
-      <Bullet theme={theme.name} selected={selected} />
+      <Bullet.UI theme={theme.name} dot={{ fill: selected ? Color.BLUE : undefined }} />
       <div className={styles.label.class}>{device.label}</div>
       <Icon color={color} size={18} />
     </div>

@@ -413,60 +413,82 @@ describe(`@sys/driver-pi/cli/Profiles/u.ocr.preflight`, () => {
     }
   });
 
-  it('preflight → rejects configured OCR languages absent from Tesseract data', async () => {
+  it('preflight → admits Poppler without Tesseract and does not probe or install OCR', async () => {
+    const fixture = depsFixture({ existing: ['/ocr/bin/pdfinfo', '/ocr/bin/pdftoppm'] });
+    const res = await preflightOcrStartup({
+      pdf: { enabled: true },
+      envPath: '',
+      standardBinDirs: ['/ocr/bin'],
+      exists: fixture.exists,
+      languageProbe: () => { throw new Error('No Tesseract to probe.'); },
+      setup: {
+        interactive: true,
+        prompt: () => { throw new Error('No install prompt for an available inspector.'); },
+      },
+    });
+    if (!res.enabled) throw new Error('Expected PDF inspection.');
+    expect(res.executables).to.eql({ pdfinfo: '/ocr/bin/pdfinfo', pdftoppm: '/ocr/bin/pdftoppm' });
+    expect(res.ocrUnavailable).to.contain('Missing OCR dependencies: tesseract');
+  });
+
+  it('preflight → excludes text OCR when a configured language is missing', async () => {
     const fixture = depsFixture({
       existing: ['/ocr/bin/pdfinfo', '/ocr/bin/pdftoppm', '/ocr/bin/tesseract'],
     });
-    let error: unknown;
+    const res = await preflightOcrStartup({
+      pdf: { enabled: true, languages: ['eng', 'deu'], defaultLanguage: 'deu' },
+      envPath: '',
+      standardBinDirs: ['/ocr/bin'],
+      exists: fixture.exists,
+      languageProbe: async () => ({
+        code: 0,
+        stdout: 'List of available languages in "/ocr/share/tessdata" (2):\neng\nosd\n',
+        stderr: '',
+      }),
+    });
+    if (!res.enabled) throw new Error('Expected PDF inspection.');
+    expect(res.executables.tesseract).to.eql(undefined);
+    expect(res.ocrUnavailable).to.contain('missing Tesseract language data: deu');
+    expect(res.ocrUnavailable).to.contain('Available languages: eng, osd');
+  });
 
-    try {
-      await preflightOcrStartup({
-        pdf: { enabled: true, languages: ['eng', 'deu'], defaultLanguage: 'deu' },
-        envPath: '',
-        standardBinDirs: ['/ocr/bin'],
-        exists: fixture.exists,
-        languageProbe: async () => ({
-          code: 0,
-          stdout: 'List of available languages in "/ocr/share/tessdata" (2):\neng\nosd\n',
-          stderr: '',
-        }),
-      });
-    } catch (err) {
-      error = err;
-    }
-
-    expect(error).to.be.instanceOf(Error);
-    if (error instanceof Error) {
-      expect(error.message).to.contain('missing Tesseract language data: deu');
-      expect(error.message).to.contain('Available languages: eng, osd');
-      expect(error.message).to.contain('adjust the profile');
+  it('preflight → only a missing executable degrades a rejected language probe', async () => {
+    const fixture = depsFixture({
+      existing: ['/ocr/bin/pdfinfo', '/ocr/bin/pdftoppm', '/ocr/bin/tesseract'],
+    });
+    const run = (cause: Error) => preflightOcrStartup({
+      pdf: { enabled: true },
+      envPath: '',
+      standardBinDirs: ['/ocr/bin'],
+      exists: fixture.exists,
+      languageProbe: () => Promise.reject(cause),
+    });
+    const res = await run(Object.assign(new Error('spawn'), { name: 'NotFound' }));
+    if (!res.enabled) throw new Error('Expected PDF inspection.');
+    expect(res.executables).to.eql({ pdfinfo: '/ocr/bin/pdfinfo', pdftoppm: '/ocr/bin/pdftoppm' });
+    expect(res.ocrUnavailable).to.contain('/ocr/bin/tesseract');
+    for (const name of ['PermissionDenied', 'NotCapable', 'Error']) {
+      const cause = Object.assign(new Error('not found'), { name });
+      const outcome = await run(cause).then(() => undefined, (error: unknown) => error);
+      expect(outcome).to.equal(cause);
     }
   });
 
-  it('preflight → reports failed Tesseract language probes with the exact argv', async () => {
+  it('preflight → reports failed Tesseract language probes without hiding Poppler', async () => {
     const fixture = depsFixture({
       existing: ['/ocr/bin/pdfinfo', '/ocr/bin/pdftoppm', '/ocr/bin/tesseract'],
     });
-    let error: unknown;
-
-    try {
-      await preflightOcrStartup({
-        pdf: { enabled: true, languages: ['eng'], defaultLanguage: 'eng' },
-        envPath: '',
-        standardBinDirs: ['/ocr/bin'],
-        exists: fixture.exists,
-        languageProbe: async () => ({ code: 2, stdout: '', stderr: 'failed to load tessdata' }),
-      });
-    } catch (err) {
-      error = err;
-    }
-
-    expect(error).to.be.instanceOf(Error);
-    if (error instanceof Error) {
-      expect(error.message).to.contain('tesseract language probe failed');
-      expect(error.message).to.contain('Command: /ocr/bin/tesseract --list-langs');
-      expect(error.message).to.contain('Exit code: 2');
-      expect(error.message).to.contain('failed to load tessdata');
-    }
+    const res = await preflightOcrStartup({
+      pdf: { enabled: true, languages: ['eng'], defaultLanguage: 'eng' },
+      envPath: '',
+      standardBinDirs: ['/ocr/bin'],
+      exists: fixture.exists,
+      languageProbe: async () => ({ code: 2, stdout: '', stderr: 'failed to load tessdata' }),
+    });
+    if (!res.enabled) throw new Error('Expected PDF inspection.');
+    expect(res.executables.tesseract).to.eql(undefined);
+    expect(res.ocrUnavailable).to.contain('Command: /ocr/bin/tesseract --list-langs');
+    expect(res.ocrUnavailable).to.contain('Exit code: 2');
+    expect(res.ocrUnavailable).to.contain('failed to load tessdata');
   });
 });

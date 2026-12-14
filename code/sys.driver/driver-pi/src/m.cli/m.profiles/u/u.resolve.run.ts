@@ -1,7 +1,7 @@
 import { Fs, type t } from '../common.ts';
 import { PI_AGENT_IMPORT, reportPkg, resolvePkg } from '../../u/u.resolve.pkg.ts';
-import { resolveSandboxSummary } from '../../u/u.resolve.sandbox.ts';
-import { resolveTempArtifactRoots } from '../../u/u.runtime.ts';
+import type { PermissionScope } from '../../u/u.args.ts';
+import { resolveSandbox } from '../../u/u.resolve.sandbox.ts';
 import { Sandbox } from '../../../m.core/m.extension/m.sandbox/mod.ts';
 import { ProfileMigrate } from '../u.migrate/mod.ts';
 import { ProfileContext } from './u.context.ts';
@@ -25,6 +25,7 @@ export type ResolvedProfileRun = {
   readonly env: Record<string, string>;
   readonly allowAll?: boolean;
   readonly pkg: t.StringModuleSpecifier;
+  readonly scope: PermissionScope;
   readonly sandbox: t.PiCli.SandboxSummary;
   readonly tools?: readonly string[];
 };
@@ -51,7 +52,7 @@ export async function resolveRun(
   const root = ProfilePath.root(cwd);
   const runOcrPreflight = options.ocrPreflight !== false && input.ocr?.preflight !== false;
 
-  // CLI profile selection is invocation-relative; paths authored inside YAML are root-relative.
+  // Profile selection is invocation-relative, independent of paths inside the YAML.
   const activeProfile = Fs.resolve(cwd.invoked, input.config);
   await ProfileMigrate.file(activeProfile);
   const checked = await ProfilesFs.validateYaml(activeProfile);
@@ -66,7 +67,16 @@ export async function resolveRun(
   }
   const prompt = profile.prompt;
   const capability = profile.sandbox?.capability;
-  const context = profile.sandbox?.context;
+  const authored = await ProfilePath.resolveAuthored(root, profile);
+  const skillArgs = toSkillArgs(authored.skills);
+
+  // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
+  const callerRead = input.read ?? [];
+  const callerWrite = input.write ?? [];
+  const read = [...authored.read, ...callerRead];
+  const write = [...authored.write, ...callerWrite];
+  // Check transport before a preview or launch can materialize context or extensions.
+  const { scope, summary } = await resolveSandbox({ cwd, read, write, allowAll: input.allowAll });
   const env = { ...(capability?.env ?? {}), ...(input.env ?? {}) };
   const ocrPreflight = runOcrPreflight
     ? await preflightOcrStartup({
@@ -78,25 +88,23 @@ export async function resolveRun(
       },
     })
     : { enabled: false as const };
+  if (ocrPreflight.enabled && ocrPreflight.ocrUnavailable) {
+    console.warn(`ocr_pdf unavailable (PDF page inspection is enabled): ${ocrPreflight.ocrUnavailable}`);
+  }
   const contextResolution = await ProfileContext.resolve({
-    cwd,
-    append: context?.append,
+    root,
+    append: authored.append,
     defaultSystem: prompt?.system == null,
   });
 
-  // Preserve caller paths for raw CLI resolution; extension policy receives absolute roots.
-  const read = [...ProfilePath.resolveAll(root, capability?.read), ...(input.read ?? [])];
-  const profileWrite = ProfilePath.resolveAll(root, capability?.write);
-  const callerWrite = input.write ?? [];
-  const write = [...profileWrite, ...callerWrite];
-  const tempArtifactRoots = await resolveTempArtifactRoots();
   const sandboxFsPolicy = Sandbox.Fs.resolvePolicy({
     cwd,
     read: [
-      ...ProfilePath.resolveAll(root, [...(capability?.read ?? []), ...(input.read ?? [])]),
-      ...tempArtifactRoots,
+      ...authored.read,
+      ...ProfilePath.resolveAll(root, callerRead),
+      ...scope.tempArtifactRoots,
     ],
-    write: [...profileWrite, ...ProfilePath.resolveAll(root, callerWrite)],
+    write: [...authored.write, ...ProfilePath.resolveAll(root, callerWrite)],
     remove: profile.tools?.remove,
     move: profile.tools?.move,
     copy: profile.tools?.copy,
@@ -122,13 +130,6 @@ export async function resolveRun(
       source: { builtin: PI_BUILTIN_TOOL_NAMES, extension: extensions.tools },
     })
     : undefined;
-  const sandbox = await resolveSandboxSummary({
-    cwd,
-    read,
-    write,
-    allowAll: input.allowAll,
-    context: { include: contextResolution.include },
-  });
 
   return {
     cwd,
@@ -141,6 +142,7 @@ export async function resolveRun(
       ...extensions.promptArgs,
       ...RuntimeMetadata.toPromptArgs({ cwd, profile: activeProfile }),
       ...extensions.args,
+      ...skillArgs,
       ...toFinalProvenanceSafetyArgs(),
       ...(input.args ?? []),
     ],
@@ -149,8 +151,10 @@ export async function resolveRun(
     env,
     allowAll: input.allowAll,
     pkg,
+    scope,
     sandbox: {
-      ...sandbox,
+      ...summary,
+      context: { include: contextResolution.include },
       launch: {
         stage: options.stage ?? 'launch-input',
         resolvedAt: new Date().toISOString(),
@@ -171,4 +175,14 @@ export async function resolveRun(
     },
     ...(tools ? { tools } : {}),
   };
+}
+
+function toSkillArgs(paths: readonly t.StringPath[]): string[] {
+  return paths.flatMap((path, index) => {
+    // Pi trims the resolved argument, not the spelling validated in YAML.
+    if (path !== path.trim()) {
+      throw new Error(`skills[${index}]: the resolved path has leading or trailing whitespace.`);
+    }
+    return ['--skill', path];
+  });
 }

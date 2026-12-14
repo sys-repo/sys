@@ -800,7 +800,7 @@ describe('R2 Provider: push', () => {
     it('skips asset reads and all writes when exact inline manifest bytes match', async () => {
       await withTmpDir(async (cwd) => {
         const stagingDir = await stageDist(cwd);
-        const dist = await loadStagedDist(stagingDir);
+        const manifestText = await readStagedManifestText(stagingDir);
         await Fs.remove(`${stagingDir}/asset.bin`);
         await Fs.remove(`${stagingDir}/index.html`);
         const writes: Write[] = [];
@@ -811,7 +811,7 @@ describe('R2 Provider: push', () => {
           createFiles: () =>
             filesHandle({
               writes,
-              remoteText: Json.stringify(dist),
+              remoteText: manifestText,
               entries: expectedEntries(),
             }),
         });
@@ -834,7 +834,7 @@ describe('R2 Provider: push', () => {
     it('skips writes when exact content-ref manifest bytes match', async () => {
       await withTmpDir(async (cwd) => {
         const stagingDir = await stageDist(cwd);
-        const dist = await loadStagedDist(stagingDir);
+        const manifestText = await readStagedManifestText(stagingDir);
         const writes: Write[] = [];
 
         const res = await R2Provider.push({
@@ -843,7 +843,7 @@ describe('R2 Provider: push', () => {
           createFiles: () =>
             filesHandle({
               writes,
-              remoteRefText: Json.stringify(dist),
+              remoteRefText: manifestText,
               entries: expectedEntries(),
             }),
         });
@@ -1024,6 +1024,13 @@ function expectWriteEventBefore(events: readonly Event[], before: Event, after: 
 async function addStagedFiles(stagingDir: t.StringDir, paths: readonly string[]) {
   for (const path of paths) await Fs.write(`${stagingDir}/${path}`, path);
   await Pkg.Dist.compute({ dir: stagingDir, save: true });
+}
+
+async function readStagedManifestText(stagingDir: t.StringDir): Promise<string> {
+  const { data, error } = await Fs.read(Fs.join(stagingDir, 'dist.json'));
+  if (!data) throw error ?? new Error('Missing staged dist.json bytes');
+  // The fixture re-encodes this text, so decoding must not strip a BOM or replace invalid bytes.
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
 }
 
 function fileEntry(path: string): t.Files.File {

@@ -5,8 +5,11 @@ native Deno and host-process APIs, not just portable web APIs.
 
 The root and [`/process`](https://jsr.io/@sys/process/doc/process) export `Process`:
 
-- `capture` runs a command and its arguments without a shell, retaining bounded stdout and stderr.
+- `capture` runs a command without a shell, with optional bounded stdin and caps on retained output.
 - `inherit` shares the parent's standard streams, suitable for interactive commands.
+- `inheritSequence` waits for each inherited command to exit before starting the next. It returns
+  the first nonzero exit code, or `0` if all succeed or the list is empty. If `inherit` rejects, the
+  sequence rejects. No command starts after a nonzero exit or rejection.
 - `spawn` returns a child handle with streaming output. Await its disposal when finished.
 - `sh` and `run` execute shell scripts. Do not interpolate untrusted input into shell source.
 
@@ -15,34 +18,37 @@ The root and [`/process`](https://jsr.io/@sys/process/doc/process) export `Proce
 ```ts
 import { Process } from 'jsr:@sys/process';
 
+const bytes = new TextEncoder().encode('hello world\n');
 const result = await Process.capture({
-  cmd: 'deno',
-  args: ['--version'],
-  clearEnv: true,
-  executionTimeout: 5_000,
+  cmd: '/bin/cat',
+  args: [],
+  stdin: { bytes, maxBytes: 4_096 },
+  stdoutOverflow: 'stop',
   maxStdoutBytes: 4_096,
-  maxStderrBytes: 4_096,
+  maxStderrBytes: 1_024,
+  executionTimeout: 5_000,
 });
 
-if (!result.success) throw new Error(`Command ${result.outcome}: ${result.text.stderr}`);
-if (result.stdoutTruncated || result.stderrTruncated) {
-  throw new Error('Command output was truncated.');
-}
-
-console.info(result.text.stdout);
+if (result.outcome === 'failed' || result.outcome === 'failed-to-start') throw result.error;
+if (!result.success) throw new Error(`Capture ${result.outcome} (exit ${result.code})`);
+console.info(result.stdout); // Complete stdout bytes, even if stderr was truncated.
 ```
 
-The example needs permission to execute `deno`. `clearEnv` removes inherited environment values;
-explicit `env` values and the library's command defaults still apply.
+The example needs permission to execute `/bin/cat`. If stdin exceeds `maxBytes`, capture rejects
+before starting the child. Otherwise it copies the bytes before spawn, writes them, and closes stdin
+for EOF. Omit `stdin` when no input is needed.
 
-Byte caps limit what is retained, not how long the child runs. `executionTimeout` bounds execution
-before termination and cleanup; it is not a deadline for the whole call.
+- **Diagnostic prefix:** By default, capture retains up to each byte cap and drains the rest. Check
+  `stdoutTruncated` and `stderrTruncated`; a successful exit can still have truncated output.
+- **Complete stdout:** Set `stdoutOverflow: 'stop'` and use `stdout` only on `success`. On stdout
+  overflow, `outcome` is `failed` and `failures[].phases` includes `stdout:overflow`. Other phases
+  may report cleanup errors. Stderr truncation does not invalidate complete stdout.
 
-A nonzero exit is a result, not an exception: `outcome: 'exited'` with `success: false`. Timeout,
-cancellation, failure to start, and post-spawn failure have distinct outcomes. Invalid arguments may
-reject the call. Capture owns child cleanup. Check the result and truncation flags before treating
-output as complete. See the [API documentation](https://jsr.io/@sys/process/doc/process) for
-cancellation and failure details.
+With stdin or stop-on-overflow, `executionTimeout` and abort stay active through pipe settlement,
+even after the direct child exits. Cleanup has a separate budget, so the timeout is not a return
+deadline. Use `outcome`, not the exit code alone: a capture can time out with exit code `0`.
+
+Invalid arguments may reject the call.
 
 ## Child ownership and host authority
 
@@ -61,7 +67,9 @@ Tests ending in `.process.ts` stay outside default `*.test.ts` discovery. Each m
 explicitly in a package task that selects its matching restrictive permission profile. Adding the
 file without that task is not evidence that the boundary was tested.
 
-- `deno task test:process` tests child cleanup with executable authority limited to `deno`.
+- `deno task test:process` checks signal handling and `Process.spawn` cleanup with executable
+  authority limited to `deno`.
 - `deno task test:retention` tests release of owned references with exposed GC and no runtime
   permissions. It uses injected children, not OS processes.
-- `deno task test:unit` uses broader test permissions and cannot prove either boundary.
+- `deno task test:unit` covers bounded stdin in `Process.capture` under broader permissions, not the
+  restricted-permission boundary.

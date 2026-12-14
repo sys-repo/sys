@@ -1,5 +1,5 @@
 import { Hash } from '@sys/crypto/hash';
-import { describe, expect, Fs, it, Json, type t, WebFixture } from '../../-test.ts';
+import { describe, expect, Fs, it, type t, WebFixture } from '../../-test.ts';
 import { setup, teardown } from '../../-test/u.fixture.dist.ts';
 import { DistServer } from '../mod.ts';
 import { D, type StartDependencies, startLocalWith } from '../u.server.start/mod.ts';
@@ -121,7 +121,7 @@ describe('DistServer.Local.start', () => {
         expect(DistServer.Error.is(error)).to.eql(true);
         expect(error?.reason).to.eql('unexpected-entry');
         expect(error?.message).to.eql('DistServer.start: pinned generation verification failed.');
-        expect(Json.stringify(error)).to.not.include(fixture.source);
+        expect(await Response.json(error).text()).to.not.include(fixture.source);
         expect(error).to.not.have.property('cause');
       } finally {
         await teardown(fixture);

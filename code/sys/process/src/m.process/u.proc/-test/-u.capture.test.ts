@@ -231,6 +231,222 @@ describe('Process.capture', () => {
     });
   });
 
+  describe('owned byte input and pipe settlement', () => {
+    it('cat → delivers the admitted bytes and EOF, independent of caller mutation', async () => {
+      const bytes = new Uint8Array([0, 255, 13, 10]);
+      const expected = bytes.slice();
+      const run = Process.capture({
+        cmd: '/bin/cat',
+        args: [],
+        stdin: { bytes, maxBytes: 4 },
+        stdoutOverflow: 'stop',
+        maxStdoutBytes: 4,
+        maxStderrBytes: 0,
+        executionTimeout: 2_000,
+      });
+      bytes.fill(3);
+      const res = await run;
+      expect(res.success).to.eql(true);
+      expect(res.stdout).to.eql(expected);
+      expect(res.stdoutTruncated).to.eql(false);
+    });
+
+    it('null stdin and explicit empty input → both deliver EOF', async () => {
+      for (const stdin of [undefined, { bytes: new Uint8Array(), maxBytes: 0 }]) {
+        const res = await Process.capture({
+          cmd: '/bin/cat',
+          args: [],
+          stdin,
+          executionTimeout: 2_000,
+          ...DEFAULT_CAPS,
+        });
+        expect(res.success).to.eql(true);
+        expect(res.stdout.length).to.eql(0);
+      }
+    });
+
+    it('invalid or exceeded input cap → rejects before spawn', async () => {
+      let spawns = 0;
+      for (const maxBytes of [-1, 1.5, 3]) {
+        const error = await ProcessTest.catchError(() =>
+          captureWith(() => {
+            spawns++;
+            throw new Error('unexpected spawn');
+          }, { args: [], stdin: { bytes: new Uint8Array(4), maxBytes }, ...DEFAULT_CAPS })
+        );
+        expect(error?.message).to.contain('stdin');
+      }
+      expect(spawns).to.eql(0);
+    });
+
+    it('early child exit → a partial stdin transfer cannot report success', async () => {
+      const bytes = new Uint8Array(4 * 1024 * 1024);
+      const res = requireFailed(
+        await Process.capture({
+          cmd: '/usr/bin/true',
+          args: [],
+          stdin: { bytes, maxBytes: bytes.length },
+          executionTimeout: 2_000,
+          ...DEFAULT_CAPS,
+        }),
+      );
+      expect(res.failures.flatMap((f) => f.phases)).to.include('stdin:write');
+    });
+
+    it('blocked pipe → timeout settles the writer and terminates the child', async () => {
+      const bytes = new Uint8Array(4 * 1024 * 1024);
+      const res = await Process.capture({
+        cmd: '/bin/sleep',
+        args: ['10'],
+        stdin: { bytes, maxBytes: bytes.length },
+        executionTimeout: 100,
+        terminationGrace: 100,
+        ...DEFAULT_CAPS,
+      });
+      expect(res.outcome).to.eql('timed-out');
+      expect(res.status?.signal).to.eql('SIGTERM');
+    });
+
+    it('unsettled input after abort → releases the lock and reports cleanup failure', async () => {
+      const controller = new AbortController();
+      const writing = Promise.withResolvers<void>();
+      const blocked = Promise.withResolvers<void>();
+      const stdin = new WritableStream<Uint8Array>({
+        write() {
+          writing.resolve();
+          return blocked.promise;
+        },
+      });
+      const closed = () => new ReadableStream<Uint8Array>({ start: (c) => c.close() });
+      const child = fakeChild({
+        status: Promise.resolve({ success: true, code: 0, signal: null }),
+        stdin,
+        stdout: closed(),
+        stderr: closed(),
+      });
+      const running = captureWith(
+        () => child,
+        {
+          args: [],
+          signal: controller.signal,
+          stdin: { bytes: new Uint8Array([1]), maxBytes: 1 },
+          ...DEFAULT_CAPS,
+        },
+        { cleanupTimeout: 20 },
+      );
+      try {
+        await writing.promise;
+        controller.abort();
+        const res = requireFailed(await resolveWithin(running, 500));
+        expect(res.termination.reason).to.eql('cancelled');
+        expect(res.failures.map((f) => f.phases)).to.eql([['stdin:settle']]);
+        expect(stdin.locked).to.eql(false);
+      } finally {
+        blocked.resolve();
+      }
+    });
+
+    it('write rejects during abort → preserves the independent error and stop reason', async () => {
+      const controller = new AbortController();
+      const writing = Promise.withResolvers<void>();
+      const abortRequested = Promise.withResolvers<void>();
+      const pending = Promise.withResolvers<void>();
+      const failure = new Error('independent sink failure');
+      const stdin = new WritableStream<Uint8Array>({
+        write(_bytes, sink) {
+          sink.signal.addEventListener('abort', () => abortRequested.resolve(), { once: true });
+          writing.resolve();
+          return pending.promise;
+        },
+      });
+      const closed = () => new ReadableStream<Uint8Array>({ start: (c) => c.close() });
+      const child = fakeChild({
+        status: Promise.resolve({ success: true, code: 0, signal: null }),
+        stdin,
+        stdout: closed(),
+        stderr: closed(),
+      });
+      const running = captureWith(() => child, {
+        args: [],
+        signal: controller.signal,
+        stdin: { bytes: new Uint8Array([1]), maxBytes: 1 },
+        ...DEFAULT_CAPS,
+      });
+      await writing.promise;
+      controller.abort();
+      await resolveWithin(abortRequested.promise, 500);
+      pending.reject(failure);
+      const res = requireFailed(await resolveWithin(running, 500));
+      expect(res.termination.reason).to.eql('cancelled');
+      expect(res.failures.map((entry) => entry.phases)).to.eql([['stdin:write']]);
+      expect(res.error).to.equal(failure);
+      expect(stdin.locked).to.eql(false);
+    });
+
+    it('one extra byte → overflow failure stops a live producer', async () => {
+      const res = requireFailed(
+        await captureEval(`console.log('abc'); setInterval(() => {}, 1000)`, {
+          stdoutOverflow: 'stop',
+          maxStdoutBytes: 3,
+          executionTimeout: 2_000,
+        }),
+      );
+      expect(res.termination.reason).to.eql('failure');
+      expect(res.failures.map((f) => f.phases)).to.eql([['stdout:overflow']]);
+      expect(res.status?.signal).to.eql('SIGTERM');
+      expect(res.text.stdout).to.eql('abc');
+      expect(res.stdoutTruncated).to.eql(true);
+    });
+
+    it('inherited output pipe → timeout survives successful direct-child exit', async () => {
+      // Only the fixture needs a grandchild; capture executes the supplied argv directly.
+      const res = await Process.capture({
+        cmd: '/bin/sh',
+        args: ['-c', 'sleep 1 &'],
+        stdoutOverflow: 'stop',
+        executionTimeout: 150,
+        ...DEFAULT_CAPS,
+      });
+      expect(res.outcome).to.eql('timed-out');
+      expect(res.status?.code).to.eql(0);
+      expect(res.termination.actions).to.eql([]);
+    });
+
+    it('live abort after exit → cancels the remaining reader without signalling', async () => {
+      const controller = new AbortController();
+      let cancelled = false;
+      const stdout = new ReadableStream<Uint8Array>({
+        cancel() {
+          cancelled = true;
+        },
+      });
+      const stderr = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.close();
+        },
+      });
+      const child = fakeChild({
+        status: Promise.resolve({ success: true, code: 0, signal: null }),
+        stdout,
+        stderr,
+      });
+      const run = captureWith(() => child, {
+        args: [],
+        stdoutOverflow: 'stop',
+        signal: controller.signal,
+        ...DEFAULT_CAPS,
+      });
+      await Time.delay(1);
+      controller.abort();
+      const res = await resolveWithin(run, 500);
+      expect(res.outcome).to.eql('cancelled');
+      expect(res.code).to.eql(0);
+      expect(res.termination.actions).to.eql([]);
+      expect(cancelled).to.eql(true);
+      expect(stdout.locked).to.eql(false);
+    });
+  });
+
   describe('output bounds', () => {
     it('stdout cap → retains the exact prefix and marks truncation', async () => {
       const res = await captureEval(
@@ -747,6 +963,7 @@ async function resolveWithin<T>(promise: Promise<T>, timeoutMs: number) {
 
 function fakeChild(input: {
   status: Promise<Deno.CommandStatus>;
+  stdin?: WritableStream<Uint8Array>;
   stdout: ReadableStream<Uint8Array>;
   stderr: ReadableStream<Uint8Array>;
   kill?: (signal: Deno.Signal) => void;
@@ -754,6 +971,7 @@ function fakeChild(input: {
   return {
     pid: 101,
     status: input.status,
+    stdin: input.stdin,
     stdout: input.stdout,
     stderr: input.stderr,
     kill: input.kill ?? (() => undefined),

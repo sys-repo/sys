@@ -1,13 +1,13 @@
 import React from 'react';
-import { type t, Style, Color, css, ObjectView } from './common.ts';
+import { Color, css, Dev, Style, type t } from './common.ts';
 
 export type FooLeafProps = {
   title?: string;
   node: t.TreeHostViewNode;
   path: t.ObjectPath;
-  padding?: t.CssPaddingInput;
+  padding?: t.CssEdges.Padding.Input;
   theme?: t.CommonTheme;
-  style?: t.CssInput;
+  style?: t.Style.Input;
 };
 
 export const FooLeaf: React.FC<FooLeafProps> = (props) => {
@@ -45,7 +45,7 @@ export const FooLeaf: React.FC<FooLeafProps> = (props) => {
         <div>
           {'🌳'} {props.title ?? `Leaf Panel`}
         </div>
-        <ObjectView
+        <Dev.ObjectView
           theme={theme.name}
           name={'t.TreeHostLeaf'}
           data={{ path: props.path, node: props.node }}

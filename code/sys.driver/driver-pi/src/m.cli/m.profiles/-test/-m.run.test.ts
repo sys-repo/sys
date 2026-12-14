@@ -1,4 +1,4 @@
-import { describe, expect, it } from '../../../-test.ts';
+import { describe, expect, expectError, it } from '../../../-test.ts';
 import { Process as ProcessOwner } from '../../common.ts';
 import { Ocr } from '../../../m.core/m.extension/m.ocr/mod.ts';
 import { Fs, Json, Path, Str, type t } from '../common.ts';
@@ -29,9 +29,62 @@ type RegisteredTool = {
 
 type GeneratedSandboxFsModule = {
   readonly default: (pi: { registerTool(tool: RegisteredTool): void }) => void;
+  readonly __sandboxFsTest: {
+    readonly roots: () => Pick<t.PiSandboxFsExtension.Policy, 'readRoots' | 'writeRoots'>;
+  };
 };
 
 describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
+  it('resolveRun → selects native skill paths without granting access or changing tools', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.skills.' })).absolute;
+    const root = Fs.join(dir, 'workspace');
+    const invoked = Fs.join(root, 'nested');
+    const config = Fs.join(dir, 'profile.yaml');
+    const outside = Fs.join(dir, 'shared', 'outline', 'SKILL.md');
+    const input = { cwd: { invoked, git: root }, config };
+    const options = { extensions: false, ocrPreflight: false };
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.writeJson(config, {}, { throw: true });
+      const closed = await resolveRun(input, options);
+      expect(skillPaths(closed.args)).to.eql([]);
+      await Fs.writeJson(config, { skills: [] }, { throw: true });
+      const empty = await resolveRun(input, options);
+      expect(skillPaths(empty.args)).to.eql([]);
+      const skills = ['.pi/skills', '../shared/outline/SKILL.md', 'shared/team notes'];
+      await Fs.writeJson(config, { skills }, { throw: true });
+      const selected = await resolveRun(input, options);
+      expect(skillPaths(selected.args)).to.eql([
+        Fs.join(root, '.pi/skills'),
+        outside,
+        Fs.join(root, 'shared/team notes'),
+      ]);
+      expect(selected.scope).to.eql(closed.scope);
+      expect(selected.scope.read).not.to.include(outside);
+      expect(selected.tools).to.eql(closed.tools);
+      const passthrough = { ...input, args: ['--skill', outside] };
+      const error = await expectError(() => resolveRun(passthrough, options));
+      expect(error.message).to.include('passthrough is not allowed: --skill');
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → rejects resolved skill paths that Pi would trim', async () => {
+    const root = (await Fs.makeTempDir({ prefix: 'pi.profile.skills.trim.' })).absolute;
+    const config = Fs.join(root, 'profile.yaml');
+    try {
+      await Fs.writeJson(config, { skills: ['shared/ /.'] }, { throw: true });
+      const input = { cwd: { invoked: root, git: root }, config };
+      const options = { extensions: false, ocrPreflight: false };
+      const error = await expectError(() => resolveRun(input, options));
+      const message = 'skills[0]: the resolved path has leading or trailing whitespace.';
+      expect(error.message).to.eql(message);
+    } finally {
+      await Fs.remove(root);
+    }
+  });
+
   it('resolveRun → default and custom system prompts retain the appended ZIP safety contract', async () => {
     const root = (await Fs.makeTempDir({ prefix: 'pi.zip.prompt.' })).absolute;
     const config = Fs.join(root, 'profile.yaml');
@@ -114,6 +167,141 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
       await Fs.remove(root);
       await Fs.remove(profileRoot);
       await Fs.remove(callerRoot);
+    }
+  });
+
+  it('resolveRun → preserves explicitly literal tilde paths from a nested cwd', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.literal-tilde.' })).absolute;
+    const root = Fs.join(dir, 'runtime');
+    const invoked = Fs.join(root, 'nested', 'child');
+    const config = '../../../profile.yaml';
+    const profileRead = Fs.join(root, '~', 'read');
+    const profileWrite = Fs.join(root, '~', 'write');
+    const notes = Fs.join(root, '~', 'notes');
+    const callerRead = '~/caller-read';
+    const callerWrite = '~/caller-write';
+    const content = 'Only the literal runtime-root target contains these bytes.';
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.ensureDir(Fs.dirname(notes));
+      await Fs.write(notes, content, { throw: true });
+      await Fs.write(
+        Fs.join(dir, 'profile.yaml'),
+        Str.dedent(`
+        sandbox:
+          capability:
+            read: ["./~/read", "~alice/notes"]
+            write: ["./~/write"]
+          context:
+            append: ["./~/notes", "./~/./notes"]
+      `).trimStart(),
+        { throw: true },
+      );
+
+      const input = {
+        cwd: { invoked, git: root },
+        config,
+        read: [callerRead],
+        write: [callerWrite],
+      };
+      const preview = await resolveRun(input, {
+        stage: 'preview',
+        extensions: false,
+        ocrPreflight: false,
+      });
+      const launch = await resolveRun(input, { ocrPreflight: false });
+      for (const resolved of [preview, launch]) {
+        expectRuntimeMetadata(resolved.args, {
+          cwd: invoked,
+          profile: Fs.join(dir, 'profile.yaml'),
+        });
+        expect(resolved.read).to.eql([profileRead, Fs.join(root, '~alice/notes'), callerRead]);
+        expect(resolved.write).to.eql([profileWrite, callerWrite]);
+        expect(resolved.sandbox.read?.detail).to.include(profileRead);
+        expect(resolved.sandbox.write?.detail).to.include(profileWrite);
+        expect(resolved.sandbox.context?.include).to.eql([notes]);
+        const bundle = await readContextBundle(resolved.args);
+        expect(bundle).to.contain(`## ${notes}\n\n${content}`);
+        expect(countOccurrences(bundle, content)).to.eql(1);
+      }
+
+      const extension = Fs.join(root, '.pi/@sys/extensions/sandbox.fs/mod.ts');
+      const generated = await importGenerated(extension);
+      const { readRoots, writeRoots } = generated.__sandboxFsTest.roots();
+      expect(readRoots).to.include.members([profileRead, Fs.join(root, callerRead)]);
+      expect(writeRoots).to.include.members([profileWrite, Fs.join(root, callerWrite)]);
+      expect(readRoots).not.to.include(profileWrite);
+      expect(readRoots).not.to.include(notes);
+      expect(writeRoots).not.to.include(profileRead);
+      expect(writeRoots).not.to.include(notes);
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → refuses comma grants before bundling preview or launch context', async () => {
+    const dir = (await Fs.makeTempDir({ prefix: 'pi.profile.comma.' })).absolute;
+    const root = Fs.join(dir, 'runtime');
+    const invoked = Fs.join(root, 'nested');
+    const config = Fs.join(dir, 'profile.yaml');
+    const notes = Fs.join(dir, 'context,only.md');
+    const content = 'Comma in a context path does not make it a permission grant.';
+    const input = { cwd: { root, invoked }, config };
+    const options = { extensions: false, ocrPreflight: false };
+    try {
+      await Fs.ensureDir(invoked);
+      await Fs.write(notes, content, { throw: true });
+      const context = { append: [notes] };
+      const capability = { read: ['./read,grant'] };
+      await Fs.write(config, Json.stringify({ sandbox: { capability, context } }), { throw: true });
+
+      for (const stage of ['preview', 'launch-input'] as const) {
+        const error = await expectError(() => resolveRun(input, { ...options, stage }));
+
+        expect(error.message).to.include('--allow-read');
+        expect(error.message).to.include(Fs.join(root, 'read,grant'));
+        expect(await Fs.exists(Fs.join(root, '.pi'))).to.eql(false);
+      }
+
+      await Fs.write(config, Json.stringify({ sandbox: { context } }), { throw: true });
+      const resolved = await resolveRun(input, { ...options, stage: 'preview' });
+
+      expect(resolved.sandbox.context?.include).to.eql([notes]);
+      expect(resolved.sandbox.read?.detail).not.to.include(notes);
+      expect(await readContextBundle(resolved.args)).to.include(content);
+
+      const commaRoot = Fs.join(dir, 'runtime,root');
+      const commaInput = { cwd: { root: commaRoot, invoked: commaRoot }, config };
+      await Fs.ensureDir(commaRoot);
+      const error = await expectError(() =>
+        resolveRun(commaInput, { ...options, stage: 'preview' })
+      );
+
+      expect(error.message).to.include('--allow-ffi').and.to.include(commaRoot);
+      expect(await Fs.exists(Fs.join(commaRoot, '.pi'))).to.eql(false);
+    } finally {
+      await Fs.remove(dir);
+    }
+  });
+
+  it('resolveRun → refuses a decoded NUL before bundling context', async () => {
+    const root = (await Fs.makeTempDir({ prefix: 'pi.profile.nul.' })).absolute;
+    const config = Fs.join(root, 'profile.yaml');
+    const input = { cwd: { root, invoked: root }, config };
+    const sandbox = { capability: { read: ['a\u0000b'] }, context: { append: ['notes.md'] } };
+    try {
+      await Fs.write(Fs.join(root, 'notes.md'), 'Valid context.', { throw: true });
+      await Fs.writeJson(config, { sandbox }, { throw: true });
+
+      for (const stage of ['preview', 'launch-input'] as const) {
+        const error = await expectError(() =>
+          resolveRun(input, { stage, extensions: false, ocrPreflight: false })
+        );
+        expect(error.message).to.include('--allow-read').and.to.include('a\\u0000b');
+        expect(await Fs.exists(Fs.join(root, '.pi'))).to.eql(false);
+      }
+    } finally {
+      await Fs.remove(root);
     }
   });
 
@@ -344,8 +532,9 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
 
       expect(resolved.args.filter((arg) => arg === '--extension').length).to.eql(1);
       expect(resolved.args).to.include(Fs.join(cwd, '.pi/@sys/extensions/zip/mod.read.ts'));
-      expect(appendSystemPrompts(resolved.args).join('\n'))
-        .not.to.contain('Runtime Tool Contract: ocr_pdf');
+      const prompt = appendSystemPrompts(resolved.args).join('\n');
+      expect(prompt).not.to.contain('Runtime Tool Contract: ocr_pdf');
+      expect(prompt).not.to.contain('Runtime Tool Contract: inspect_pdf_page');
     } finally {
       await Fs.remove(cwd);
     }
@@ -418,6 +607,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
 
         const prompt = appendSystemPrompts(input.args).join('\n');
         expect(prompt).to.contain('Runtime Tool Contract: ocr_pdf');
+        expect(prompt).to.contain('Runtime Tool Contract: inspect_pdf_page');
         expect(prompt).to.contain('Bash is not an OCR fallback.');
         expect(prompt).to.contain('default language deu');
         expect(prompt).not.to.contain('Runtime Tool Contract: remove');
@@ -428,6 +618,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
         if (!read.ok) throw read.error;
         const text = read.data ?? '';
         expect(text).to.contain("name: 'ocr_pdf'");
+        expect(text).to.contain("name: 'inspect_pdf_page'");
         expect(text).to.contain('"pdfinfo": "/ocr/bin/pdfinfo"');
         expect(text).to.contain('"pdftoppm": "/ocr/bin/pdftoppm"');
         expect(text).to.contain('"tesseract": "/ocr/bin/tesseract"');
@@ -748,6 +939,7 @@ describe(`@sys/driver-pi/cli/Profiles/m.run`, () => {
         expect(prompt).to.contain('deno run -ER jsr:@sys/driver-pi dsl');
         expect(prompt).to.contain('DSL guidance does not prove a tool is callable');
         expect(prompt).not.to.contain('Runtime Tool Contract: ocr_pdf');
+        expect(prompt).not.to.contain('Runtime Tool Contract: inspect_pdf_page');
         expectFinalProvenanceSafety(input.args);
         expect(input.env?.PI_PROFILE).to.eql('main');
         return Promise.resolve({ code: 0, success: true, signal: null });
@@ -863,7 +1055,9 @@ function expectRuntimeMetadata(
   expect(value).to.contain(`  cwd: ${expected.cwd}`);
   expect(value).to.contain('  pi:');
   expect(value).to.contain(`    active-profile: ${expected.profile}`);
-  expect(value).to.contain('    sandbox-paths-resolve-from: runtime-root');
+  expect(value).to.contain(
+    '    sandbox-paths-resolve-from: runtime-root (only ~ or paths starting with ~/ use launcher HOME)',
+  );
 }
 
 async function readContextBundle(args: readonly string[]) {
@@ -872,6 +1066,10 @@ async function readContextBundle(args: readonly string[]) {
   const read = await Fs.readText(path as t.StringPath);
   if (!read.ok) throw read.error;
   return read.data ?? '';
+}
+
+function skillPaths(args: readonly string[]) {
+  return args.flatMap((arg, index) => arg === '--skill' ? [args[index + 1]] : []);
 }
 
 function appendSystemPrompts(args: readonly string[]) {

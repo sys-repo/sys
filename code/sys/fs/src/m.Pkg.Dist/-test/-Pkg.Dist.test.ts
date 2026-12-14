@@ -30,7 +30,8 @@ describe('Pkg.Dist', () => {
     expect(VerifyInventory).to.equal(Dist.Inventory);
     expect(Object.keys(Pkg.Dist.Local).sort()).to.eql(['readPart', 'verify']);
     expect(Object.keys(Pkg.Dist.Pinned).sort()).to.eql(['admitManifest', 'readPart', 'verify']);
-    expect([Base.Dist, Dist.Local, Dist.Pinned].every(Object.isFrozen)).to.eql(true);
+    expect(Dist.limits).to.eql({ manifestBytes: D.contentLimits.manifestBytes });
+    expect([Base.Dist, Dist.Local, Dist.Pinned, Dist.limits].every(Object.isFrozen)).to.eql(true);
     expect(Object.keys(Pkg.Dist).sort()).to.eql([
       ...Object.keys(Base.Dist),
       'Inventory',
@@ -40,6 +41,7 @@ describe('Pkg.Dist', () => {
       'compute',
       'project',
       'load',
+      'limits',
     ].sort());
     expect(Pkg.Dist.Pins.capture).to.equal(Base.Dist.Pins.capture);
     for (const key of Obj.keys(Base.Dist)) {
@@ -84,10 +86,6 @@ describe('Pkg.Dist', () => {
         for (const { path } of files) expect(Obj.hasOwn(hash.parts, path)).to.eql(true);
       }
       expect(computed.dist.build.size.total).to.eql(10);
-      const text = await Fs.readText(Fs.join(dir, 'dist.json'));
-      expect(text.error).to.eql(undefined);
-      expect(text.data).to.eql(Json.stringify(computed.dist, 2));
-      expect(computed.manifestChecksum).to.eql(Hash.sha256(text.data));
       const changedBytes = new Uint8Array([11]);
       await Fs.write(Fs.join(dir, '__proto__'), changedBytes, { throw: true });
       const changed = await compute({ dir, filter });
@@ -110,7 +108,6 @@ describe('Pkg.Dist', () => {
     expect(res.exists).to.eql(true);
     expect(res.error).to.eql(undefined);
     expect(res.dir).to.eql(Fs.resolve(dir));
-    expect(res.manifestChecksum).to.eql(Hash.sha256(Json.stringify(dist, 2)));
     expect(res.pin).to.eql({ scheme: dist.hash.scheme, digest: dist.hash.digest });
     expect(dist.type.startsWith('https://jsr.io/@sys/types')).to.eql(true);
     expect(dist.type.endsWith(typesDistTypePath)).to.eql(true);
@@ -203,18 +200,27 @@ describe('Pkg.Dist', () => {
     expect(loaded.dist?.pkg).to.eql(undefined);
   });
 
-  it('save option → exact document bytes or no filesystem write', async () => {
+  it('save option → exact document bytes with or without a filesystem write', async () => {
     const { path: { dir, filepath } } = await Sample.init();
-    expect(await Fs.exists(filepath)).to.eql(false);
+    const pkg = { name: 'café "quoted"', version: '1.0.0' };
     const observed = await compute({ dir, pkg });
     expect(await Fs.exists(filepath)).to.eql(false);
-    expect(observed.manifestChecksum).to.eql(Hash.sha256(Json.stringify(observed.dist, 2)));
+    // Native JSON plus one LF defines the document independently of the project serializer.
+    const bytesOf = (dist: t.DistPkg) =>
+      new TextEncoder().encode(`${JSON.stringify(dist, null, 2)}\n`);
+    const checksumOf = async (bytes: Uint8Array<ArrayBuffer>) => {
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return `sha256-${new Uint8Array(digest).toHex()}`;
+    };
+    expect(observed.bytes).to.eql(bytesOf(observed.dist));
+    expect(observed.manifestChecksum).to.eql(await checksumOf(observed.bytes));
     const saved = await compute({ dir, pkg, save: true });
+    const read = await Fs.read(filepath);
+    if (!read.ok || !read.data) throw new Error(`Cannot read ${filepath}`, { cause: read.error });
+    expect(saved.bytes).to.eql(bytesOf(saved.dist));
+    expect(read.data).to.eql(saved.bytes);
+    expect(saved.manifestChecksum).to.eql(await checksumOf(new Uint8Array(read.data)));
     expect((await Fs.readJson(filepath)).data).to.eql(saved.dist);
-    const text = (await Fs.readText(filepath)).data ?? '';
-    expect(text.endsWith('\n')).to.eql(true);
-    expect(text.endsWith('\n\n')).to.eql(false);
-    expect(saved.manifestChecksum).to.eql(Hash.sha256((await Fs.read(filepath)).data));
     expect(saved.pin).to.eql(observed.pin);
   });
 

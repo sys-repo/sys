@@ -1,5 +1,5 @@
 /**
  * @module
- * JSON parsing and serialization helpers with safe parsing and circular-reference handling.
+ * Parse JSON and serialize plain data: shared children are encoded at each occurrence; cycles throw.
  */
 export * from './m.Json.ts';

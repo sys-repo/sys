@@ -18,11 +18,12 @@ type CursorArrivalState = {
   previousKey?: string;
 };
 
-export function useCursorArrivalCue(args: {
+/** Resolve the local current target once, independently of whether it flashes. */
+export function useCursorArrival(args: {
   readonly items: t.KeyValue.Item[];
   readonly cursor?: t.KeyValue.Cursor.Props;
   readonly fg: string;
-}): CursorArrivalCue | undefined {
+}) {
   const state = React.useRef<CursorArrivalState>({ adopted: false });
   const currentKey = toCursorCurrentKey(args.items, args.cursor);
   const mode = toCursorArrivalMode(args.cursor);
@@ -34,7 +35,10 @@ export function useCursorArrivalCue(args: {
     state.current.previousKey = currentKey;
   }, [currentKey]);
 
-  return cue ? { ...cue, fill: toCursorArrivalFill(args.fg, cue.kind) } : undefined;
+  const arrival: CursorArrivalCue | undefined = cue
+    ? { ...cue, fill: toCursorArrivalFill(args.fg, cue.kind) }
+    : undefined;
+  return { hasLocalCurrent: currentKey !== undefined, cue: arrival };
 }
 
 /**

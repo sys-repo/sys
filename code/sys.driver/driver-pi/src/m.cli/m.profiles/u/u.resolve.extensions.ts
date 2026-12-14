@@ -18,46 +18,91 @@ export type ResolveExtensionsInput = {
 export async function resolveExtensions(input: ResolveExtensionsInput) {
   if (!input.enabled) return { args: [], promptArgs: [], tools: [], contributions: [] };
 
-  const { cwd, sandboxFs, ocr } = input;
-  const filesystem = Sandbox.Fs.toolNames(sandboxFs).length > 0
-    ? await Sandbox.Fs.write({ cwd, policy: sandboxFs })
-    : undefined;
-  const ocrExtension = ocr
-    ? await Ocr.write({ cwd, policy: Ocr.resolveExtensionPolicy(ocr) })
-    : undefined;
-  const zipPolicy = input.zip?.enabled !== false
-    ? await Zip.resolvePolicy({
-      enabled: input.zip?.enabled,
-      extract: input.zip?.extract,
-      readRoots: await zipDirectoryRoots(sandboxFs.readRoots),
-      writeRoots: input.zip?.extract ? await zipDirectoryRoots(sandboxFs.writeRoots) : [],
-      protectedRoots: [...sandboxFs.protectedRoots],
-    })
-    : undefined;
-  const zipExtension = zipPolicy ? await Zip.write({ cwd, policy: zipPolicy }) : undefined;
-
+  const { cwd, sandboxFs, ocr, zip } = input;
+  const loaded: Contribution[] = [];
+  const tools = Sandbox.Fs.toolNames(sandboxFs);
+  if (tools.length) {
+    const { args } = await Sandbox.Fs.write({ cwd, policy: sandboxFs });
+    loaded.push({
+      name: 'filesystem tool contract',
+      args,
+      promptArgs: Sandbox.Fs.toPromptArgs(sandboxFs),
+      tools,
+    });
+  }
+  if (ocr) {
+    const { args, policy } = await writePdf(cwd, ocr, sandboxFs);
+    loaded.push({
+      name: 'OCR tool contract',
+      args,
+      promptArgs: Ocr.toPromptArgs(policy),
+      tools: Ocr.toolNames(policy),
+    });
+  }
+  if (zip?.enabled !== false) {
+    const { args, policy } = await writeZip(cwd, zip, sandboxFs);
+    loaded.push({
+      name: 'ZIP tool contract',
+      args,
+      promptArgs: Zip.toPromptArgs(policy),
+      tools: Zip.toolNames(policy),
+    });
+  }
   return {
-    contributions: [
-      ...(filesystem ? ['filesystem tool contract'] : []),
-      ...(ocrExtension ? ['OCR tool contract'] : []),
-      ...(zipExtension ? ['ZIP tool contract'] : []),
-    ],
-    args: [
-      ...(filesystem?.args ?? []),
-      ...(ocrExtension?.args ?? []),
-      ...(zipExtension?.args ?? []),
-    ],
-    promptArgs: [
-      ...(filesystem ? Sandbox.Fs.toPromptArgs(sandboxFs) : []),
-      ...(ocrExtension && ocr ? Ocr.toPromptArgs(ocr.policy) : []),
-      ...(zipExtension && zipPolicy ? Zip.toPromptArgs(zipPolicy) : []),
-    ],
-    tools: [
-      ...(filesystem ? Sandbox.Fs.toolNames(sandboxFs) : []),
-      ...(ocrExtension && ocr ? Ocr.toolNames(ocr.policy) : []),
-      ...(zipExtension && zipPolicy ? Zip.toolNames(zipPolicy) : []),
-    ],
+    contributions: loaded.map((part) => part.name),
+    args: loaded.flatMap((part) => part.args),
+    promptArgs: loaded.flatMap((part) => part.promptArgs),
+    tools: loaded.flatMap((part) => part.tools),
   };
+}
+
+/**
+ * Helpers:
+ */
+type Contribution = {
+  name: string;
+  args: readonly string[];
+  promptArgs: readonly string[];
+  tools: readonly string[];
+};
+
+async function writePdf(
+  cwd: t.StringDir,
+  ocr: t.PiOcrExtension.Extension.PolicyInput,
+  sandboxFs: t.PiSandboxFsExtension.Policy,
+) {
+  const publication = {
+    writeRoots: await pdfWriteDirectories(sandboxFs.writeRoots),
+    protectedRoots: sandboxFs.protectedRoots,
+    copy: sandboxFs.copy.enabled,
+  };
+  const policy = { ...Ocr.resolveExtensionPolicy(ocr), publication };
+  return await Ocr.write({ cwd, policy });
+}
+
+async function writeZip(
+  cwd: t.StringDir,
+  zip: ResolveExtensionsInput['zip'],
+  sandboxFs: t.PiSandboxFsExtension.Policy,
+) {
+  const policy = await Zip.resolvePolicy({
+    enabled: zip?.enabled,
+    extract: zip?.extract,
+    readRoots: await zipDirectoryRoots(sandboxFs.readRoots),
+    writeRoots: zip?.extract ? await zipDirectoryRoots(sandboxFs.writeRoots) : [],
+    protectedRoots: [...sandboxFs.protectedRoots],
+  });
+  return await Zip.write({ cwd, policy });
+}
+
+/** Stages and no-replace file publication need a directory, never the parent of a file grant. */
+async function pdfWriteDirectories(roots: readonly t.StringPath[]) {
+  const dirs: t.StringPath[] = [];
+  for (const path of roots) {
+    const info = await lstat(path);
+    if (info?.isDirectory && !info.isSymlink) dirs.push(path);
+  }
+  return dirs;
 }
 
 /** Preserve directory and absent roots without broadening exact file grants to their parents. */

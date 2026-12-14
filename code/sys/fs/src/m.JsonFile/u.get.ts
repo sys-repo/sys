@@ -1,4 +1,4 @@
-import { type t, Fs, Immutable, Is, Obj, Time } from './common.ts';
+import { Fs, Immutable, Is, Obj, type t, Time } from './common.ts';
 
 /**
  * Get or create a file handle.
@@ -38,7 +38,10 @@ export async function get<D extends t.JsonFile.Doc>(
     const { error } = await Fs.writeJson(path, doc.current);
     if (error) {
       // Revert change on error.
-      doc.change((d) => (d['.meta'].modifiedAt = before));
+      doc.change((d) => {
+        if (before === undefined) delete d['.meta'].modifiedAt;
+        else d['.meta'].modifiedAt = before;
+      });
       return { error };
     }
 
@@ -65,7 +68,8 @@ export async function get<D extends t.JsonFile.Doc>(
   // If this is a brand-new file and the caller requested `touch`,
   // synchronise the initial state to disk immediately and start clean.
   if (!exists && options.touch) {
-    await file.save();
+    const { error } = await file.save();
+    if (error) throw new Error(`Failed to touch JSON file: ${path}`, { cause: error });
   }
 
   return doc as t.JsonFile.Instance<D>;

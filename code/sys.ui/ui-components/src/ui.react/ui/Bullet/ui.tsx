@@ -1,37 +1,74 @@
-import React from 'react';
-import { type t, Color, css, D } from './common.ts';
+import { RingSpinner } from '../Spinners.Ring/mod.ts';
+import { Color, css, D, Num, type t, useSizeObserver } from './common.ts';
 
-type P = t.BulletProps;
+const borderWidth = 1;
+const layer = { gridArea: '1 / 1', placeSelf: 'center' } as const;
+const overlayLayer = {
+  position: 'absolute',
+  overflow: 'visible',
+  placeSelf: 'center',
+} as const;
 
-/** Small status bullet with selected and filled states. */
-export const Bullet: React.FC<P> = (props) => {
-  const { colorTransition = 0 } = props;
-  const Size = props.size ?? D.size;
-
-  /**
-   * Render:
-   */
+/** Paint a dot, with an optional decorative halo. */
+export const Bullet: t.FC<t.Bullet.Props> = (props) => {
+  const { dot, halo } = props;
   const theme = Color.theme(props.theme);
-  const backgroundColor = wrangle.backgroundColor(props, theme);
+  const diameter = dot?.diameter ?? D.diameter;
+  const fill = dot?.fill ?? theme.bg;
+  const borderOpacity = dot?.borderOpacity ?? D.borderOpacity[theme.name];
+  const colorTransition = dot?.colorTransition ?? 0;
+  const overlay = halo?.layout === 'overlay';
+  const size = useSizeObserver<HTMLDivElement>();
+  // Measure the dot itself. Its symmetric border is outside the observed content box.
+  const center = overlay && size.ready
+    ? Math.max(size.width, size.height) + 2 * borderWidth
+    : diameter;
+  const ring = halo && {
+    ...haloGeometry(center, halo),
+    mode: halo.mode,
+    arcColor: haloArcColor(fill, theme),
+    trackColor: halo.trackColor,
+  };
+  const reserved = overlay ? undefined : ring;
+  const outer = reserved?.diameter ?? diameter;
+
   const styles = {
     base: css({
-      Size,
+      Size: outer,
       position: 'relative',
       borderRadius: '50%',
-      backgroundColor: theme.bg,
+      backgroundColor: reserved ? undefined : theme.bg,
       display: 'grid',
     }),
-    body: css({
+    // Only a reserved halo can impose a footprint on the root.
+    floor: reserved && { minWidth: outer, minHeight: outer },
+    ring: css(overlay ? overlayLayer : layer, { color: theme.fg, pointerEvents: 'none' }),
+    center: css(layer, {
+      Size: diameter,
+      display: 'grid',
       borderRadius: '50%',
-      border: `solid 1px ${Color.alpha(theme.fg, 0.16)}`,
-      backgroundColor,
+      backgroundColor: theme.bg,
+    }),
+    body: css({
+      position: overlay ? 'relative' : undefined,
+      display: overlay ? 'grid' : undefined,
+      backgroundColor: fill,
+      borderRadius: '50%',
+      border: `solid ${borderWidth}px ${Color.alpha(theme.fg, borderOpacity)}`,
       transition: colorTransition ? `background-color ${colorTransition}ms ease` : undefined,
     }),
   };
 
+  const surround = ring && <RingSpinner.UI {...ring} style={styles.ring} />;
+  const body = (
+    <div ref={overlay ? size.ref : undefined} className={styles.body.class}>
+      {overlay && surround}
+    </div>
+  );
   return (
-    <div className={css(styles.base, props.style).class}>
-      <div className={styles.body.class}></div>
+    <div className={css(styles.base, props.style, styles.floor).class}>
+      {reserved && surround}
+      {reserved ? <div className={styles.center.class}>{body}</div> : body}
     </div>
   );
 };
@@ -39,11 +76,17 @@ export const Bullet: React.FC<P> = (props) => {
 /**
  * Helpers:
  */
-const wrangle = {
-  backgroundColor(props: P, theme: t.Color.Theme) {
-    const { selected = D.selected, filled = D.filled } = props;
-    if (selected) return props.selectedColor ?? Color.BLUE;
-    if (filled) return props.filledColor ?? Color.alpha(theme.fg, 0.16);
-    return theme.bg;
-  },
-} as const;
+function haloArcColor(fill: t.Color.AlphaInput, theme: t.Color.Theme) {
+  const hue = Color.toHex(fill);
+  return hue === Color.WHITE || hue === theme.bg ? theme.fg : hue;
+}
+
+function haloGeometry(center: t.Pixels, { weight, gap }: t.Bullet.Halo.Props) {
+  const naturalGap = center <= D.diameter
+    ? Math.max(3, center / 2)
+    : Math.min(7, Math.ceil(4 * Math.sqrt(center / D.diameter)));
+  const naturalThickness = Math.max(3, Num.round(naturalGap * 3 / 4));
+  const thickness = weight === 'thin' ? Math.min(2, naturalThickness) : naturalThickness;
+  const clearance = Num.Is.finite(gap) && gap >= 0 ? gap : naturalGap;
+  return { diameter: center + 2 * (clearance + thickness), thickness };
+}

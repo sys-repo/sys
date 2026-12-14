@@ -25,6 +25,13 @@ sections:
       If generated vocabulary is missing, repair the nearest owning `common/t.ts` or template source.
       Do not bypass the local type lane with one-off imports in generated component files.
 
+  - label: Specimen state
+    items: |
+      A suite definition runs once, not once per opening. Its preference signals are shared by hosts.
+      Keep a transient sample or other per-opening control with its harness session: subject and debug
+      panel share it there, but a second host or a new session starts at the default. Omitting the
+      control from storage alone does not achieve this. Verify reopen without pressing Reset.
+
   - label: Speech acts
     items: |
       add a UI component named <ComponentName>

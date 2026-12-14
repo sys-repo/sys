@@ -1,12 +1,13 @@
 import { describe, expect, it, Str, type t } from '../../../-test.ts';
 import { c, Cli, Fmt, stripAnsi } from '../../mod.ts';
+import { TerminalLink } from '../../../m.testing/mod.ts';
 
 const plain = (input: t.CliFormat.Service.Input, options: t.CliFormat.Service.Options = {}) =>
   stripAnsi(Fmt.Service.format(input, { terminal: false, ...options }));
 const detail = { label: 'shell', value: 'plain' };
 const input = { name: 'example', status: { state: 'ready', details: [detail] } } as const;
 
-// Physical line boundaries and OSC targets are deliberate byte-level contracts in these tests.
+// Physical line boundaries and link destinations are deliberate contracts in these tests.
 describe('Cli.Fmt.Service', () => {
   it('exposes one renderer through both public aggregates', () => {
     expect(Cli.Fmt.Service).to.equal(Fmt.Service);
@@ -260,12 +261,15 @@ describe('Cli.Fmt.Service', () => {
     };
     for (const width of [24, 42, 100]) {
       const raw = Fmt.Service.format(service, { width, urlHyperlinks: true });
-      expect(raw).to.contain(`\x1b]8;;${new URL(href).href}\x1b\\`);
-      expect(stripAnsi(raw)).to.eql(plain(service, { width }));
+      const expected = plain(service, { width });
+      expect(stripAnsi(TerminalLink.label(raw, new URL(href)) ?? '')).to.eql(
+        expected.slice(expected.indexOf('http://')),
+      );
+      expect(stripAnsi(raw)).to.eql(expected);
       expect(raw).not.to.contain('\x1b[4m');
     }
     expect(Fmt.Service.format(service, { width: 4, urlHyperlinks: true })).not.to.contain(
-      '\x1b]8;;',
+      TerminalLink.prefix,
     );
     expect(plain({ ...service, urlDisplay: { ipv4Loopback: 'exact' } })).to.contain(href);
   });
@@ -284,7 +288,9 @@ describe('Cli.Fmt.Service', () => {
     expect(line).to.contain(Fmt.omission('…'));
     expect(line).to.contain(c.gray('/files/manifest'));
     expect(line).not.to.contain(c.cyan('/files/manifest'));
-    expect(line).to.contain(`\x1b]8;;${new URL(href).href}\x1b\\`);
+    expect(stripAnsi(TerminalLink.label(line, new URL(href)) ?? '')).to.eql(
+      'http://localhost…/files/manifest',
+    );
   });
 
   it('preserves clipped port and suffix style boundaries', () => {
@@ -312,7 +318,7 @@ describe('Cli.Fmt.Service', () => {
       expect(stripAnsi(line)).to.contain(item.text);
       expect(line).to.contain(c.bold(c.cyan('8080')));
       expect(line).to.contain(item.suffix);
-      expect(line).to.contain(`\x1b]8;;${new URL(item.href).href}\x1b\\`);
+      expect(stripAnsi(TerminalLink.label(line, new URL(item.href)) ?? '')).to.eql(item.text);
     }
   });
 
@@ -355,7 +361,7 @@ describe('Cli.Fmt.Service', () => {
         });
         expect(stripAnsi(rendered)).to.contain('invalid URL');
         expect(rendered).not.to.contain(href);
-        expect(rendered).not.to.contain('\x1b]8;;');
+        expect(rendered).not.to.contain(TerminalLink.prefix);
       }
     }
     for (const scheme of ['http', 'https', 'ws', 'wss', 'ftp']) {
@@ -367,14 +373,17 @@ describe('Cli.Fmt.Service', () => {
         terminal: false,
         urlHyperlinks: true,
       });
-      expect(rendered.includes('\x1b]8;;')).to.eql(scheme !== 'ftp');
+      if (scheme === 'ftp') expect(rendered).not.to.contain(TerminalLink.prefix);
+      else expect(stripAnsi(TerminalLink.label(rendered, new URL(href)) ?? '')).to.eql(href);
       expect(stripAnsi(rendered)).to.contain(href);
     }
-    const link = Fmt.hyperlink('local', new URL('file:///fixture/dist.json'));
-    expect(Fmt.Service.format({ ...input, presentation: { formatDetail: () => link } }, {
+    const target = new URL('file:///fixture/dist.json');
+    const link = Fmt.hyperlink('local', target);
+    const rendered = Fmt.Service.format({ ...input, presentation: { formatDetail: () => link } }, {
       terminal: false,
       urlHyperlinks: false,
-    })).to.contain(link);
+    });
+    expect(TerminalLink.label(rendered, target)).to.eql('local');
   });
 
   it('refuses aggregate source, output, and line-limit overflow rather than truncating silently', () => {

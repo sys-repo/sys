@@ -1,10 +1,11 @@
-import { Is } from '../common.ts';
+import { Is, Process, type t } from '../common.ts';
 import { mergeFailures } from './u.failure.ts';
 
 /** Authoritative terminal reason for one Cell start lifecycle. */
 export type ShutdownReason =
   | `signal:${Deno.Signal}`
   | 'keyboard:interrupt'
+  | 'keyboard:quit'
   | { readonly kind: 'presentation'; readonly cause: unknown };
 
 /** First-request-wins shutdown authority for one Cell start lifecycle. */
@@ -12,9 +13,14 @@ export type ShutdownSignal = {
   readonly signal: AbortSignal;
   /** Settles only when a shutdown request becomes terminal. */
   readonly done: Promise<ShutdownReason>;
+  /** Either terminal winner retires ready controls, including a non-aborting service outcome. */
+  readonly claimed: Promise<void>;
+  readonly settled: boolean;
   readonly reason?: ShutdownReason;
   /** Request Ctrl+C-equivalent shutdown and escalation; true when this request becomes terminal. */
   interrupt(): boolean;
+  /** Request normal shutdown without counting as an interrupt. */
+  quit(): boolean;
   /** Request presentation shutdown; true when this failure becomes terminal. */
   failPresentation(cause: unknown): boolean;
   /** Claim service completion without aborting or settling `done`; true when it becomes terminal. */
@@ -24,14 +30,12 @@ export type ShutdownSignal = {
 };
 
 type ShutdownSignalDeps = {
-  addSignalListener(signal: Deno.Signal, handler: () => void): void;
-  removeSignalListener(signal: Deno.Signal, handler: () => void): void;
+  on: t.Process.Signal.Lib['on'];
   exit(code: number): never;
 };
 
 const DEFAULT_DEPS: ShutdownSignalDeps = {
-  addSignalListener: (signal, handler) => Deno.addSignalListener(signal, handler),
-  removeSignalListener: (signal, handler) => Deno.removeSignalListener(signal, handler),
+  on: Process.Signal.on,
   exit: (code) => Deno.exit(code),
 };
 
@@ -40,7 +44,7 @@ export function createShutdownSignal(
 ): ShutdownSignal {
   const deps: ShutdownSignalDeps = { ...DEFAULT_DEPS, ...overrides };
   const ctrl = new AbortController();
-  const added: Array<{ readonly signal: Deno.Signal; readonly handler: () => void }> = [];
+  const disposers: Array<() => void> = [];
   let interruptCount = 0;
   let resolveDone: (reason: ShutdownReason) => void = () => undefined;
   let reason: ShutdownReason | undefined;
@@ -49,9 +53,15 @@ export function createShutdownSignal(
   const done = new Promise<ShutdownReason>((resolve) => {
     resolveDone = resolve;
   });
-  const request = (nextReason: ShutdownReason) => {
+  const claimed = Promise.withResolvers<void>();
+  const seal = () => {
     if (settled) return false;
     settled = true;
+    claimed.resolve();
+    return true;
+  };
+  const request = (nextReason: ShutdownReason) => {
+    if (!seal()) return false;
     reason = nextReason;
     resolveDone(reason);
     ctrl.abort(reason);
@@ -64,42 +74,38 @@ export function createShutdownSignal(
     return accepted;
   };
 
-  const add = (signal: Deno.Signal) => {
-    const handler = () => interrupt(`signal:${signal}`);
-
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     try {
-      deps.addSignalListener(signal, handler);
-      added.push({ signal, handler });
+      const binding = deps.on(signal, () => interrupt(`signal:${signal}`));
+      if (binding.kind === 'attached') disposers.push(binding.dispose);
     } catch {
-      // Some runtimes/platforms do not support all signals. Keep shutdown best-effort.
+      // Keep signal attachment best-effort; keyboard shutdown remains available.
     }
-  };
-
-  add('SIGINT');
-  add('SIGTERM');
+  }
 
   return {
     signal: ctrl.signal,
     done,
+    claimed: claimed.promise,
+    get settled() {
+      return settled;
+    },
     get reason() {
       return reason;
     },
     interrupt: () => interrupt('keyboard:interrupt'),
+    quit: () => request('keyboard:quit'),
     failPresentation: (cause) => request(Object.freeze({ kind: 'presentation' as const, cause })),
-    seal() {
-      if (settled) return false;
-      settled = true;
-      return true;
-    },
+    seal,
     dispose() {
       let failed = false;
       let failure: unknown;
-      const retained: typeof added = [];
-      for (const entry of added.splice(0)) {
+      const retained: typeof disposers = [];
+      for (const dispose of disposers.splice(0)) {
         try {
-          deps.removeSignalListener(entry.signal, entry.handler);
+          dispose();
         } catch (cause) {
-          retained.push(entry);
+          retained.push(dispose);
           if (!failed) {
             failed = true;
             failure = cause;
@@ -108,7 +114,7 @@ export function createShutdownSignal(
           }
         }
       }
-      added.push(...retained);
+      disposers.push(...retained);
       if (failed) throw failure;
     },
   };

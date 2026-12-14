@@ -17,10 +17,13 @@ const COLORS = {
 export type ServiceColor = keyof typeof COLORS;
 export type ServiceTextPart = { readonly text: string; readonly color: ServiceColor };
 export type ServiceTextOptions = {
-  readonly check: (length: number, cells: number) => void;
+  /** Admit styled output before composition; omissions do not count as source. */
+  readonly check: (length: number, cells: number, hasSource: boolean) => void;
   readonly color?: ServiceColor;
   readonly fragments?: (text: string, offset: number) => readonly ServiceTextPart[];
   readonly underline?: boolean;
+  /** When clipping would leave only the omission marker, spend its cell on source text instead. */
+  readonly preferSource?: boolean;
   readonly compose?: typeof composeServiceText;
 };
 
@@ -31,30 +34,33 @@ export function fitServiceText(
   options: ServiceTextOptions,
 ): string {
   if (width === 0) {
-    options.check(0, 0);
+    options.check(0, 0, false);
     return '';
   }
   const fragments = (text: string, offset: number): readonly ServiceTextPart[] => {
     return options.fragments?.(text, offset) ?? [{ text, color: options.color ?? 'gray' }];
   };
-  const finish = (parts: readonly ServiceTextPart[], cells: number) => {
+  const finish = (parts: readonly ServiceTextPart[], cells: number, hasSource: boolean) => {
     const underline = options.underline ?? false;
     const length = styledLineBudget(parts, underline);
-    options.check(length, cells);
+    options.check(length, cells, hasSource);
     const compose = options.compose ?? composeServiceText;
     return compose(parts, underline);
   };
   const measure = Text.Width.measure;
   const cells = measure(text);
-  if (width === undefined || cells <= width) return finish(fragments(text, 0), cells);
+  if (width === undefined || cells <= width) return finish(fragments(text, 0), cells, text !== '');
   return Text.ellipsize(text, width, {
-    render({ head, ellipsis, tail }) {
+    render: function render({ head, ellipsis, tail }): string {
+      if (options.preferSource && !head && !tail) {
+        return ellipsis ? Text.ellipsize(text, width, { ellipsis: '', render }) : '';
+      }
       const marker: ServiceTextPart[] = ellipsis ? [{ text: ellipsis, color: 'dim' }] : [];
       const start = fragments(head, 0);
       const end = fragments(tail, text.length - tail.length);
       const parts = [...start, ...marker, ...end];
       const cells = measure(head) + measure(ellipsis) + measure(tail);
-      return finish(parts, cells);
+      return finish(parts, cells, head !== '' || tail !== '');
     },
   });
 }
@@ -66,14 +72,18 @@ export function composeServiceText(parts: readonly ServiceTextPart[], underline:
 }
 
 /** Choose label and value column widths for the whole service list. */
-export function serviceLayout(labels: string[], width: number | undefined) {
+export function serviceLayout(labels: string[], width: number | undefined, markerCells?: number) {
   const natural = Text.Width.max(labels);
-  const gap = width !== undefined && width < 4 ? 0 : 3;
+  const markedGap = 1 + (markerCells ?? 0);
+  // Keep one label cell and two value cells (source plus ellipsis) beside the gutter.
+  const markerLane = markerCells !== undefined && (width === undefined || width >= markedGap + 3);
+  const gap = markerLane ? markedGap : width !== undefined && width < 4 ? 0 : 3;
   const labelWidth = width === undefined
     ? natural
     : Math.min(natural, Math.floor((width - gap) / 2));
   const reserve = labelWidth + gap;
-  return { labelWidth, reserve, valueWidth: width === undefined ? undefined : width - reserve };
+  const valueWidth = width === undefined ? undefined : width - reserve;
+  return { labelWidth, reserve, valueWidth, markerLane };
 }
 
 /** Select the fragment overlapping a range, without styling or joining it yet. */

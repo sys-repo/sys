@@ -160,7 +160,9 @@ export async function proveWith(makeClient: typeof Fetch.make, options: t.ProofO
     require(index.ok, `UI index failed: Fetch status ${index.status}.`);
     const indexBytes = new Uint8Array(await index.data.arrayBuffer());
     const indexHash = Hash.sha256(indexBytes);
-    const expectedIndexHash = Hash.sha256(expected.get('index.html'));
+    const expectedIndex = expected.get('index.html');
+    require(expectedIndex !== undefined, 'Selected local Dist is missing index.html.');
+    const expectedIndexHash = Hash.sha256(expectedIndex);
     require(indexHash === expectedIndexHash, 'UI index mismatch.');
     requests++;
     const api = await client.json<unknown>(`${ORIGIN}/api/hello`);

@@ -79,7 +79,9 @@ describe('CompositeHash.builder own-key preservation', () => {
       hash.add(key, 'after');
       expect(hash.length).to.eql(1);
       for (const parts of [hash.parts, hash.toObject().parts]) {
-        expect(Object.getOwnPropertyDescriptor(parts, key)?.value).to.eql(Hash.sha256('after'));
+        expect(Object.getOwnPropertyDescriptor(parts, key)?.value).to.eql(
+          `${Hash.sha256('after')}:size=5`,
+        );
       }
       expect(hash.digest).to.eql(Hash.sha256(Hash.sha256('after')));
       expect(setterCalls).to.eql(0);

@@ -1,33 +1,30 @@
-import { type t, Err } from './common.ts';
+import { Err, Is, type t } from './common.ts';
 
 export const create: t.EditorCrdt.Link.CreateDoc = async (ctx, repo, bounds) => {
-  type R = t.EditorCrdt.Link.CreateResult;
-  const editor = ctx.editor;
-  const fail = (err: string) => ({ ok: false, error: Err.std(err) }) as R;
+  const { editor } = ctx;
+  const fail = (message: string): t.EditorCrdt.Link.CreateResult => ({
+    ok: false,
+    error: { ...Err.std(message), kind: 'UNKNOWN' },
+  });
 
-  // 1. Create the CRDT doc and form the token.
-  const res = await repo.create({});
-  if (!res.ok) return res satisfies R;
-
-  const doc = res.doc;
-  const uri = `crdt:${doc.id}`;
-
-  // 2. Guard: operate only on the originating editor's current model.
-  const model = editor.getModel?.();
-  if (!model) return fail(`The editor does not have a model`);
-  if (model.uri.toString(true) !== bounds.model.uri.toString(true)) {
-    return fail(`The editor's model URI does not match the URI on the clicked link`);
+  const model = editor.getModel();
+  if (Is.nil(model)) return fail('The editor does not have a model');
+  if (model.uri.toString() !== bounds.model.uri.toString()) {
+    return fail("The editor's model URI does not match the URI on the clicked link");
   }
 
-  // 3. Replace the link text at the given range.
-  const { range, startOffset } = bounds;
-  editor.executeEdits('crdt.link.create', [{ range, text: uri, forceMoveMarkers: true }]);
+  const result = await repo.create({});
+  if (!result.ok) return result;
+  if (editor.getModel() !== model) {
+    return fail('The editor changed models while creating the document');
+  }
 
-  // 4. Move caret to end of inserted token and reveal.
-  const after = model.getPositionAt(startOffset + uri.length);
+  const { range, startOffset } = bounds;
+  const token = `crdt:${result.doc.id}`;
+  editor.executeEdits('crdt.link.create', [{ range, text: token, forceMoveMarkers: true }]);
+
+  const after = model.getPositionAt(startOffset + token.length);
   editor.setPosition(after);
   editor.revealPositionInCenterIfOutsideViewport?.(after);
-
-  // Finish up.
-  return { ok: true, doc };
+  return result;
 };

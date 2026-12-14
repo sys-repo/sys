@@ -8,8 +8,8 @@ import {
   Rx,
   Schedule,
   type t,
-  Time,
 } from '../../../-test.ts';
+import { disposeTestRepo } from '../../../-test/u.repo.ts';
 import { Crdt } from '../common.ts';
 import { EditorCrdt } from '../mod.ts';
 import { __test as RegisterTest } from '../u.Link.register.ts';
@@ -95,6 +95,17 @@ describe('Monaco/Crdt', () => {
         life.dispose();
       });
 
+      it('declines a create URI without an originating model', async () => {
+        const monaco = MonacoFake.monaco();
+        const model = MonacoFake.model('crdt:create');
+        using _life = await EditorCrdt.Link.register(ready(model, monaco), () => {
+          throw new Error('An unowned create link reached the click handler');
+        });
+
+        const uri = monaco.Uri.from({ scheme: 'crdt', path: 'create' });
+        expect(await monaco.editor._open(uri)).to.equal(false);
+      });
+
       it('scopes provider to the given language id', async () => {
         const monaco = MonacoFake.monaco();
         const model = MonacoFake.model('crdt:abc/x');
@@ -178,10 +189,7 @@ describe('Monaco/Crdt', () => {
       beforeAll(() => {
         repo = Crdt.repo();
       });
-      afterAll(async () => {
-        await repo.dispose();
-        await Time.wait(110);
-      });
+      afterAll(() => disposeTestRepo(repo));
 
       it('creates a doc, inserts `crdt:<id>` token, moves caret, and returns { doc }', async () => {
         // Arrange.
@@ -227,43 +235,66 @@ describe('Monaco/Crdt', () => {
         expect(pos?.column).to.eql(expectedPos.column);
       });
 
-      it('returns { error } and performs no edits when bounds.model.uri != active model', async () => {
-        // Arrange
-        const ctx = MonacoFake.ctx();
-        const { monaco, editor } = ctx;
+      it('rejects a foreign model without allocating or editing', async () => {
+        const monaco = MonacoFake.monaco();
+        const origins = collidingDisplayUris(monaco);
+        const origin = MonacoFake.model('aaa crdt:create end', { uri: origins.first });
+        const active = MonacoFake.model('bbb crdt:create end', { uri: origins.second });
+        const editor = MonacoFake.editor(active);
+        const ctx = { editor, monaco: MonacoFake.asMonaco(monaco) };
+        const bounds = substringBounds(origin, 'crdt:create');
+        const position = editor.getPosition();
 
-        const modelA = editor.getModel()!;
-        modelA.setValue('xxx crdt:create yyy');
+        const guardedRepo: t.CrdtRepo = {
+          ...repo,
+          create() {
+            throw new Error('A foreign link tried to allocate a document');
+          },
+        };
+        const res = await EditorCrdt.Link.create(ctx, guardedRepo, bounds);
 
-        // Different model; bounds will point here.
-        const modelB = monaco.editor.createModel('hello world', 'plaintext');
+        expect(res.ok).to.equal(false);
+        expect(active.getValue()).to.equal('bbb crdt:create end');
+        expect(editor.getPosition()).to.eql(position);
+      });
 
-        const { range, startOffset } = substringBounds(modelA, 'crdt:create');
-        const before = modelA.getValue();
-        const beforePos = editor.getPosition();
+      it('does not edit a replacement model that reuses the URI during creation', async () => {
+        const model = MonacoFake.model('before crdt:create after', { uri: 'inmemory://m/pending' });
+        const replacement = MonacoFake.model('other! crdt:create text!', { uri: model.uri });
+        const editor = MonacoFake.editor(model);
+        const ctx = { editor, monaco: MonacoFake.monaco({ cast: true }) };
+        const bounds = substringBounds(model, 'crdt:create');
 
-        const bounds: t.MonacoDriver.Link.Bounds = {
-          model: { uri: modelB.uri },
-          range,
-          startOffset,
-        } as unknown as t.MonacoDriver.Link.Bounds;
+        const entered = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const pendingRepo: t.CrdtRepo = {
+          ...repo,
+          async create(initial) {
+            entered.resolve();
+            await resume.promise;
+            return repo.create(initial);
+          },
+        };
+        const pending = EditorCrdt.Link.create(ctx, pendingRepo, bounds);
+        await entered.promise;
+        editor.setModel(replacement);
+        const position = editor.getPosition();
+        resume.resolve();
 
-        // Act
-        const res = await EditorCrdt.Link.create(ctx, repo, bounds);
+        const result = await pending;
+        expect(result.ok).to.equal(false);
+        expect(model.getValue()).to.equal('before crdt:create after');
+        expect(replacement.getValue()).to.equal('other! crdt:create text!');
+        expect(editor.getPosition()).to.eql(position);
+      });
+    });
 
-        // Assert: error result and no buffer change.
-        expect(res).to.be.ok;
-        expect(res!.doc).to.equal(undefined);
-        expect(res!.error).to.be.ok;
-        expect(res!.error!.message).to.be.a('string').and.to.include('model');
-
-        const after = modelA.getValue();
-        expect(after).to.eql(before);
-
-        // Assert: caret unchanged.
-        const afterPos = editor.getPosition();
-        expect(afterPos?.lineNumber).to.eql(beforePos?.lineNumber);
-        expect(afterPos?.column).to.eql(beforePos?.column);
+    describe('Link.enable routing', () => {
+      it('routes each create link once and survives the first opener retiring', () => {
+        return verifyCreateRouting('first');
+      });
+      it('routes each create link once and survives the second opener retiring', () => {
+        return verifyCreateRouting('second');
       });
     });
 
@@ -272,10 +303,7 @@ describe('Monaco/Crdt', () => {
       beforeAll(() => {
         repo = Crdt.repo();
       });
-      afterAll(async () => {
-        await repo.dispose();
-        await Time.wait(110);
-      });
+      afterAll(() => disposeTestRepo(repo));
 
       it('registers a listener and, on create-event, inserts token and calls onCreate', async () => {
         // Arrange.
@@ -512,6 +540,102 @@ describe('Monaco/Crdt', () => {
       });
     });
 
+    async function verifyCreateRouting(retire: 'first' | 'second') {
+      await using setup = new AsyncDisposableStack();
+      const repo = Crdt.repo({ network: [] });
+      setup.defer(() => disposeTestRepo(repo));
+      const create = repo.create;
+      let allocations = 0;
+      repo.create = (initial) => {
+        allocations += 1;
+        return create(initial);
+      };
+
+      const { monaco, open } = orderedOpeners();
+      const origins = collidingDisplayUris(monaco);
+      const first = await register('first');
+      const second = await register('second');
+      await click(first);
+      expect(second.model.getValue()).to.equal('second crdt:create tail');
+      expect(second.results).to.eql([]);
+      await click(second);
+      expect(first.results.length).to.equal(1);
+
+      const [departing, remaining] = retire === 'first' ? [first, second] : [second, first];
+      departing.life.dispose();
+      departing.model.setValue(`${departing.name} crdt:create tail`);
+      expect(await open(departing.uri)).to.equal(false);
+      expect(allocations).to.equal(2);
+      expect(departing.results.length).to.equal(1);
+
+      // Reopen the previously discovered link; this checks opener retirement, not rediscovery.
+      remaining.model.setValue(`${remaining.name} crdt:create tail`);
+      await click(remaining);
+      expect(departing.model.getValue()).to.equal(`${departing.name} crdt:create tail`);
+      expect(departing.results.length).to.equal(1);
+
+      async function register(name: 'first' | 'second') {
+        const model = MonacoFake.model(`${name} crdt:create tail`, { uri: origins[name] });
+        const ctx = { editor: MonacoFake.editor(model), monaco: MonacoFake.asMonaco(monaco) };
+        const results: t.EditorCrdt.Link.CreateResult[] = [];
+        const onCreate = (result: t.EditorCrdt.Link.CreateResult) => void results.push(result);
+        const life = setup.use(await EditorCrdt.Link.enable(ctx, repo, { onCreate }));
+        const uri = monaco.languages._provideLinks('yaml', model)!.links[0].url as t.Monaco.Uri;
+        return { name, model, results, life, uri };
+      }
+
+      async function click(host: Awaited<ReturnType<typeof register>>) {
+        const count = host.results.length;
+        const completed = first.results.length + second.results.length;
+        const before = allocations;
+        expect(await open(host.uri), `${host.name} link handled`).to.equal(true);
+        await Schedule.waitFor(() => first.results.length + second.results.length > completed);
+        expect(allocations, 'allocations per click').to.equal(before + 1);
+        expect(host.results.length, `${host.name} received its own result`).to.equal(count + 1);
+        const result = host.results[count];
+        if (!result.ok) throw result.error;
+        expect(host.model.getValue()).to.equal(`${host.name} crdt:${result.doc.id} tail`);
+      }
+    }
+
+    /** Monaco's literal '?' and literal '%3F' paths coincide only in skip-encoding mode. */
+    function collidingDisplayUris(monaco: t.MonacoFake.Global.Shape) {
+      const uri = (path: string, key: string) => {
+        return Object.assign(monaco.Uri.from({ scheme: 'inmemory', authority: 'm', path }), {
+          toString: (skipEncoding?: boolean) => skipEncoding ? 'inmemory://m/a%3Fb' : key,
+        });
+      };
+      return {
+        first: uri('/a?b', 'inmemory://m/a%3Fb'),
+        second: uri('/a%3Fb', 'inmemory://m/a%253Fb'),
+      };
+    }
+
+    /** Match Monaco's global, newest-first dispatch; leave link generation to the provider. */
+    function orderedOpeners() {
+      const monaco = MonacoFake.monaco();
+      type Opener = Parameters<typeof monaco.editor.registerLinkOpener>[0];
+      const openers: Opener[] = [];
+      monaco.editor.registerLinkOpener = (opener) => {
+        openers.unshift(opener);
+        return {
+          dispose() {
+            const index = openers.indexOf(opener);
+            if (index >= 0) openers.splice(index, 1);
+          },
+        };
+      };
+      return {
+        monaco,
+        async open(uri: t.Monaco.Uri) {
+          for (const opener of openers) {
+            if (await opener.open(uri)) return true;
+          }
+          return false;
+        },
+      };
+    }
+
     /**
      * Build a valid CRDT link click with the required fields.
      */
@@ -545,13 +669,12 @@ describe('Monaco/Crdt', () => {
 
 /**
  * Find bounds for the first occurrence of `substring` within `model`.
- * - Returns { range, startOffset } for use as editor link bounds pieces.
- * - This derives a range from offsets (non-overlapping with RangeUtil).
+ * Derive the range and positions from the substring offsets.
  */
 function substringBounds(
   model: t.Monaco.TextModel,
   substring: string,
-): { range: t.Monaco.I.IRange; startOffset: number } {
+): t.MonacoDriver.Link.Bounds {
   const source = model.getValue();
   const startOffset = source.indexOf(substring);
   if (startOffset < 0) throw new Error(`substring not found: ${substring}`);
@@ -564,5 +687,5 @@ function substringBounds(
     endLineNumber: end.lineNumber,
     endColumn: end.column,
   };
-  return { range, startOffset };
+  return { model: { uri: model.uri }, start, end, range, startOffset, endOffset };
 }

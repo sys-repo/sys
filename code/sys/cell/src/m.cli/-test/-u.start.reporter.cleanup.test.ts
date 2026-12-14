@@ -1,5 +1,4 @@
-import { describe, expect, it } from '../../-test.ts';
-import { stripAnsi } from '../common.ts';
+import { describe, expect, it, stripAnsi } from './common.ts';
 import { createHarness, readyBody, redrawKey } from './u.fixture.start-reporter.ts';
 
 describe('@sys/cell/cli start reporter cleanup', () => {
@@ -142,7 +141,7 @@ describe('@sys/cell/cli start reporter cleanup', () => {
       harness.resize({ width: 40, height: 10 });
       reporter.redraw();
       reporter.starting(1);
-      reporter.ready({ text: 'body', render: () => 'body' });
+      reporter.ready(readyBody());
       reporter.complete('summary');
 
       expect(harness.effects).to.eql(settled);

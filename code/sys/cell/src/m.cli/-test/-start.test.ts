@@ -1,5 +1,5 @@
-import { describe, expect, Fs, it, Str, type t, Testing } from '../../-test.ts';
-import { Cli, stripAnsi } from '../common.ts';
+import { TerminalLink } from '@sys/cli/testing';
+import { c, Cli, describe, expect, Fs, it, Str, stripAnsi, type t, Testing } from './common.ts';
 import { CellCli } from '../mod.ts';
 import {
   addressInUseServiceSource,
@@ -38,6 +38,7 @@ describe(`@sys/cell/cli start`, () => {
 
   it('start → renders all descriptor and caller package identity combinations', async () => {
     const callerPkg: t.Pkg = { name: '@sys/ui', version: '0.0.39' };
+    const url = new URL('https://jsr.io/@sys/ui@0.0.39');
     const cases: readonly {
       label: string;
       name?: t.Cell.Id;
@@ -70,6 +71,7 @@ describe(`@sys/cell/cli start`, () => {
       const input: t.CellCli.Input = {
         argv: ['start', fs.dir, '--reporter', 'raw'],
         ...(item.pkg ? { pkg: item.pkg } : {}),
+        ...(item.label === 'named-package' ? { versionLink: 'jsr' } : {}),
       };
       const captured = await captureInfo(() => CellCli.run(input));
       const res = captured.result;
@@ -83,7 +85,14 @@ describe(`@sys/cell/cli start`, () => {
           : undefined,
       );
 
-      const text = stripAnsi(captured.output.join('\n'));
+      const raw = captured.output.join('\n');
+      const link = input.versionLink === 'jsr' && Cli.Is.terminal('stdout');
+      expect(TerminalLink.label(raw, url)).to.eql(
+        link ? c.underline(callerPkg.version) : undefined,
+      );
+      if (!link) expect(raw).not.to.contain(TerminalLink.prefix);
+      expect(res.text).not.to.contain(TerminalLink.prefix);
+      const text = stripAnsi(raw);
       expect(text).to.eql(stripAnsi(res.text));
       expect(text).not.to.contain('@sys/cell');
       expect(text).not.to.contain('Untitled');
@@ -154,7 +163,7 @@ describe(`@sys/cell/cli start`, () => {
     const summaryRoot = lines.find((line) => line.startsWith('root')) ?? '';
     const returnedSummaryRoot = returnedLines.find((line) => line.startsWith('root')) ?? '';
 
-    expect(raw).not.to.contain('\x1b]8;;');
+    expect(raw).not.to.contain(TerminalLink.prefix);
     expect(emitted).to.eql(returned);
     expect(res.identity).to.eql(undefined);
     expect(emitted).not.to.contain('@sys/cell');

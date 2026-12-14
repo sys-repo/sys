@@ -1,4 +1,5 @@
-import { type t } from './common.ts';
+import { parseClock } from '../core/u.parseClock.ts';
+import type { t } from './common.ts';
 
 /**
  * Pure functional implementation of `Composite.toVirtualTimeline`.
@@ -161,7 +162,7 @@ function parseSlice(raw: string): {
   if (left === '') start = { kind: 'open' };
   else {
     if (left.startsWith('-')) return null; // negative start not supported
-    const ms = parseTimecode(left);
+    const ms = parseClock(left);
     if (ms == null) return null;
     start = { kind: 'abs', ms };
   }
@@ -171,30 +172,14 @@ function parseSlice(raw: string): {
     null;
   if (right === '') end = { kind: 'open' };
   else if (right.startsWith('-')) {
-    const ms = parseTimecode(right.slice(1));
+    const ms = parseClock(right.slice(1));
     if (ms == null) return null;
     end = { kind: 'relEnd', ms };
   } else {
-    const ms = parseTimecode(right);
+    const ms = parseClock(right);
     if (ms == null) return null;
     end = { kind: 'abs', ms };
   }
 
   return { start: start!, end: end! };
-}
-
-/**
- * Parse "HH:MM:SS(.mmm)" or "MM:SS(.mmm)" to milliseconds.
- * Returns undefined for invalid forms.
- */
-function parseTimecode(s: string): number | undefined {
-  const m = /^(\d{1,2}:)?([0-5]?\d):([0-5]?\d)(\.\d{1,3})?$/.exec(s.trim());
-  if (!m) return undefined;
-  const hasHours = !!m[1];
-  const h = hasHours ? Number(m[1].slice(0, -1)) : 0;
-  const min = Number(m[2]);
-  const sec = Number(m[3]);
-  const frac = m[4] ? Number(m[4].slice(1).padEnd(3, '0')) : 0;
-  if (min > 59 || sec > 59) return undefined;
-  return h * 3600000 + min * 60000 + sec * 1000 + frac;
 }

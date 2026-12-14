@@ -25,7 +25,7 @@ if ('serviceWorker' in navigator && !import.meta.env.DEV) {
   if (globalThis.document.readyState === 'complete') {
     void registerSw();
   } else {
-    window.addEventListener('load', registerSw, { once: true });
+    globalThis.addEventListener('load', registerSw, { once: true });
   }
 }
 
@@ -48,6 +48,9 @@ export async function main() {
 
   if (params.has('monaco-smoke')) {
     const { MonacoSmoke } = await import('./ui.MonacoSmoke.tsx');
+    // Start the observation window before either editor can request its runtime assets.
+    performance.clearResourceTimings();
+    performance.setResourceTimingBufferSize(512);
     root.render(
       <React.StrictMode>
         <MonacoSmoke />

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  type t,
   Color,
   css,
   D,
@@ -9,6 +8,7 @@ import {
   Signal,
   SplitPane,
   STORAGE_KEY,
+  type t,
   useSizeObserver,
 } from './common.ts';
 import { State } from './u.state.ts';
@@ -17,7 +17,7 @@ import { MainColumn } from './ui.col.Main.tsx';
 type P = t.SampleProps;
 
 export const Sample: React.FC<P> = (props) => {
-  const { debug = false, repo, signals, factory } = props;
+  const { debug = false, repo, signals, factory, onRequestRedraw } = props;
   const doc = signals.doc.value;
   const paths = Signal.toObject(signals.paths);
 
@@ -35,14 +35,17 @@ export const Sample: React.FC<P> = (props) => {
    */
   React.useEffect(() => State.clearMain(signals), [doc?.id]); // ← Reset UI when CRDT document changes.
   Signal.useEffect(() => setYaml(signals.yaml.value));
+
+  // Catch up on document changes delivered before the replacement callback committed.
+  React.useLayoutEffect(() => {
+    onRequestRedraw?.();
+  }, [onRequestRedraw]);
+
+  // Use the current callback without resubscribing when the host attachment changes.
+  const requestRedraw = React.useEffectEvent(() => onRequestRedraw?.());
   Signal.useEffect(() => {
-    /**
-     * Effect: Redraw Monitoring
-     * (NB: bubble notification to alert host container to refresh).
-     */
-    const doc = signals.doc.value;
-    const events = doc?.events();
-    events?.$.subscribe((e) => props.onRequestRedraw?.());
+    const events = signals.doc.value?.events();
+    events?.$.subscribe(() => requestRedraw());
     return events?.dispose;
   });
 

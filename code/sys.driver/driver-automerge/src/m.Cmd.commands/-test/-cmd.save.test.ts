@@ -27,11 +27,14 @@ describe('Command: "doc:save"', () => {
     // 3. Save.
     const res = await client.send('doc:save', { doc: doc.id, path });
     const file = await Fs.read(Fs.resolve(res.path));
-    expect(file.data?.byteLength).to.eql(res.bytes);
+    if (!file.ok || file.data === undefined) {
+      throw new Error(`Cannot read saved CRDT: ${file.path}`, { cause: file.error });
+    }
+    expect(file.data.byteLength).to.eql(res.bytes);
     expect(Hash.sha256(file.data)).to.eql(res.hash);
 
     // 4. Verify saved CRDT.
-    const am = A.load<D>(file.data!);
+    const am = A.load<D>(file.data);
     expect(am).to.eql(initial);
     expect(am).to.eql(doc.current);
   });

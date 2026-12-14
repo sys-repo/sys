@@ -9,7 +9,8 @@
  * - `Timecode.regex` → compiled `RegExp`
  * - `Timecode.is()` → type guard for valid codes
  * - `Timecode.kindOf()` → lexical form ('MM:SS' | 'HH:MM:SS' | 'HH:MM:SS.mmm')
- * - `Timecode.parse()` → parse to milliseconds
+ * - `Timecode.parse()` → parse a valid fixed-width timecode to milliseconds
+ * - `Timecode.parseClock()` → parse a media clock such as `1:02:03.4`, or return `undefined`
  * - `Timecode.format()` → format milliseconds into a timecode
  * - `Timecode.sort()` → stable lexical/temporal ordering
  * - `Timecode.toEntries()` → convert `{ [tc]: data }` → sorted entries

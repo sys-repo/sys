@@ -1,4 +1,5 @@
 import { Is, Obj, type t } from '../../common.ts';
+import { isStableId, toDuplicateIds } from '../../u/u.identity.ts';
 import { isGroup, isRow } from '../../u/u.is.ts';
 
 type Item = t.KeyValue.Item;
@@ -53,13 +54,13 @@ export function findItem(
 }
 
 function toCursorItems(items: readonly Item[], scopePath: t.ObjectPath): CursorItem[] {
-  const duplicates = duplicateIds(items);
+  const duplicates = toDuplicateIds(items);
   return items
     .map((item) => toCursorItem(item, scopePath, duplicates))
     .filter((item): item is CursorItem => !Is.nil(item));
 }
 
-function toCursorItem(
+export function toCursorItem(
   item: Item,
   scopePath: t.ObjectPath,
   duplicateIds: ReadonlySet<string>,
@@ -81,27 +82,9 @@ export function itemsAtScope(items: readonly Item[], path: t.ObjectPath): readon
 
   const [head, ...tail] = path;
   if (!isStableId(head)) return [];
-  if (duplicateIds(items).has(head)) return [];
+  if (toDuplicateIds(items).has(head)) return [];
 
   const item = items.find((candidate) => candidate.id === head);
   if (!item || !isGroup(item)) return [];
   return itemsAtScope(item.items, tail);
-}
-
-function duplicateIds(items: readonly Item[]): ReadonlySet<string> {
-  const seen = new Set<string>();
-  const duplicates = new Set<string>();
-
-  items.forEach((item) => {
-    const id = item.id;
-    if (!isStableId(id)) return;
-    if (seen.has(id)) duplicates.add(id);
-    else seen.add(id);
-  });
-
-  return duplicates;
-}
-
-function isStableId(id: unknown): id is string {
-  return Is.string(id) && !Is.blank(id);
 }

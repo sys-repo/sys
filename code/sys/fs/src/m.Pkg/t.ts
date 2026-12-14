@@ -19,6 +19,12 @@ export declare namespace Pkg {
   export namespace Dist {
     /** Filesystem tools for distribution metadata and integrity. */
     export type Lib = StdPkg.Dist.Lib & {
+      /** Fixed filesystem ceilings, independent of caller-supplied verification budgets. */
+      readonly limits: {
+        /** Maximum byte length of a complete `dist.json` file, including trailing whitespace. */
+        readonly manifestBytes: t.NumberBytes;
+      };
+
       /** Load a `dist.json` file. */
       load: Load.Method;
 
@@ -235,7 +241,7 @@ export declare namespace Pkg {
       /** Successful computation or failure without a manifest or pin. */
       export type Response = Computed | Failed;
 
-      /** Generated manifest with its content pin and exact-byte checksum. */
+      /** Generated manifest with its exact document bytes, checksum, and content pin. */
       export type Computed = {
         readonly kind: 'computed';
         readonly exists: true;
@@ -243,8 +249,10 @@ export declare namespace Pkg {
         readonly dist: t.DistPkg;
         /** The same content identity as `dist.hash`, captured for independent recording. */
         readonly pin: t.DistPin;
+        /** Caller-owned UTF-8 `dist.json` bytes: two-space indentation and one final LF. */
+        readonly bytes: Uint8Array<ArrayBuffer>;
         /**
-         * SHA-256 of the generated `dist.json` bytes, whether saved or not.
+         * SHA-256 of `bytes` as returned, whether saved or not.
          * Use it to detect byte changes, not as a content pin or to authenticate manifest metadata.
          */
         readonly manifestChecksum: t.StringHash;

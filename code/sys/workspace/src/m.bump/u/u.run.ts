@@ -1,5 +1,5 @@
 import { runPhase } from '../../u.phase.ts';
-import { c, Cli, Dir, Fs, Path, type t } from '../common.ts';
+import { c, Cli, Dir, Fs, Obj, Path, type t } from '../common.ts';
 import { Fmt } from '../m.Fmt.ts';
 import { runFollowup, toFollowups, writePlan } from './u.apply.ts';
 import { collect } from './u.collect.ts';
@@ -290,12 +290,10 @@ const wrangle = {
     selectedPaths: readonly t.StringPath[],
   ) {
     const selected = new Set(selectedPaths);
-    const snapshots = new Map<t.StringPath, string>();
+    const snapshots = new Map<t.StringPath, t.CompositeHashParts>();
     for (const candidate of candidates) {
       if (selected.has(candidate.pkgPath)) continue;
-      const dir = Path.dirname(candidate.denoFilePath);
-      const res = await Dir.Hash.compute(dir, snapshotFilter(dir));
-      snapshots.set(candidate.pkgPath, res.hash.digest);
+      snapshots.set(candidate.pkgPath, await snapshotParts(candidate));
     }
     return snapshots;
   },
@@ -303,15 +301,14 @@ const wrangle = {
   async assertUnselectedStable(
     candidates: readonly t.WorkspaceBump.Candidate[],
     selectedPaths: readonly t.StringPath[],
-    before: ReadonlyMap<t.StringPath, string>,
+    before: ReadonlyMap<t.StringPath, t.CompositeHashParts>,
   ) {
     const selected = new Set(selectedPaths);
     const changed: t.WorkspaceBump.Candidate[] = [];
     for (const candidate of candidates) {
       if (selected.has(candidate.pkgPath)) continue;
-      const dir = Path.dirname(candidate.denoFilePath);
-      const res = await Dir.Hash.compute(dir, snapshotFilter(dir));
-      if (before.get(candidate.pkgPath) === res.hash.digest) continue;
+      const after = await snapshotParts(candidate);
+      if (Obj.eql(before.get(candidate.pkgPath), after)) continue;
       changed.push(candidate);
     }
     if (changed.length === 0) return;
@@ -320,6 +317,17 @@ const wrangle = {
     throw new Error(`Bump followups changed unbumped packages: ${list}`);
   },
 } as const;
+
+/** Compare only successful inventories. Each part binds the selected path to its hash and size. */
+async function snapshotParts(candidate: t.WorkspaceBump.Candidate) {
+  const dir = Path.dirname(candidate.denoFilePath);
+  const result = await Dir.Hash.compute(dir, snapshotFilter(dir));
+  if (result.error) {
+    const name = `${candidate.name} (${candidate.pkgPath})`;
+    throw new Error(`Cannot inventory unbumped package: ${name}`, { cause: result.error });
+  }
+  return result.hash.parts;
+}
 
 const AmbientSnapshotSegments = new Set(['.git', '.pi', '.tmp', 'node_modules', 'dist']);
 const AmbientSnapshotFiles = new Set(['.DS_Store']);

@@ -35,9 +35,10 @@ export function listen(options: t.UseDevKeyboardOptions = {}) {
   /**
    * Nav: move one level up through DevHarness routes.
    */
-  keyboard.on('CMD + SHIFT + Enter', (e) => {
-    e.consume();
-    nav.up();
+  keyboard.on('CMD + Escape', (e) => {
+    const { is, keypress } = e.event;
+    if (!is.down || !is.escape || !is.meta || keypress.repeat) return;
+    if (nav.up()) e.consume();
   });
 
   /**

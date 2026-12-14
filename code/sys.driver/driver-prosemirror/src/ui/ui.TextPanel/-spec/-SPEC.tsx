@@ -10,6 +10,22 @@ export default Spec.describe(D.displayName, (e) => {
   const repo = debug.repo;
   const p = debug.props;
 
+  function Root() {
+    const v = Signal.toObject(p);
+    const { padding } = v;
+    return (
+      <TextPanel
+        label={v.label}
+        doc={v.doc}
+        path={v.path}
+        debug={v.debug}
+        theme={v.theme}
+        scroll={v.scroll}
+        style={{ padding }}
+      />
+    );
+  }
+
   function DebugDocumentId() {
     const doc = p.doc;
     return (
@@ -28,31 +44,17 @@ export default Spec.describe(D.displayName, (e) => {
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      ctx.redraw();
+    const life = debug.attach(ctx, {
+      subject: { size: [350, 200], display: 'grid', render: () => <Root /> },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
     });
-
-    ctx.subject
-      .size([350, 200])
-      .display('grid')
-      .render(() => {
-        const v = Signal.toObject(p);
-        const { padding } = v;
-        return (
-          <TextPanel
-            label={v.label}
-            doc={v.doc}
-            path={v.path}
-            //
-            debug={v.debug}
-            theme={v.theme}
-            scroll={v.scroll}
-            style={{ padding }}
-          />
-        );
-      });
+    if (life.disposed) return;
 
     ctx.debug.header
       .padding(0)

@@ -1,6 +1,5 @@
 import { isValidElement } from 'react';
 import { type t, Is, Str, Url } from '../common.ts';
-import { toEllipsis } from './u.style.ts';
 
 type Side = 'k' | 'v';
 type Def = t.KeyValue.Link.Def;
@@ -15,12 +14,6 @@ export type ResolvedHref = {
 
 export function isAnchorElement(node?: t.ReactNode): boolean {
   return isValidElement(node) && Is.str(node.type) ? node.type === 'a' : false;
-}
-
-export function toAnchorStyle(args: { truncate?: boolean; isTextChild?: boolean }): t.CssInput {
-  const { truncate, isTextChild } = args;
-  if (!(truncate && isTextChild)) return {};
-  return { display: 'block', minWidth: 0, ...toEllipsis(true) };
 }
 
 export function resolveHref(input: {

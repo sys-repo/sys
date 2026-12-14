@@ -20,14 +20,9 @@ export type Boundary = {
 };
 
 export function toBoundary(
-  items: t.KeyValue.Item[],
-  scopePath: t.ObjectPath,
-  item: t.KeyValue.Item,
+  cursorItem: t.KeyValue.Cursor.Item | undefined,
   model?: t.KeyValue.Cursor.Model,
 ): Boundary {
-  const cursorItem = Cursor.scope(items, scopePath).items.find((candidate) =>
-    candidate.item === item
-  );
   const part = model?.current?.part;
   const pathCurrent = cursorItem
     ? Obj.Path.eql(model?.current?.path, cursorItem.target.path)

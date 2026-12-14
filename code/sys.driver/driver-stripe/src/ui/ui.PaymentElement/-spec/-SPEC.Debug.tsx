@@ -1,6 +1,7 @@
 import React from 'react';
+import { Spec } from '../../-test.ui.ts';
 import { readRuntimeConfig } from './-u.runtimeSession.ts';
-import { Button, Color, css, D, LocalStorage, Obj, ObjectView, Signal, type t } from './common.ts';
+import { Color, css, D, Dev, LocalStorage, Obj, Signal, type t } from './common.ts';
 
 type P = t.PaymentElement.Props;
 type Storage = Pick<P, 'debug' | 'theme'> & { loadSession?: boolean };
@@ -30,11 +31,13 @@ export async function createDebugSignals() {
     loadSession: s(snap.loadSession),
   };
   const p = props;
-  const api = {
-    props,
-    listen,
-    reset,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      return Signal.effect(() => store.change(writePreferences));
+    },
+  });
+
+  return { props, attach, listen, reset };
 
   function listen() {
     Signal.listen(props, true);
@@ -44,15 +47,11 @@ export async function createDebugSignals() {
     Signal.walk(p, (e) => e.mutate(Obj.Path.get(defaults, e.path)));
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.loadSession = p.loadSession.value;
-    });
-  });
-
-  return api;
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.loadSession = p.loadSession.value;
+  }
 }
 
 const Styles = {
@@ -87,22 +86,22 @@ export const Debug: React.FC<DebugProps> = (props) => {
     <div className={css(styles.base, props.style).class}>
       <div className={Styles.title.class}>{D.name}</div>
 
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${v.theme ?? '(undefined)'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
 
       <hr />
-      <Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
-      <Button
+      <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
+      <Dev.Button
         block
         label={() => `runtime session: ${p.loadSession.value ? 'enabled' : 'disabled'}`}
         onClick={() => Signal.toggle(p.loadSession)}
       />
-      <Button block label={() => `(reset)`} onClick={debug.reset} />
-      <ObjectView name={'debug'} data={v} expand={0} style={{ marginTop: 20 }} />
-      <ObjectView
+      <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
+      <Dev.ObjectView name={'debug'} data={v} expand={0} style={{ marginTop: 20 }} />
+      <Dev.ObjectView
         name={'runtime'}
         data={Obj.truncateStrings(readRuntimeConfig(), 80)}
         style={{ marginTop: 6 }}

@@ -1,6 +1,7 @@
 import type { Process as TProcess } from '@sys/process/t';
-import { describe, expect, it, Time } from '../../-test.ts';
+import { describe, expect, expectError, it, Time } from '../../-test.ts';
 import type { t } from '../common.ts';
+import { createCdpClient } from '../u.chrome.cdp.ts';
 import { chromeArgs, launchModes, sanitizeChromeOutput, startChrome } from '../u.chrome.launch.ts';
 import {
   guardChromeTargetOrigin,
@@ -12,7 +13,9 @@ import {
   combinePrimaryAndCleanup,
   connectCdpWithRetry,
 } from '../u.chrome.session.ts';
-import { pollObservation } from '../u.service-worker.ts';
+import { normalizeOptions } from '../u.service-worker.input.ts';
+import { pollObservation } from '../u.service-worker.observe.ts';
+import { runScenario } from '../u.service-worker.ts';
 
 type ObservationSample = {
   duration: number;
@@ -66,6 +69,24 @@ describe('Browser Chrome lifecycle policy', () => {
     expect(text).to.contain('--user-data-dir=<redacted>');
     expect(text).to.contain('<temporary-profile>');
     expect(text).to.contain('<temporary-path>');
+  });
+
+  it('invalid CDP params → rejected before frame or pending timer; next command correlates', async () => {
+    const frames: string[] = [];
+    const socket = Object.assign(new EventTarget(), {
+      readyState: WebSocket.OPEN,
+      send: (frame: string) => frames.push(frame),
+      close() {},
+    });
+    const cdp = createCdpClient(socket as unknown as WebSocket);
+    await expectError(() => cdp.send('bad', { value: undefined }));
+    expect(frames).to.eql([]);
+    const child = { n: 1 };
+    const next = cdp.send('ok', { a: child, b: child });
+    expect(frames).to.eql(['{"id":2,"method":"ok","params":{"a":{"n":1},"b":{"n":1}}}']);
+    socket.dispatchEvent(new MessageEvent('message', { data: '{"id":2,"result":{"ok":true}}' }));
+    expect(await next).to.eql({ ok: true });
+    cdp.close();
   });
 
   it('CDP retry → respects one bounded connection deadline', async () => {
@@ -660,6 +681,245 @@ describe('Browser Service Worker observation deadlines', () => {
     expect(fixture.calls).to.eql([{ started: 0, timeout: 1_000 }]);
   });
 });
+
+describe('Browser Service Worker scenario admission', () => {
+  it('array subclass → runs the normalized actions without calling the caller iterator', async () => {
+    let entriesCalls = 0;
+    const shared = { description: 'caller-owned detail' };
+    class Steps extends Array<t.Browser.ServiceWorker.Step> {
+      override entries() {
+        entriesCalls += 1;
+        return [{ ...this[0], left: shared, right: shared }].entries();
+      }
+    }
+    const action = { kind: 'navigate' as const, url: scenarioUrl };
+    const fixture = resultScenarioFixture({ cacheNames: [], steps: new Steps(action) });
+    const result = await fixture.run();
+    expect(result.steps.map((step) => step.action)).to.eql([action]);
+    expect(entriesCalls).to.eql(0);
+  });
+
+  it('steps getter and array length → read each once before indexed normalization', () => {
+    let stepsReads = 0;
+    let lengthReads = 0;
+    const action = { kind: 'navigate' as const, url: scenarioUrl };
+    const source = new Proxy([action], {
+      get(target, key, receiver) {
+        if (key === 'length') lengthReads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const input = normalizeOptions({
+      get steps() {
+        stepsReads += 1;
+        return source;
+      },
+    });
+    expect(input.steps).to.eql([action]);
+    expect(stepsReads).to.eql(1);
+    expect(lengthReads).to.eql(1);
+  });
+
+  it('changing action and expectation getters → retains only the admitted values', () => {
+    let urlReads = 0;
+    let countReads = 0;
+    let timeoutReads = 0;
+    const input = normalizeOptions({
+      steps: [
+        {
+          kind: 'navigate',
+          get url() {
+            urlReads += 1;
+            return urlReads === 1 ? scenarioUrl : 'not a URL';
+          },
+        },
+        {
+          kind: 'observe',
+          get timeout() {
+            timeoutReads += 1;
+            return timeoutReads === 1 ? 100 : -1;
+          },
+          expect: {
+            kind: 'registrations',
+            get count() {
+              countReads += 1;
+              return countReads === 1 ? 0 : -1;
+            },
+          },
+        },
+      ],
+    });
+    expect(input.steps).to.eql([
+      { kind: 'navigate', url: scenarioUrl },
+      { kind: 'observe', expect: { kind: 'registrations', count: 0 }, timeout: 100 },
+    ]);
+  });
+});
+
+describe('Browser Service Worker result bytes', () => {
+  it('512,000 UTF-8 bytes → returns complete step and aggregate diagnostics', async () => {
+    const fixture = resultLimitFixture();
+    expect(new TextEncoder().encode(fixture.expected).byteLength).to.eql(512_000);
+    const result = await fixture.run();
+    expect(await Response.json(result).text()).to.eql(fixture.expected);
+  });
+
+  it('512,001 UTF-8 bytes → rejects the complete result after the steps settle', async () => {
+    const fixture = resultLimitFixture(1);
+    expect(new TextEncoder().encode(fixture.expected).byteLength).to.eql(512_001);
+    const error = await expectError(fixture.run);
+    expect(error.message).to.eql('Browser Service Worker result exceeded 512000 bytes.');
+    expect(fixture.commands.at(-1)).to.eql('Fetch.disable');
+  });
+
+  it('oversized first step → stops before the next action', async () => {
+    const cacheNames = Array.from({ length: 126 }, (_, index) => String(index).padEnd(4_096, 'x'));
+    const fixture = resultScenarioFixture({ cacheNames });
+    const error = await expectError(fixture.run);
+    expect(error.message).to.eql('Browser Service Worker result exceeded 512000 bytes.');
+    expect(fixture.commands.filter((method) => method === 'Page.navigate')).to.eql([
+      'Page.navigate',
+    ]);
+    expect(Object.hasOwn(error, 'diagnostics')).to.eql(false);
+  });
+
+  it('oversized observe step → rejects as an action error before the next action', async () => {
+    const cacheNames = Array.from({ length: 126 }, (_, index) => String(index).padEnd(4_096, 'x'));
+    const fixture = resultScenarioFixture({
+      cacheNames,
+      cacheNamesAtSnapshot: 1,
+      steps: [
+        { kind: 'navigate', url: scenarioUrl },
+        { kind: 'observe', expect: { kind: 'registrations', count: 0 } },
+        { kind: 'navigate', url: scenarioUrl },
+      ],
+    });
+    const error = await expectError(fixture.run);
+    const message = 'Browser Service Worker result exceeded 512000 bytes.';
+    expect(error.message).to.eql(message);
+    expect(Object.getOwnPropertyDescriptor(error, 'diagnostics')?.value).to.eql({
+      entries: [{ source: 'navigation', level: 'error', text: message, truncated: false }],
+      truncated: false,
+      omitted: 0,
+      omittedErrors: 0,
+    });
+    expect(fixture.commands.filter((method) => method === 'Page.navigate')).to.eql([
+      'Page.navigate',
+    ]);
+  });
+});
+
+const scenarioOrigin = 'http://127.0.0.1';
+const scenarioUrl = `${scenarioOrigin}/`;
+
+function resultLimitFixture(extraBytes = 0) {
+  const warning = 'é"\\\n'.repeat(250);
+  const finalWarning = 'after both steps';
+  const count = [60, 63];
+  const warnings = count.map((length) => Array.from({ length }, () => warning));
+
+  // Independent byte oracle: literal compact JSON with its own escaping and every occurrence.
+  const entry = (text: string) =>
+    `{"source":"console","level":"warning","text":"${text}","truncated":false}`;
+  const escaped = entry(String.raw`é\"\\\n`.repeat(250));
+  const stepEntries = count.map((length) => Array.from({ length }, () => escaped));
+  const diagnostics = (entries: string[]) =>
+    `{"entries":[${entries.join(',')}],"truncated":false,"omitted":0,"omittedErrors":0}`;
+  const expectedJson = (cacheName: string) => {
+    const steps = stepEntries.map((entries, index) => {
+      const cacheEntry = index === 0 ? `"${cacheName}"` : '';
+      return [
+        `{"index":${index},"action":{"kind":"navigate","url":"${scenarioUrl}"},`,
+        `"outcome":{"kind":"completed"},"observation":{"href":"${scenarioUrl}","origin":"${scenarioOrigin}",`,
+        '"available":{"serviceWorker":true,"cacheStorage":true},"registrations":[],',
+        `"cacheNames":[${cacheEntry}],`,
+        '"truncated":{"registrations":false,"cacheNames":false,"strings":false}},',
+        `"diagnostics":${diagnostics(entries)}}`,
+      ].join('');
+    });
+    return [
+      `{"ok":true,"browser":"Chrome","origin":"${scenarioOrigin}","steps":[${steps.join(',')}],`,
+      `"diagnostics":${diagnostics([...stepEntries.flat(), entry(finalWarning)])},`,
+      '"attestation":"controlled-run-only"}',
+    ].join('');
+  };
+  const baseBytes = new TextEncoder().encode(expectedJson('')).byteLength;
+  const cacheName = 'x'.repeat(512_000 - baseBytes + extraBytes);
+  const fixture = resultScenarioFixture({ cacheNames: [cacheName], warnings, finalWarning });
+  return { ...fixture, expected: expectedJson(cacheName) };
+}
+
+function resultScenarioFixture(args: {
+  cacheNames: string[];
+  cacheNamesAtSnapshot?: number;
+  steps?: readonly t.Browser.ServiceWorker.Step[];
+  warnings?: string[][];
+  finalWarning?: string;
+}) {
+  type Message = t.Browser.Chrome.Cdp.Message;
+  const commands: string[] = [];
+  const listeners = new Set<(message: Message) => void>();
+  const emit = (message: Message) => listeners.forEach((handler) => handler(message));
+  const warn = (value: string) =>
+    emit({
+      sessionId: 'session',
+      method: 'Runtime.consoleAPICalled',
+      params: { type: 'warning', args: [{ value }] },
+    });
+  let index = -1;
+  let snapshots = 0;
+  const cdp = protocolStub({
+    on(handler) {
+      listeners.add(handler);
+      return () => listeners.delete(handler);
+    },
+    send<T = Record<string, unknown>>(method: string) {
+      return Promise.resolve(reply(method) as T);
+    },
+  });
+
+  function reply(method: string) {
+    commands.push(method);
+    if (method === 'Target.createTarget') return { targetId: 'target' };
+    if (method === 'Target.attachToTarget') return { sessionId: 'session' };
+    if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main' } } };
+    if (method === 'Page.navigate') {
+      index += 1;
+      const loaderId = `loader-${index}`;
+      args.warnings?.[index].forEach(warn);
+      emit({
+        sessionId: 'session',
+        method: 'Page.lifecycleEvent',
+        params: { frameId: 'main', name: 'load', loaderId },
+      });
+      return { loaderId };
+    }
+    if (method === 'Runtime.evaluate') {
+      const snapshotIndex = snapshots;
+      snapshots += 1;
+      const value: t.Browser.ServiceWorker.Observation = {
+        href: scenarioUrl,
+        origin: scenarioOrigin,
+        available: { serviceWorker: true, cacheStorage: true },
+        registrations: [],
+        cacheNames: snapshotIndex === (args.cacheNamesAtSnapshot ?? 0) ? args.cacheNames : [],
+        truncated: { registrations: false, cacheNames: false, strings: false },
+      };
+      return { result: { value } };
+    }
+    if (method === 'Fetch.disable' && args.finalWarning) warn(args.finalWarning);
+    return {};
+  }
+
+  const input = normalizeOptions({
+    steps: args.steps ?? [0, 1].map(() => ({ kind: 'navigate' as const, url: scenarioUrl })),
+    timeout: 5_000,
+    settle: 0,
+    maxDiagnostics: 200,
+    maxDiagnosticLength: 2_000,
+  });
+  return { commands, run: () => runScenario(cdp, input) };
+}
 
 function observationFixture(samples: readonly ObservationSample[]) {
   const origin = 'http://127.0.0.1';

@@ -1,5 +1,5 @@
 import { Harness, Signal, Spec, Crdt } from '../../-test.ui.ts';
-import { css, Color, D, STORAGE_KEY } from '../common.ts';
+import { Color, D, STORAGE_KEY } from '../common.ts';
 import { Document } from '../mod.ts';
 import { Debug, createDebugSignals } from './-SPEC.Debug.tsx';
 
@@ -8,28 +8,24 @@ export default Spec.describe(D.displayName, async (e) => {
   const repo = debug.repo;
   const p = debug.props;
 
+  function Root() {
+    const v = Signal.toObject(p);
+    if (!v.render) return null;
+    return <Document.Info debug={v.debug} theme={v.theme} doc={v.doc} repo={repo} />;
+  }
+
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
-
-    update();
-    function update() {
-      ctx.redraw();
-    }
-
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      update();
+    debug.attach(ctx, {
+      subject: { size: [320, null], display: 'grid', render: () => <Root /> },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
     });
-
-    ctx.subject
-      .size([320, null])
-      .display('grid')
-      .render(() => {
-        const v = Signal.toObject(p);
-        if (!v.render) return null;
-        return <Document.Info debug={v.debug} theme={v.theme} doc={v.doc} repo={repo} />;
-      });
 
     ctx.host.tracelineColor(0.03);
     ctx.host.header.padding(0).render(() => {

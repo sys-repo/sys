@@ -1,7 +1,8 @@
 import React from 'react';
 
 import { Crdt } from '@sys/driver-automerge/web';
-import { type t, Button, css, D, LocalStorage, ObjectView, Signal } from '../common.ts';
+import { Spec } from '../../-test.ui.ts';
+import { css, D, Dev, LocalStorage, Signal, type t } from './common.ts';
 
 export type SampleDoc = { text?: string };
 type P = t.TextPanelProps;
@@ -51,26 +52,26 @@ export function createDebugSignals() {
     path: s<P['path']>(snap.path),
   };
   const p = props;
-  const api = {
-    props,
-    repo,
-    listen() {
-      Signal.listen(props);
+  const { attach } = Spec.attachments({
+    shared() {
+      return Signal.effect(() => store.change(writePreferences));
     },
-  };
-
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-      d.padding = p.padding.value;
-      d.label = p.label.value;
-      d.path = p.path.value;
-      d.scroll = p.scroll.value;
-    });
   });
 
-  return api;
+  return { props, repo, listen, attach };
+
+  function listen() {
+    Signal.listen(props);
+  }
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+    draft.padding = p.padding.value;
+    draft.label = p.label.value;
+    draft.path = p.path.value;
+    draft.scroll = p.scroll.value;
+  }
 }
 
 const Styles = {
@@ -105,7 +106,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
         <div>{'Persistent / CRDT'}</div>
       </div>
 
-      <Button
+      <Dev.Button
         block
         label={() => {
           const v = p.path.value;
@@ -122,34 +123,34 @@ export const Debug: React.FC<DebugProps> = (props) => {
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${p.theme.value ?? '<undefined>'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `label: ${p.label.value ?? `<undefined> (default: ${D.label})`}`}
         onClick={() => Signal.cycle(p.label, [undefined, 'My Label', 'Description'])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `padding: ${p.padding.value}`}
         onClick={() => Signal.cycle(p.padding, [0, 5, 15])}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `scroll: ${p.scroll.value}`}
         onClick={() => Signal.toggle(p.scroll)}
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `debug: ${p.debug.value}`}
         onClick={() => Signal.toggle(p.debug)}
       />
-      <ObjectView
+      <Dev.ObjectView
         name={'debug'}
         data={Signal.toObject({ ...p, doc: p.doc.value?.current })}
         expand={1}

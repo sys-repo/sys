@@ -82,6 +82,44 @@ describe('Workspace.Prep.Graph', () => {
     );
   });
 
+  it('repairs a readable snapshot with an inconsistent digest from the current workspace', async () => {
+    await Testing.withTmpDir(async (cwd) => {
+      await writeWorkspace(cwd);
+      const args = { cwd, silent: true };
+      const { path, snapshot } = await Graph.ensure(args);
+      const meta = snapshot['.meta'];
+      await Fs.writeJson(path, {
+        '.meta': { ...meta, hash: { ...meta.hash, '/graph': `sha256-${'0'.repeat(64)}` } },
+        graph: { orderedPaths: ['code/pkg-a', 'code/pkg-b'], edges: [] },
+      }, { throw: true });
+
+      const error = await expectError(() => Graph.verify(args));
+      expect(error.message).to.include(`Workspace graph missing or invalid at '${path}'`);
+      expect((await Graph.ensure(args)).changed).to.eql(true);
+
+      const verified = await Graph.verify(args);
+      expect(verified.current).to.eql(true);
+      expect(verified.existing?.graph.edges).to.eql([{ from: 'code/pkg-a', to: 'code/pkg-b' }]);
+      expect(verified.existing?.['.meta'].hash['/graph']).to.eql(meta.hash['/graph']);
+      expect((await Graph.ensure(args)).changed).to.eql(false);
+    });
+  });
+
+  it('reads a self-consistent snapshot but finds it stale after a package import changes', async () => {
+    await Testing.withTmpDir(async (cwd) => {
+      await writeWorkspace(cwd);
+      const { snapshot } = await Graph.ensure({ cwd, silent: true });
+      const source = Fs.join(cwd, 'code/pkg-b/src/mod.ts');
+      await Fs.write(source, 'export const b = "b";\n', { throw: true });
+
+      const check = await Graph.check(cwd);
+      expect(check.existing).to.eql(snapshot);
+      expect(check.current).to.eql(false);
+      expect(check.existing?.graph.edges).to.eql([{ from: 'code/pkg-a', to: 'code/pkg-b' }]);
+      expect(check.expected.graph.edges).to.eql([]);
+    });
+  });
+
   it('suppresses graph prep phase output when silent is true', async () => {
     const fs = await Testing.dir('WorkspacePrep.Graph.ensure.silent');
     await writeWorkspace(fs.dir);

@@ -12,11 +12,11 @@ export declare namespace Process {
     /** Script helpers for preparing shell template strings. */
     readonly Script: ScriptLib;
 
-    /** Shared process signals. */
-    readonly Signal: {
-      /** Standard token a child process can print to stdout to mark "ready". */
-      readonly ready: 'PROCESS_READY';
-    };
+    /** OS signal subscriptions for the current process. */
+    readonly Signal: Signal.Lib;
+
+    /** Standard token a child process can print to stdout to mark readiness. */
+    readonly readyToken: 'PROCESS_READY';
 
     /** Canonical host-process stdout capability. */
     readonly stdout: Stdout;
@@ -55,6 +55,13 @@ export declare namespace Process {
     inherit(config: t.Process.InvokeArgs): Promise<t.Process.InheritOutput>;
 
     /**
+     * Run inherited commands in order, awaiting each exit before starting the next.
+     * Return the first nonzero exit code, or 0 if all succeed or the list is empty.
+     * An `inherit` rejection propagates. No command starts after a nonzero exit or rejection.
+     */
+    inheritSequence(commands: readonly t.Process.InvokeArgs[]): Promise<number>;
+
+    /**
      * Execute a command in a fire-and-forget manner,
      * detaching stdio and unref'ing the child so the host
      * process is free to exit immediately.
@@ -80,6 +87,32 @@ export declare namespace Process {
      */
     run(script: string, opts?: t.Process.ShellOptions): Promise<t.Process.Output>;
   };
+
+  /**
+   * OS signal subscriptions for the current process.
+   */
+  export namespace Signal {
+    /** Current-process signal registration. */
+    export type Lib = {
+      /** Register a listener; the host may change its default signal handling while attached. */
+      on(name: Name, handler: () => void): Subscription;
+
+      /** @deprecated Use `Process.readyToken` for child stdout readiness. */
+      readonly ready: 'PROCESS_READY';
+    };
+
+    /** Accepted names; delivery is host-dependent. */
+    export type Name = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGWINCH';
+
+    /** `attached` reports registration, not delivery; unexpected registration errors throw. */
+    export type Subscription =
+      | {
+        readonly kind: 'attached';
+        /** Remove this registration; a thrown removal can be retried. */
+        readonly dispose: () => void;
+      }
+      | { readonly kind: 'unsupported' };
+  }
 
   /** Canonical host-process stdout capability. */
   export type Stdout = {
@@ -227,8 +260,8 @@ export declare namespace Process {
 
   /**
    * Arguments passed to `Process.capture`.
-   * Terminal cleanup shares one aggregate budget across termination, status, and output-stream
-   * settlement.
+   * With stdin or stop-on-overflow, execution timeout and abort cover status and pipe settlement.
+   * Terminal cleanup has its own shared budget; it may outlast the execution timeout.
    */
   export type CaptureArgs = {
     args: string[];
@@ -240,6 +273,10 @@ export declare namespace Process {
     signal?: AbortSignal;
     /** Execution timeout duration in milliseconds within `[0, Time.Delay.MAX]`. */
     executionTimeout?: t.Msecs;
+    /** Snapshot these bytes before spawn, write them to the child, then close stdin. Default: null stdin. */
+    stdin?: { bytes: Uint8Array; maxBytes: number };
+    /** Stop on the first excess byte with a `stdout:overflow` failure. Default: truncate and drain. */
+    stdoutOverflow?: 'truncate' | 'stop';
     maxStdoutBytes: number;
     maxStderrBytes: number;
     /** Termination grace in milliseconds after SIGTERM before SIGKILL, within `[0, Time.Delay.MAX]`. */
@@ -282,6 +319,9 @@ export declare namespace Process {
     | 'status'
     | 'status:settle'
     | 'termination'
+    | 'stdout:overflow'
+    | 'pipes:settle'
+    | `stdin:${'write' | 'close' | 'abort' | 'settle' | 'release'}`
     | `signal:${'SIGTERM' | 'SIGKILL'}`
     | `${StdStream}:${'read' | 'cancel' | 'settle' | 'release'}`;
 
@@ -301,7 +341,7 @@ export declare namespace Process {
     readonly termination: CaptureNoTermination;
   };
 
-  /** Capture result for a child process stopped by timeout. */
+  /** Capture stopped by its execution timeout; the child may already have exited. */
   export type CaptureTimedOutOutput = CaptureBaseOutput & {
     readonly outcome: 'timed-out';
     readonly status: Deno.CommandStatus | null;
@@ -311,7 +351,7 @@ export declare namespace Process {
     readonly termination: CaptureTermination<'timeout'>;
   };
 
-  /** Capture result for a child process stopped by cancellation. */
+  /** Capture stopped by cancellation; the child may already have exited. */
   export type CaptureCancelledOutput = CaptureBaseOutput & {
     readonly outcome: 'cancelled';
     readonly status: Deno.CommandStatus | null;
@@ -366,7 +406,7 @@ export declare namespace Process {
      * the spawned child process:
      *
      * ```ts
-     * const readySignal = 'PROCESS_READY';
+     * const readySignal = Process.readyToken;
      * const cmd = `console.log("${readySignal}");`;
      * const handle = Process.spawn({ args: ['eval', cmd], readySignal });
      *

@@ -19,8 +19,10 @@ function create() {
     },
     up() {
       const route = getRoute();
+      if (route.kind === 'root') return false;
       if (route.kind === 'index') navigateToRoot(route);
-      else if (route.kind === 'spec') navigateToIndex(route);
+      else navigateToIndex(route);
+      return true;
     },
   } as const;
 }

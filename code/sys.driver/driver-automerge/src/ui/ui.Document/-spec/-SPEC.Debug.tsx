@@ -1,19 +1,19 @@
 import React from 'react';
-import { spawnUiRepoWorker } from '../../-test.ui.ts';
+import { spawnUiRepoWorker, Spec } from '../../-test.ui.ts';
 import { Repo } from '../../ui.Repo/mod.ts';
 import {
-  type t,
-  Button,
   Color,
   css,
   D,
+  Dev,
+  Dispose,
   LocalStorage,
   Obj,
-  ObjectView,
   Rx,
   Signal,
   STORAGE_KEY,
-} from '../common.ts';
+  type t,
+} from './common.ts';
 
 type P = t.Document.Props;
 type Storage = Pick<P, 'debug' | 'theme'>;
@@ -33,7 +33,6 @@ type Doc = { count?: number };
  * Signals:
  */
 export async function createDebugSignals() {
-  const life = Rx.lifecycle();
   const s = Signal.create;
 
   const store = LocalStorage.immutable<Storage>(STORAGE_KEY.DEV, defaults);
@@ -48,14 +47,24 @@ export async function createDebugSignals() {
     render: s(true),
   };
   const p = props;
-  const api = {
-    life,
-    props,
-    reset,
-    listen,
-    redraw,
-    repo,
-  };
+  const { attach } = Spec.attachments({
+    shared() {
+      return Dispose.stackWith((defer) => {
+        defer(Signal.effect(() => store.change(writePreferences)));
+
+        const events = repo.events();
+        defer(() => events.dispose());
+        // Unsubscribe first so completing the event lease cannot flush a pending redraw.
+        const sub = events.$.pipe(Rx.debounceTime(100)).subscribe(redraw);
+        defer(() => sub.unsubscribe());
+      }).dispose;
+    },
+  });
+
+  function writePreferences(draft: Storage) {
+    draft.theme = p.theme.value;
+    draft.debug = p.debug.value;
+  }
 
   function listen() {
     Signal.listen(props);
@@ -69,15 +78,7 @@ export async function createDebugSignals() {
     p.rev.value += 1;
   }
 
-  Signal.effect(() => {
-    store.change((d) => {
-      d.theme = p.theme.value;
-      d.debug = p.debug.value;
-    });
-  });
-
-  repo.events(life).$.pipe(Rx.debounceTime(100)).subscribe(redraw);
-  return api;
+  return { props, repo, reset, listen, attach };
 }
 
 const Styles = {
@@ -118,7 +119,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <hr style={{ marginTop: 20, marginBottom: 20 }} />
       <div className={Styles.title.class}>{D.name}</div>
 
-      <Button
+      <Dev.Button
         block
         label={() => `render: ${p.render.value}`}
         onClick={() => Signal.toggle(p.render)}
@@ -126,29 +127,34 @@ export const Debug: React.FC<DebugProps> = (props) => {
 
       <hr />
 
-      <Button
+      <Dev.Button
         block
         label={() => `theme: ${v.theme ?? '(undefined)'}`}
         onClick={() => Signal.cycle<t.CommonTheme>(p.theme, ['Light', 'Dark'])}
       />
 
       <hr />
-      <Button
+      <Dev.Button
         block
         label={() => `change: increment`}
         onClick={() => doc?.change((d) => (d.count = (d.count ?? 0) + 1))}
       />
-      <Button
+      <Dev.Button
         block
         label={() => `change: decrement`}
         onClick={() => doc?.change((d) => (d.count = (d.count ?? 0) - 1))}
       />
 
       <hr />
-      <Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
-      <Button block label={() => `(reset)`} onClick={debug.reset} />
-      <ObjectView name={'debug'} data={Signal.toObject(p)} expand={0} style={{ marginTop: 20 }} />
-      <ObjectView
+      <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
+      <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
+      <Dev.ObjectView
+        name={'debug'}
+        data={Signal.toObject(p)}
+        expand={0}
+        style={{ marginTop: 20 }}
+      />
+      <Dev.ObjectView
         name={'doc'}
         data={Obj.truncateStrings(Signal.toObject(p.doc.value?.current))}
         style={{ marginTop: 10 }}

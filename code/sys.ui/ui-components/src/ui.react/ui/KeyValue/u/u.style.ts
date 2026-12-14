@@ -26,7 +26,7 @@ export function toFont(props: Pick<P, 'size' | 'mono'>) {
  * - When `truncate` is true → single-line with ellipsis.
  * - When `truncate` is false → natural wrapping with safe word breaks.
  */
-export function toEllipsis(truncate: boolean = D.truncate): t.CssProps {
+export function toEllipsis(truncate: boolean = D.truncate): t.Style.Props {
   return truncate
     ? {
         overflow: 'hidden',
@@ -54,7 +54,7 @@ export function toLayout(layout?: t.KeyValue.Layout): NonNullable<t.KeyValue.Lay
 export function toSpacing(inputX?: t.KeyValue.Item.Spacing, inputY?: t.KeyValue.Item.Spacing) {
   const x = toSpacingTuple(inputX);
   const y = toSpacingTuple(inputY);
-  const edges: t.CssEdgesArray = [y[0], x[1], y[1], x[0]];
+  const edges: t.CssEdges.Array = [y[0], x[1], y[1], x[0]];
   return { x, y, edges };
 }
 

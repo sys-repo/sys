@@ -102,9 +102,13 @@ they match proves internal consistency—not that they are the artifact the call
 ### Produce a content pin
 
 `Pkg.Dist.compute({ dir, save: false })` computes canonical content without writing `dist.json`.
-Narrow on `result.kind === 'computed'` before using `result.dist` or `result.pin`. With
-`save: true`, success also means the manifest write completed. `manifestChecksum` identifies the
-serialized document bytes; without saving, it does not establish that a document was written.
+Narrow on `result.kind === 'computed'` before using the result. `bytes` holds the UTF-8 `dist.json`
+document with two-space indentation and one final LF. Write these bytes directly rather than
+serializing `dist` again. With `save: true`, the computation writes the same bytes. The
+`manifestChecksum` identifies the bytes as returned; it does not follow edits to the buffer or prove
+a write when saving was disabled.
+
+The 16 MiB ceiling (`Pkg.Dist.limits.manifestBytes`) includes trailing whitespace.
 
 **Computation selects an inventory; verification checks the complete tree.** Filters and ignore
 rules affect selection. With `trustChildDist: true`, computation may reuse child inventories without

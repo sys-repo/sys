@@ -2,6 +2,14 @@ import { c, describe, expect, it, stripAnsi, type t } from '../../../-test.ts';
 import { Fmt } from '../mod.ts';
 
 describe('Cli.Fmt.ServiceUrl', () => {
+  it('renders a cyan browser destination marker with a three-cell footprint', () => {
+    const { text, cells } = Fmt.ServiceUrl.destinationMarker();
+    expect(text).to.eql(`${c.cyan('⦿')}  `);
+    expect(stripAnsi(text)).to.eql('⦿  ');
+    expect(cells).to.eql(3);
+    expect(Fmt.Text.Width.measure(text)).to.eql(cells);
+  });
+
   it('applies loopback hostname display policy without URL parsing', () => {
     expect(Fmt.ServiceUrl.displayHostname('127.0.0.1')).to.eql('localhost');
     expect(Fmt.ServiceUrl.displayHostname('127.0.0.1', { ipv4Loopback: 'localhost' })).to.eql(

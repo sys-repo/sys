@@ -1,12 +1,41 @@
 import { Harness, Signal, Spec } from '../../-test.ui.ts';
 import { Monaco } from '../../mod.ts';
-import { Color, Crdt, D, STORAGE_KEY, css } from '../common.ts';
-import { Debug, createDebugSignals } from './-SPEC.Debug.tsx';
+import { Color, Crdt, css, D, STORAGE_KEY } from '../common.ts';
+import { createDebugSignals, Debug, type DebugProps } from './-SPEC.Debug.tsx';
 
 export default Spec.describe(D.displayName, (e) => {
-  const debug = createDebugSignals();
-  const repo = debug.repo;
-  const p = debug.props;
+  const specimen = createDebugSignals();
+  const { repo, props: p } = specimen;
+
+  function Root({ debug }: DebugProps) {
+    const v = Signal.toObject(p);
+    if (!v.render) return null;
+
+    return (
+      <Monaco.Yaml.Editor
+        bus$={debug.bus$}
+        signals={debug.signals}
+        repo={repo}
+        documentId={v.documentId}
+        editor={v.editor}
+        footer={v.footer}
+        path={specimen.path}
+        diagnostics={v.diagnostics}
+        debug={v.debug}
+        theme={v.theme}
+        onReady={(e) => {
+          console.info(`⚡️ MonacoEditor.onReady:`, e);
+          e.$.subscribe((e) => console.info(`⚡️ Monaco.Yaml.Editor/binding.$:`, e));
+          Monaco.Crdt.Link.enable(e, repo, {
+            onCreate: (ev) => console.info('Monaco.Crdt.Link.enable → ⚡️ onCreate:', ev),
+            until: e.dispose$,
+          });
+        }}
+        onDocumentLoaded={(e) => console.info(`⚡️ Monaco.Yaml.Editor.onDocumentLoaded:`, e)}
+        onCursor={(e) => console.info(`⚡️ Monaco.Yaml.Editor.onCursor:`, e)}
+      />
+    );
+  }
 
   function DebugFooter() {
     const theme = Color.theme();
@@ -30,49 +59,23 @@ export default Spec.describe(D.displayName, (e) => {
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
-
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      ctx.redraw();
+    const debug = specimen.host(ctx);
+    const life = specimen.attach(ctx, {
+      subject: {
+        size: 'fill',
+        margin: 100,
+        display: 'grid',
+        render: () => <Root debug={debug} />,
+      },
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          ctx.redraw();
+        },
+      ],
     });
-
-    ctx.subject
-      .size('fill', 100)
-      .display('grid')
-      .render(() => {
-        const v = Signal.toObject(p);
-        if (!v.render) return null;
-
-        return (
-          <Monaco.Yaml.Editor
-            bus$={debug.bus$}
-            signals={debug.signals}
-            repo={repo}
-            documentId={v.documentId}
-            editor={v.editor}
-            footer={v.footer}
-            path={debug.path}
-            diagnostics={v.diagnostics}
-            debug={v.debug}
-            theme={v.theme}
-            onReady={(e) => {
-              console.info(`⚡️ MonacoEditor.onReady:`, e);
-              e.$.subscribe((e) => console.info(`⚡️ Monaco.Yaml.Editor/binding.$:`, e));
-
-              /**
-               * Sample: Link registration(s):
-               */
-              Monaco.Crdt.Link.enable(e, repo, {
-                onCreate: (ev) => console.info('Monaco.Crdt.Link.enable → ⚡️ onCreate:', ev),
-                until: e.dispose$,
-              });
-            }}
-            onDocumentLoaded={(e) => console.info(`⚡️ Monaco.Yaml.Editor.onDocumentLoaded:`, e)}
-            onCursor={(e) => console.info(`⚡️ Monaco.Yaml.Editor.onCursor:`, e)}
-          />
-        );
-      });
+    if (life.disposed) return;
 
     ctx.debug.footer
       .border(0)
@@ -82,6 +85,6 @@ export default Spec.describe(D.displayName, (e) => {
 
   e.it('ui:debug', (e) => {
     const ctx = Spec.ctx(e);
-    ctx.debug.row(<Debug debug={debug} />);
+    ctx.debug.row(<Debug debug={specimen.host(ctx)} />);
   });
 });

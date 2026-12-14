@@ -103,8 +103,10 @@ describe('@sys/driver-pi covered package policy', () => {
     const fixture = await candidate(Json.stringify(TEST_PACKAGE));
     try {
       const authority = releaseAuthority(fixture.pin);
-      for (const pkg of [TEST_PACKAGE, OTHER, undefined]) {
-        await Fs.write(fixture.manifest, Json.stringify({ ...fixture.dist, pkg }));
+      const { pkg, ...unlabeled } = fixture.dist;
+      const manifests = [{ ...unlabeled, pkg }, { ...unlabeled, pkg: OTHER }, unlabeled];
+      for (const manifest of manifests) {
+        await Fs.write(fixture.manifest, Json.stringify(manifest));
         const verification = await fixture.verify();
         expect(verification.content.digest).to.eql(fixture.pin.digest);
         const until = new AbortController().signal;

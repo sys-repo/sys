@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, c, describe, DomMock, expect, it, slug } from '../-test.ts';
+import { afterAll, beforeAll, c, describe, DomMock, expect, it, slug } from '../-test.ts';
 import { LocalStorage } from './mod.ts';
 
 describe('LocalStorage', () => {
@@ -17,6 +17,20 @@ describe('LocalStorage', () => {
       const ns = LocalStorage.ns<T>('foo/bar////');
       console.info(c.bold(c.cyan('\nLocalStorage.ns<T>:\n')), ns, '\n');
       expect(ns.namespace).to.eql('foo/bar');
+    });
+
+    it('stored empty projection → undefined, distinct from a missing key', () => {
+      const fresh = () => LocalStorage.ns<T>(prefix);
+      const key = `${prefix}/msg`;
+      expect(fresh().get('msg', 'fallback')).to.eql('fallback');
+      fresh().put('msg', undefined);
+      expect(localStorage.getItem(key)).to.eql('{}');
+      expect(fresh().get('msg', 'fallback')).to.eql(undefined);
+      fresh().put('msg', '[Circular]');
+      expect(() => fresh().put('msg', 1n as never)).to.throw();
+      expect(localStorage.getItem(key)).to.eql('{"value":"[Circular]"}');
+      expect(fresh().get('msg', 'fallback')).to.eql('[Circular]');
+      fresh().delete('msg');
     });
 
     it('object: set/get', () => {

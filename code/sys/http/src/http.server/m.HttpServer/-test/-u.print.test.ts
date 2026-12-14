@@ -1,3 +1,4 @@
+import { TerminalLink } from '@sys/cli/testing';
 import { HashFmt } from '@sys/crypto/fmt';
 import { c, Cli, describe, expect, it, pkg, Str, type t } from '../../../-test.ts';
 import { HttpServer } from '../mod.ts';
@@ -142,16 +143,16 @@ describe('HttpServer.print', () => {
     const output = capturePrint(() => printWith(wide, options)).join('\n');
     const clipped = capturePrint(() => printWith(narrow, options)).join('\n');
 
-    expect(output).to.contain(linkedPath);
-    expect(output).to.contain(linkedDigest);
+    expect(TerminalLink.label(output, directory)).to.eql(c.underline(c.gray('dist/')));
+    expect(TerminalLink.label(output, manifest)).to.eql(c.underline(HashFmt.digest(hash)));
     expect(Cli.stripAnsi(output).trim()).to.eql(Str.dedent(`
       service   @sample/r2
        build    dist/ ← digest:sha256:#91492
        url      http://localhost:8080/
                 http://localhost:8080/ui/
     `));
-    // OSC 8 bytes matter here: neither file link may survive the plain-value fallback.
-    expect(clipped).not.to.contain('\x1b]8;;');
+    // Neither file link may survive the plain-value fallback.
+    expect(clipped).not.to.contain(TerminalLink.prefix);
     expect(Cli.stripAnsi(clipped)).to.contain('build    fallback');
     expect(detail).to.eql({ label: 'build', value: 'fallback' });
     for (const row of output.split('\n')) {

@@ -1,4 +1,4 @@
-import { clipLine, clipText, digest } from '../../m.fmt/u.ts';
+import { clipLine, clipText, clipValue, digest } from '../../m.fmt/u.ts';
 import { c, Cli, stripAnsi, type t, Time } from '../common.ts';
 
 type OutputLine = t.ViteScreen.Output.Line;
@@ -12,8 +12,8 @@ const LOG = {
 
 /** Private Vite terminal-layout grammar for the dev screen. */
 export const ViteScreenLayout = {
-  applicationHeader(identity: t.Cli.Fmt.Header.PackageIdentity, width: number) {
-    return Cli.Fmt.Header.rows({ pkg: identity, width, tone: 'green' });
+  applicationHeader(identity: t.Cli.Fmt.Header.PackageIdentity, width: number, version?: string) {
+    return Cli.Fmt.Header.rows({ pkg: identity, width, version, tone: 'green' });
   },
 
   sourceColumn(sequenceWidth: number) {
@@ -34,14 +34,21 @@ export const ViteScreenLayout = {
     return ' '.repeat(Math.max(0, width));
   },
 
-  serviceUrl(href: string, column: number, width: number) {
-    const source = Cli.Fmt.ServiceUrl.format(
-      { href: href as t.StringUrl },
-      { origin: 'highlight' },
-    );
+  serviceUrl(href: string, column: number, width: number, options: { mark?: boolean } = {}) {
+    const url = { href: href as t.StringUrl };
+    const source = options.mark
+      ? readyUrlText(url.href)
+      : Cli.Fmt.ServiceUrl.format(url, { origin: 'highlight' });
     const valueWidth = Cli.Fmt.Text.Width.fit({ width, reserve: column, terminal: false });
-    const indent = ViteScreenLayout.indent(column);
-    return `${indent}${clipText(source, valueWidth)}`;
+    const value = clipValue(source, valueWidth);
+    const visible = stripAnsi(value);
+    if (options.mark && stripAnsi(source) === href && visible && visible !== '…') {
+      const marker = Cli.Fmt.ServiceUrl.destinationMarker();
+      if (marker.cells <= column) {
+        return `${ViteScreenLayout.indent(column - marker.cells)}${marker.text}${value}`;
+      }
+    }
+    return `${ViteScreenLayout.indent(column)}${value}`;
   },
 
   distSuffix(
@@ -89,3 +96,18 @@ export const ViteScreenLayout = {
     return clipLine(`${prefix}${text}`, rowWidth);
   },
 } as const;
+
+/** Preserve empty query/fragment delimiters without restoring suppressed user info. */
+function readyUrlText(href: t.StringUrl) {
+  const fmt = Cli.Fmt.ServiceUrl;
+  const [part] = fmt.parts([{ href }], { ipv4Loopback: 'exact' });
+  if (!part?.ok) return '';
+  if (part.display === href || !href.startsWith(`${part.origin}/`)) return fmt.format(part);
+
+  const suffix = href.slice(part.origin.length);
+  const withoutEmptyDelimiters = suffix.replace(/^([^?#]*)\?(?=#|$)/, '$1')
+    .replace(/^([^#]*)#$/, '$1');
+  return withoutEmptyDelimiters === part.suffix
+    ? fmt.format({ ...part, suffix, display: href })
+    : fmt.format(part);
+}

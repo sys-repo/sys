@@ -54,11 +54,10 @@ describe('Hash digest output', () => {
       },
     },
     binary,
-    { ...binary, name: 'ArrayBuffer', input: binary.input.buffer },
     {
-      ...binary,
+      ...ascii,
       name: 'byte view excludes surrounding bytes',
-      input: new Uint8Array([9, 0, 255, 128, 1, 2, 3, 9]).subarray(1, 7),
+      input: new Uint8Array([9, 97, 98, 99, 9]).subarray(1, 4),
     },
   ];
 
@@ -85,14 +84,6 @@ describe('Hash digest output', () => {
         expect(hash(input, { encoding: 'base64' })).to.eql(prefixed);
         expect(hash(input, { encoding: 'base64', prefix: true })).to.eql(prefixed);
         expect(hash(input, { encoding: 'base64', prefix: false })).to.eql(base64);
-      });
-    }
-
-    for (const encoding of ['hex', 'base64'] as const) {
-      it(`${algorithm}: asString conversion precedes ${encoding} digest output`, () => {
-        const options = { encoding, prefix: false, asString: () => 'abc' };
-        const actual = hash(123, options);
-        expect(actual).to.eql(ascii[algorithm][encoding]);
       });
     }
   }

@@ -12,6 +12,7 @@ import {
   settleOwnedStream,
   terminateOwnedChild,
 } from '../u/u.ts';
+import { writeStdin } from './u.capture.stdin.ts';
 
 const DEFAULT_TERMINATION_GRACE = 1_000 as t.Msecs;
 const STATUS_SETTLE_TIMEOUT = 5_000 as t.Msecs;
@@ -32,7 +33,6 @@ type CaptureStreamOperation = {
   readonly stream: ReadableStream<Uint8Array>;
   readonly reader: ReadableStreamDefaultReader<Uint8Array>;
   readonly promise: Promise<CapturedStream>;
-  readonly failure: Promise<void>;
   readonly failed: boolean;
   snapshot(): CapturedStream;
 };
@@ -40,6 +40,7 @@ type CaptureStreamOperation = {
 type TerminalTrigger =
   | { readonly kind: 'status'; readonly result: OwnedChildStatusResult }
   | { readonly kind: 'stream' }
+  | { readonly kind: 'pipes' }
   | { readonly kind: 'timeout' }
   | { readonly kind: 'cancelled' };
 
@@ -65,7 +66,7 @@ const spawnChild: SpawnChild = (config) =>
       clearEnv: config.clearEnv,
       env: config.env,
     },
-    { stdin: 'null', stdout: 'piped', stderr: 'piped' },
+    { stdin: config.stdin ? 'piped' : 'null', stdout: 'piped', stderr: 'piped' },
   ).spawn();
 
 /** Execute a no-shell argv command with bounded stdout/stderr capture. */
@@ -80,6 +81,9 @@ export async function captureWith(
   const validated = validate(config);
   if (config.signal?.aborted) return cancelledOutput(null, [], emptyStreams());
 
+  const bytes = snapshotInput(config.stdin);
+  const stopOnOverflow = config.stdoutOverflow === 'stop';
+  const joinPipes = bytes !== undefined || stopOnOverflow;
   let child: Deno.ChildProcess;
   try {
     child = spawn(config);
@@ -89,72 +93,37 @@ export async function captureWith(
 
   const status = observeChildStatus(child.status);
   const failures = createFailureLedger<t.Process.CaptureFailurePhase>();
+  const failure = Promise.withResolvers<TerminalTrigger>();
+  const stop = () => failure.resolve({ kind: 'stream' });
+  let stdin: ReturnType<typeof writeStdin> | undefined;
   let stdout: CaptureStreamOperation | undefined;
-  let operations: {
-    readonly stdout: CaptureStreamOperation;
-    readonly stderr: CaptureStreamOperation;
-  };
+  let stderr: CaptureStreamOperation | undefined;
   try {
-    stdout = readBounded('stdout', child.stdout, validated.maxStdoutBytes, failures);
-    operations = {
-      stdout,
-      stderr: readBounded('stderr', child.stderr, validated.maxStderrBytes, failures),
-    };
+    if (bytes) stdin = writeStdin(child.stdin, bytes, failures, stop);
+    stdout = readBounded(
+      'stdout',
+      child.stdout,
+      validated.maxStdoutBytes,
+      failures,
+      stop,
+      stopOnOverflow,
+    );
+    stderr = readBounded('stderr', child.stderr, validated.maxStderrBytes, failures, stop);
   } catch (error) {
     failures.record('setup', error);
-    const deadline = captureDeadline(validated.terminationGrace, deps.cleanupTimeout);
-    const termination = await terminateForCapture(
-      child,
-      status,
-      failures,
-      deadline,
-      validated.terminationGrace,
-      deps.statusSettleTimeout,
-    );
-    const terminalStatus = termination?.status ?? status.current;
-    const drain = terminalStatus?.ok === true;
-    const output = {
-      stdout: stdout
-        ? await settleCapturedStream(stdout, failures, deadline, deps.streamTimeout, drain)
-        : emptyStream(),
-      stderr: emptyStream(),
-    };
-    const records = failures.records();
-    return failedOutput(
-      statusOrNull(terminalStatus),
-      termination?.actions ?? [],
-      'failure',
-      termination?.forceTimedOut ?? false,
-      records,
-      failures.toError(
-        'Process.capture: child execution or cleanup failed.',
-        'CaptureFailureError',
-      ),
-      output,
-    );
+    stop();
   }
-  const { stdout: stdoutOperation, stderr: stderrOperation } = operations;
 
-  const statusTrigger = status.promise.then(
-    (result): TerminalTrigger => ({ kind: 'status', result }),
-  );
-  const timeoutTrigger = validated.executionTimeout === undefined
-    ? undefined
-    : timeout(validated.executionTimeout, { kind: 'timeout' });
-  const abortTrigger = config.signal ? abort(config.signal) : undefined;
-
-  let trigger: TerminalTrigger;
-  try {
-    trigger = await Promise.race([
-      statusTrigger,
-      streamFailureTrigger(stdoutOperation),
-      streamFailureTrigger(stderrOperation),
-      ...(timeoutTrigger ? [timeoutTrigger.promise] : []),
-      ...(abortTrigger ? [abortTrigger.promise] : []),
-    ]);
-  } finally {
-    timeoutTrigger?.cancel();
-    abortTrigger?.cancel();
+  const trigger = await waitForExit({
+    status,
+    failure: failure.promise,
+    signal: config.signal,
+    timeout: validated.executionTimeout,
+    pipes: joinPipes ? Promise.all([stdin?.done, stdout?.promise, stderr?.promise]) : undefined,
+    streamTimeout: deps.streamTimeout ?? STREAM_SETTLE_TIMEOUT,
+  });
+  if (trigger.kind === 'pipes') {
+    failures.record('pipes:settle', new Error('Process.capture: timed out settling child pipes.'));
   }
 
   if (trigger.kind === 'status' && !trigger.result.ok) {
@@ -162,7 +131,13 @@ export async function captureWith(
   }
 
   const deadline = captureDeadline(validated.terminationGrace, deps.cleanupTimeout);
-  const termination = trigger.kind !== 'status' || !trigger.result.ok
+  const interrupted = trigger.kind !== 'status' || !trigger.result.ok || failures.hasFailures;
+  const inputSettlement = stdin?.settle(
+    interrupted,
+    deadline,
+    deps.streamTimeout ?? STREAM_SETTLE_TIMEOUT,
+  );
+  const termination = interrupted && !status.current?.ok
     ? await terminateForCapture(
       child,
       status,
@@ -174,23 +149,16 @@ export async function captureWith(
     : undefined;
 
   const terminalStatus = termination?.status ?? status.current;
-  const drain = terminalStatus?.ok === true;
-  const captured = {
-    stdout: await settleCapturedStream(
-      stdoutOperation,
-      failures,
-      deadline,
-      deps.streamTimeout,
-      drain,
-    ),
-    stderr: await settleCapturedStream(
-      stderrOperation,
-      failures,
-      deadline,
-      deps.streamTimeout,
-      drain,
-    ),
-  };
+  const drain = terminalStatus?.ok === true && !(joinPipes && interrupted);
+  const settle = (op?: CaptureStreamOperation) =>
+    op ? settleCapturedStream(op, failures, deadline, deps.streamTimeout, drain) : emptyStream();
+  const captured = { stdout: await settle(stdout), stderr: await settle(stderr) };
+  await inputSettlement;
+
+  const signal = statusOrNull(terminalStatus)?.signal;
+  if (signal && termination?.actions.some((action) => action.ok && action.signal === signal)) {
+    stdin?.discardTerminationEffects();
+  }
 
   if (failures.hasFailures) {
     const records = failures.records();
@@ -213,14 +181,14 @@ export async function captureWith(
   }
   if (trigger.kind === 'timeout') {
     return timedOutOutput(
-      statusOrNull(termination?.status),
+      statusOrNull(terminalStatus),
       termination?.actions ?? [],
       captured,
     );
   }
   if (trigger.kind === 'cancelled') {
     return cancelledOutput(
-      statusOrNull(termination?.status),
+      statusOrNull(terminalStatus),
       termination?.actions ?? [],
       captured,
     );
@@ -232,7 +200,64 @@ export async function captureWith(
 /**
  * Helpers:
  */
+async function waitForExit(input: {
+  status: OwnedChildStatusOperation;
+  failure: Promise<TerminalTrigger>;
+  signal?: AbortSignal;
+  timeout?: t.Msecs;
+  pipes?: Promise<unknown>;
+  streamTimeout: t.Msecs;
+}): Promise<TerminalTrigger> {
+  const execution = input.timeout === undefined
+    ? undefined
+    : timeout(input.timeout, { kind: 'timeout' });
+  const signal = input.signal ? abort(input.signal) : undefined;
+  const stops = [input.failure];
+  if (execution) stops.push(execution.promise);
+  if (signal) stops.push(signal.promise);
+  let tail: CancellablePromise<TerminalTrigger> | undefined;
+  try {
+    const trigger = await Promise.race([...stops, childExit(input.status)]);
+    if (trigger.kind !== 'status' || !trigger.result.ok || !input.pipes) return trigger;
+    // Without a caller deadline a descendant can hold the pipes open indefinitely.
+    if (!execution) {
+      tail = timeout(input.streamTimeout, { kind: 'pipes' });
+      stops.push(tail.promise);
+    }
+    return await Promise.race([...stops, afterPipes(input.pipes, trigger)]);
+  } finally {
+    execution?.cancel();
+    signal?.cancel();
+    tail?.cancel();
+  }
+}
+
+async function childExit(status: OwnedChildStatusOperation): Promise<TerminalTrigger> {
+  return { kind: 'status', result: await status.promise };
+}
+
+async function afterPipes(pipes: Promise<unknown>, trigger: TerminalTrigger) {
+  await pipes;
+  return trigger;
+}
+
+function snapshotInput(stdin: t.Process.CaptureArgs['stdin']) {
+  if (stdin === undefined) return;
+  const { bytes, maxBytes } = stdin;
+  const cap = byteCap('stdin.maxBytes', maxBytes);
+  if (!Is.uint8Array(bytes)) throw new Error('Process.capture: stdin.bytes must be a Uint8Array.');
+  const size = bytes.byteLength;
+  if (size > cap) throw new Error(`Process.capture: stdin exceeds ${cap} bytes.`);
+  const owned = new Uint8Array(size);
+  owned.set(bytes);
+  return owned;
+}
+
 function validate(input: t.Process.CaptureArgs) {
+  const policy = input.stdoutOverflow;
+  if (policy !== undefined && policy !== 'truncate' && policy !== 'stop') {
+    throw new Error('Process.capture: invalid stdoutOverflow.');
+  }
   if (!Is.array<string>(input.args) || !input.args.every(Is.str)) {
     throw new Error('Process.capture: args must be a string array.');
   }
@@ -283,10 +308,11 @@ function readBounded(
   stream: ReadableStream<Uint8Array>,
   maxBytes: number,
   failures: FailureLedger<t.Process.CaptureFailurePhase>,
+  onFailure: () => void,
+  stopOnOverflow = false,
 ): CaptureStreamOperation {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
-  const failure = Promise.withResolvers<void>();
   let total = 0;
   let truncated = false;
   let failed = false;
@@ -295,7 +321,7 @@ function readBounded(
   const report = (phase: t.Process.CaptureFailurePhase, error: unknown) => {
     failed = true;
     failures.record(phase, error);
-    failure.resolve();
+    onFailure();
   };
   const promise = (async () => {
     try {
@@ -317,6 +343,13 @@ function readBounded(
         } else if (chunk.length > 0) {
           truncated = true;
         }
+        if (truncated && stopOnOverflow) {
+          report(
+            'stdout:overflow',
+            new Error(`Process.capture: stdout exceeds ${maxBytes} bytes.`),
+          );
+          break;
+        }
       }
     } catch (error) {
       report(`${source}:read`, error);
@@ -335,16 +368,11 @@ function readBounded(
     stream,
     reader,
     promise,
-    failure: failure.promise,
     get failed() {
       return failed;
     },
     snapshot,
   };
-}
-
-function streamFailureTrigger(operation: CaptureStreamOperation): Promise<TerminalTrigger> {
-  return operation.failure.then(() => ({ kind: 'stream' }));
 }
 
 async function settleCapturedStream(

@@ -52,6 +52,7 @@ type ExpectedHyperlink = (label: string, href: URL, options?: ExpectedHyperlinkO
 type ExpectedKeyboardCommandOptions = {
   label: string;
   keys: [first: string, ...rest: string[]];
+  keyColor?: 'white' | 'cyan';
   context?: string;
 };
 type ExpectedKeyboardCandidate = {
@@ -444,6 +445,14 @@ type CanonicalFormatterProof = [
       t.Cli.Fmt.ServiceUrl.Part,
       CliFormatFromT.ServiceUrl.Part,
       CliFromT.Fmt.ServiceUrl.Part
+    >
+  >,
+  Assert<
+    Exact4<
+      t.CliFormat.ServiceUrl.DestinationMarker,
+      t.Cli.Fmt.ServiceUrl.DestinationMarker,
+      CliFormatFromT.ServiceUrl.DestinationMarker,
+      CliFromT.Fmt.ServiceUrl.DestinationMarker
     >
   >,
   Assert<

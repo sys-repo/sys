@@ -33,6 +33,7 @@ export function makeClient<
   opts: ClientRuntimeOptions = {},
 ): t.Cmd.Client.Handle<N, P, R, E> {
   const { timeout, ns, closeEndpoint = false } = opts;
+  const namespace = ns === undefined ? {} : { ns };
   const life = Rx.lifecycle();
 
   const pending = new Map<t.Cmd.ReqId, PendingEntry>();
@@ -137,7 +138,7 @@ export function makeClient<
     const id = createId();
     if (life.disposed) return Promise.reject(makeClientDisposedError(name, id));
 
-    const envelope: t.Cmd.Wire.Request = { kind: 'cmd', ns, id, name, payload };
+    const envelope = request(id, name, payload);
     const done = new Promise<R[K]>((resolve, reject) => {
       const entry: PendingEntry = {
         name,
@@ -158,7 +159,7 @@ export function makeClient<
     const id = createId();
     if (life.disposed) return closedStream<K>(id, makeClientDisposedError(name, id));
 
-    const envelope: t.Cmd.Wire.Request = { kind: 'cmd', ns, id, name, payload };
+    const envelope = request(id, name, payload);
     let terminal: t.StreamTerminal | undefined;
 
     addTerminalHandler(id, (next) => {
@@ -292,6 +293,12 @@ export function makeClient<
     });
   }
 
+  function request(id: t.Cmd.ReqId, name: N, payload: unknown): t.Cmd.Wire.Request {
+    const msg: t.Mutable<t.Cmd.Wire.Request> = { kind: 'cmd', id, name, ...namespace };
+    if (payload !== undefined) msg.payload = payload;
+    return msg;
+  }
+
   function postRequest(id: t.Cmd.ReqId, envelope: t.Cmd.Wire.Request) {
     try {
       endpoint.postMessage(envelope);
@@ -301,7 +308,7 @@ export function makeClient<
   }
 
   function postCancel(id: t.Cmd.ReqId, name: t.Cmd.Name, reason: string) {
-    const envelope: t.Cmd.Wire.Cancel = { kind: 'cmd:cancel', ns, id, name, reason };
+    const envelope: t.Cmd.Wire.Cancel = { kind: 'cmd:cancel', id, name, reason, ...namespace };
     try {
       endpoint.postMessage(envelope);
     } catch {

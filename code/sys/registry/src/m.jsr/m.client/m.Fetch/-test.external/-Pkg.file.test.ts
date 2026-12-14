@@ -7,31 +7,35 @@ import { Fmt } from './u.fmt.ts';
 describe('Jsr.Fetch.Pkg.file (external)', () => {
   const { name, version } = SAMPLE.pkg;
 
-  const print = (res: t.JsrFetch.Pkg.FileResponse, checksum: t.StringHash) => {
-    const hx = Hash.sha256(res.data);
+  const print = (
+    res: t.HttpFetch.ResponseSuccess<string>,
+    manifestHash: t.StringHash,
+    pulledTextHash: t.StringHash,
+  ) => {
     Fmt.printExternalTable(
       'Jsr.Fetch.Pkg.file',
       [
         { label: 'status', value: String(res.status) },
-        { label: 'url', value: res.ok ? res.finalUrl : res.url },
-        { label: 'hash (manifest)', value: checksum },
-        { label: 'hash (pulled)', value: hx },
+        { label: 'url', value: res.finalUrl },
+        { label: 'hash (manifest)', value: manifestHash },
+        { label: 'hash (pulled text)', value: pulledTextHash },
       ],
-      res.data ?? '(empty)',
+      res.data,
     );
   };
 
   const testPull = async (path: keyof typeof SAMPLE.def, ...expectText: string[]) => {
     await Testing.retry(3, async () => {
       const res = await Fetch.Pkg.file(name, version).text(path);
+      if (!res.ok) throw res.error;
       const hx = Hash.sha256(res.data);
       const def = SAMPLE.def[path];
-      print(res, def.checksum);
+      print(res, def.checksum, hx);
 
       expect(res.status).to.eql(200);
       expect(res.error).to.eql(undefined);
-      expect(res.ok ? res.finalUrl : res.url).to.eql(JsrUrl.Pkg.file(name, version, path));
-      expect(hx).to.eql(SAMPLE.def[path].checksum);
+      expect(res.finalUrl).to.eql(JsrUrl.Pkg.file(name, version, path));
+      expect(hx).to.eql(def.checksum);
       expectText.forEach((text) => {
         expect(res.data).to.include(text);
       });
@@ -93,16 +97,17 @@ describe('Jsr.Fetch.Pkg.file (external)', () => {
         const checksum = def.checksum;
         const file = Fetch.Pkg.file(name, version);
         const resA = await file.text(path);
-        const resB = await file.text(path, { checksum: 'sha256-FAIL' });
+        const wrong = `sha256-${'0'.repeat(64)}`;
+        const resB = await file.text(path, { checksum: wrong });
         const resC = await file.text(path, { checksum });
 
         assertSuccess(resA);
         assertChecksumFail(resB);
         assertSuccess(resC);
 
-        print(resB, 'sha256-FAIL');
-
         expect(resA.checksum).to.eql(undefined);
+        expect(resB.data).to.eql(undefined);
+        expect(resB.checksum).to.eql({ valid: false, expected: wrong, received: checksum });
         expect(resC.checksum).to.eql({ valid: true, expected: checksum, received: checksum });
       });
     });

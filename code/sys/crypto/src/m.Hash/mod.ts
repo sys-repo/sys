@@ -11,28 +11,23 @@
  *      circa: May 2023
  *      https://github.com/farcasterxyz/hub-monorepo/tree/main/packages/hub-web
  *
- *
  * @example
  * ```ts
- * import { Hash, sha256 } from '@sys/crypto/hash';
+ * import { Hash } from '@sys/crypto/hash';
  *
- * const data = new Uint8Array([1, 2, 3]);
- * const a = Hash.sha256(data);
- * const b = Hash.sha256(data);
- *
- * expect(a).to.eql(b)
+ * const bytes = new Uint8Array([0, 97, 98, 99, 0]);
+ * const digest = Hash.sha256(bytes.subarray(1, 4)); // hashes only the bytes for 'abc'
  * ```
  *
  * @example
- * Create a composite hash (digest) of several values.
+ * Build sized parts from text or bytes.
  * ```ts
  * import { CompositeHash } from '@sys/crypto/hash';
  *
- * const digest = CompositeHash.create();
- * digest
- *  .add('foo', 1234)
- *  .add('bar', binary)
- *  .toObject();
+ * const snapshot = CompositeHash.builder()
+ *   .add('readme.txt', 'hello')
+ *   .add('image.bin', new Uint8Array([1, 2, 3]))
+ *   .toObject();
  * ```
  */
 export { CompositeHash, FileHashUri } from '../m.Hash.Composite/mod.ts';

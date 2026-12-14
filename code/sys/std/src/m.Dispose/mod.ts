@@ -1,6 +1,6 @@
 /**
  * @module
- * Observable lifecycle helpers adapted to ECMAScript Explicit Resource Management.
+ * Explicit cleanup stacks and observable lifecycles.
  *
  * ## Capability boundaries
  *
@@ -13,9 +13,12 @@
  * - `LifecycleView` promises synchronous lifecycle observation and state without promising disposal
  *   authority.
  *
- * Public construction starts at the full lifecycle tier through `Dispose.lifecycle()` and
- * `Dispose.lifecycleAsync()`. The corresponding `Rx` methods are aliases to the same factories, not
- * a parallel disposal model.
+ * Construct observable owners through `Dispose.lifecycle()` and `Dispose.lifecycleAsync()`.
+ * The corresponding `Rx` methods are aliases to the same factories, not a parallel disposal model.
+ * For callback-only ownership, use `Dispose.stack()`. It requires neither native `DisposableStack`
+ * nor disposal protocol symbols and is drained explicitly with `.dispose()`, not `using`.
+ * Use `Dispose.stackWith(setup)` to register cleanups as resources are acquired and roll them
+ * back if setup fails.
  *
  * Type narrowing to `LifecycleView` or `OmitDisposable<T>` does not remove authority from an
  * existing runtime value. `Dispose.omitDispose()` returns a separate projection that removes
@@ -61,7 +64,7 @@
  * } // Lexical cleanup records `undefined` because disposal protocols carry no reason.
  * ```
  *
- * A synchronous owner created here emits one event with an own `reason` property and completes the
+ * A synchronous lifecycle emits one event with an own `reason` property and completes the
  * stream; the property is `undefined` when no reason was supplied. An asynchronous owner emits
  * `start`, then `complete` or `error`, as ordinary values; optional `reason` and `error` fields are
  * omitted when undefined. Its stream neither uses the observable error channel nor completes.

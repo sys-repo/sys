@@ -1,23 +1,15 @@
 import { afterEach, describe, expect, it } from '../../-test.ts';
-import { DomMock, TestReact } from '../mod.ts';
+import { DomMock, TestReact, within } from '../mod.ts';
 
 afterEach(DomMock.unpolyfill);
 
 describe('render', () => {
-  it('renders into DOM', async () => {
-    const el = (
-      <div>
-        <span>Hello</span>
-      </div>
-    );
-
-    const res = await TestReact.render(el);
-    try {
-      const span = res.container.querySelector('span')!;
-      expect(span.innerText).to.eql('Hello');
-    } finally {
-      res.dispose();
-    }
+  it('scopes accessible queries to the requested render container', async () => {
+    using first = await TestReact.render(<button aria-label='Save'>A</button>);
+    using second = await TestReact.render(<button aria-label='Save'>B</button>);
+    const action = { name: 'Save' };
+    expect(within(first.container).getByRole('button', action).textContent).to.eql('A');
+    expect(within(second.container).getByRole('button', action).textContent).to.eql('B');
   });
 
   it('lifecycle', async () => {

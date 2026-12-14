@@ -1,92 +1,115 @@
-import { type t, Bullet, Button, Color, css, Keyboard, Num } from './common.ts';
+import type { KeyboardEvent } from 'react';
+import { TextLabel } from '../Text.Label/mod.ts';
+import { Bullet, Button, Color, css, D, Is, Keyboard, Num, type t } from './common.ts';
+import { isEnabledAction, moveFocus } from './u.focus.ts';
 
-type P = t.BulletList.Props;
-
-export const BulletList: t.FC<P> = (props) => {
-  const { debug = false, selected } = props;
+/**
+ * Render actions or controlled pressed choices in ordinary list and Tab order.
+ */
+export function BulletList<Id extends string = string>(props: t.BulletList.Props<Id>) {
+  const { debug = false, selected, size = D.size } = props;
   const items = props.items ?? [];
-  const columns = wrangle.columns(props.columns);
+  const columns = wrangle.columns(props.columns, items.length);
 
   /**
    * Render:
    */
   const theme = Color.theme(props.theme);
+  const commandFill = Color.alpha(theme.fg, 0.16);
+  const borderOpacity = props.bullet?.borderOpacity ?? D.bullet.borderOpacity;
   const styles = {
     base: css({
       backgroundColor: Color.ruby(debug),
       color: theme.fg,
-      lineHeight: 1.6,
+      fontSize: D.fontSize[size],
+      lineHeight: D.lineHeight,
+      margin: 0,
+      padding: 0,
+      listStyle: 'none',
       display: 'grid',
       gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+      alignItems: 'start',
+      columnGap: D.columnGap,
+      rowGap: D.rowGap,
     }),
+    cell: css({ minWidth: 0 }),
     row: css({
       display: 'grid',
-      gridTemplateColumns: `auto 1fr`,
+      minWidth: 0,
+      gridTemplateColumns: 'auto minmax(0, 1fr)',
       alignItems: 'start',
-      gap: 8,
+      gap: D.marker.labelGap[size],
     }),
-    bullet: css({
-      height: '1lh',
-      display: 'grid',
-      placeItems: 'center',
-    }),
+    label: css({ minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }),
+    bullet: css({ height: '1lh', display: 'grid', placeItems: 'center' }),
   };
 
-  return (
-    <div className={css(styles.base, props.style).class}>
-      {items.map((item) => {
-        if (item.kind === 'content') {
-          return <div key={item.key}>{item.render()}</div>;
-        }
+  const cells = items.map((item, index) => {
+    const isContent = item.kind === 'content';
+    const key = isContent ? item.key : item.id;
+    const body = isContent ? item.render() : renderAction(item);
+    const onKeyDown = isEnabledAction(item)
+      ? (e: KeyboardEvent<HTMLLIElement>) => moveFocus(e, items, columns, index)
+      : undefined;
+    return <li key={key} className={styles.cell.class} onKeyDown={onKeyDown}>{body}</li>;
+  });
+  return <ul role='list' className={css(styles.base, props.style).class}>{cells}</ul>;
 
-        const id = item.id;
-        const enabled = item.enabled ?? true;
-        const label = item.label ?? id;
-        return (
-          <Button
-            key={id}
-            theme={theme.name}
-            enabled={enabled}
-            onMouse={(e) => handleSelect(props.onSelect, id, e)}
-          >
-            <div className={styles.row.class}>
-              <div className={styles.bullet.class}>
-                <Bullet theme={theme.name} selected={isSelected(selected, id)} />
-              </div>
-              <div>{label}</div>
-            </div>
-          </Button>
-        );
-      })}
-    </div>
-  );
-};
+  function renderAction(item: t.BulletList.Item.Action<Id>) {
+    const { id, halo, label } = item;
+    const pressed = Is.nil(selected) ? undefined : isSelected(selected, id);
+    const fill = Is.nil(pressed) ? commandFill : pressed ? Color.BLUE : undefined;
+    const marker = (
+      <Bullet.UI
+        theme={theme.name}
+        style={{ width: D.marker.diameter, height: D.marker.diameter }}
+        dot={{ fill, borderOpacity }}
+        halo={halo && {
+          mode: halo.mode,
+          trackColor: halo.trackColor,
+          layout: 'overlay',
+          weight: 'thin',
+          gap: 2,
+        }}
+      />
+    );
+    const content = Is.string(label) ? <TextLabel.UI value={label} /> : label ?? id;
+    return (
+      <Button
+        block
+        theme={theme.name}
+        enabled={item.enabled ?? true}
+        padding={props.itemPadding}
+        aria-pressed={pressed}
+        onClick={(e) => props.onActivate?.(toActivateEvent(id, Keyboard.modifiers(e)))}
+      >
+        <div className={styles.row.class}>
+          <div aria-hidden='true' className={styles.bullet.class}>{marker}</div>
+          <div className={styles.label.class}>{content}</div>
+        </div>
+      </Button>
+    );
+  }
+}
 
 /**
  * Helpers:
  */
 const wrangle = {
-  columns(value: number | undefined): number {
-    return Num.clamp(1, Num.INFINITY, Math.floor(value ?? 1));
+  columns(value: number | undefined, count: number): number {
+    const requested = Num.Is.finite(value) ? Math.floor(value) : D.columns;
+    return Num.clamp(1, Math.max(1, count), requested);
   },
 };
 
-function isSelected(selected: t.BulletList.Selected | undefined, id: string): boolean {
-  if (Array.isArray(selected)) return selected.includes(id);
-  return selected === id;
+function isSelected(selected: t.BulletList.Selected, id: string): boolean {
+  return Is.string(selected) ? selected === id : selected.includes(id);
 }
 
-function handleSelect(
-  onSelect: t.BulletList.Props['onSelect'],
-  id: string,
-  e: t.Button.Mouse.Args,
-): void {
-  if (e.action !== 'MouseDown') return;
-  if (!e.is.enabled) return;
-  onSelect?.(toSelectEvent(id, e.modifiers));
-}
-
-function toSelectEvent(id: string, modifiers: t.Keyboard.Modifier.Flags): t.BulletList.OnSelectArgs {
+function toActivateEvent<Id extends string>(
+  id: Id,
+  modifiers: t.Keyboard.Modifier.Flags,
+): t.BulletList.Activate.Args<Id> {
   return {
     id,
     modifiers,

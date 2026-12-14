@@ -1,15 +1,8 @@
-import {
-  describe,
-  expect,
-  it,
-  Json,
-  Schedule,
-  type t,
-  Testing,
-  WebFixture,
-} from '../../../-test.ts';
+import { describe, expect, it, Schedule, Testing, Time, WebFixture } from '../../../-test.ts';
 import { Fetch } from '../mod.ts';
-import { fetchOptions } from './u.fixture.ts';
+import { invokeFetch } from '../u/u.invoke.ts';
+import { makeFetchWith } from '../u/u.make.ts';
+import { assertCancelled, fetchOptions, trackAbortListeners } from './u.fixture.ts';
 
 const URL = 'https://example.test/resource';
 const ORIGIN = 'https://example.test';
@@ -48,7 +41,7 @@ describe('Http.Fetch: cancellation authority', () => {
       client.dispose(REASON.later);
 
       const res = await promise;
-      assertCancelled(res, REASON.caller, REASON.later);
+      assertCancelled(res, URL);
       expect(observedReason).to.eql(REASON.caller);
       expect('controller' in client).to.eql(false);
     } finally {
@@ -73,7 +66,7 @@ describe('Http.Fetch: cancellation authority', () => {
       const promise = client.text(URL);
       client.dispose(REASON.lifecycle);
       const res = await promise;
-      assertCancelled(res, REASON.lifecycle);
+      assertCancelled(res, URL);
     } finally {
       mock.dispose();
       client.dispose();
@@ -94,7 +87,7 @@ describe('Http.Fetch: cancellation authority', () => {
 
     try {
       const res = await client.text(URL, { signal: caller.signal });
-      assertCancelled(res, REASON.caller);
+      assertCancelled(res, URL);
     } finally {
       mock.dispose();
       client.dispose();
@@ -123,46 +116,43 @@ describe('Http.Fetch: cancellation authority', () => {
       caller.abort(REASON.caller);
 
       const res = await promise;
-      assertCancelled(res, REASON.caller);
+      assertCancelled(res, URL);
     } finally {
       mock.dispose();
       client.dispose();
     }
   });
 
-  it('abort before checksum verification → canonical path-safe 499', async () => {
-    const nativeBlob = Response.prototype.blob;
+  it('abort during decoding after a matching checksum → canonical path-safe 499', async () => {
     const caller = new AbortController();
-    const client = makeClient();
-    let decodeReady = false;
-
-    const mock = WebFixture.Fetch.mock(() =>
+    const entered = Promise.withResolvers<true>();
+    const release = Promise.withResolvers<void>();
+    using _mock = WebFixture.Fetch.mock(() =>
       Promise.resolve(new Response(new Uint8Array([0, 1, 2])))
     );
-    Response.prototype.blob = function (this: Response) {
-      decodeReady = true;
-      return new Promise((resolve) => {
-        const finish = () => resolve(nativeBlob.call(this));
-        if (caller.signal.aborted) finish();
-        else caller.signal.addEventListener('abort', finish, { once: true });
-      });
-    };
+    using client = makeFetchWith({
+      invoke: (args) =>
+        invokeFetch({
+          ...args,
+          async decode(bytes, response) {
+            entered.resolve(true);
+            await release.promise;
+            return await args.decode(bytes, response);
+          },
+        }),
+    }, fetchOptions([ORIGIN]));
 
     try {
-      const promise = client.blob(
+      const pending = client.blob(
         URL,
         { signal: caller.signal },
-        { checksum: 'sha256-cancel-before-verification' },
+        { checksum: 'sha256-ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc' },
       );
-      await Testing.until(() => decodeReady);
+      await Time.waitFor(() => entered.promise);
       caller.abort(REASON.caller);
-
-      const res = await promise;
-      assertCancelled(res, REASON.caller);
+      assertCancelled(await Time.waitFor(() => pending), URL);
     } finally {
-      mock.dispose();
-      Response.prototype.blob = nativeBlob;
-      client.dispose();
+      release.resolve();
     }
   });
 
@@ -201,7 +191,7 @@ describe('Http.Fetch: cancellation authority', () => {
       caller.abort(REASON.caller);
 
       const res = await promise;
-      assertCancelled(res, REASON.caller);
+      assertCancelled(res, URL);
       expect(listeners.count()).to.eql({ added: 1, removed: 1 });
     } finally {
       mock.dispose();
@@ -350,56 +340,6 @@ describe('Http.Fetch.byteSize: cancellation authority', () => {
     }
   });
 });
-
-function assertCancelled(res: t.HttpFetch.Response<unknown>, ...reasons: string[]) {
-  expect(res.ok).to.eql(false);
-  if (res.ok) throw new Error('Expected a cancelled Fetch response');
-  expect(res.status).to.eql(499);
-  expect(res.statusText).to.eql('Fetch operation cancelled before completing');
-  expect(res.data).to.eql(undefined);
-  expect(res.checksum).to.eql(undefined);
-  expect(res.error?.name).to.eql('HttpError');
-  expect(res.error?.cause?.cause).to.eql(undefined);
-
-  const report = Json.stringify({
-    url: res.url,
-    message: res.error?.message,
-    cause: res.error?.cause?.message,
-    nested: res.error?.cause?.cause?.message,
-    headers: res.error?.headers,
-  });
-  reasons.forEach((reason) => expect(report.includes(reason)).to.eql(false));
-}
-
-function trackAbortListeners(signal: AbortSignal) {
-  const addEventListener = signal.addEventListener.bind(signal);
-  const removeEventListener = signal.removeEventListener.bind(signal);
-  let added = 0;
-  let removed = 0;
-
-  Object.defineProperty(signal, 'addEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | AddEventListenerOptions,
-    ) {
-      if (type === 'abort') added++;
-      addEventListener(type, listener, options);
-    },
-  });
-  Object.defineProperty(signal, 'removeEventListener', {
-    value(
-      type: string,
-      listener: EventListenerOrEventListenerObject,
-      options?: boolean | EventListenerOptions,
-    ) {
-      if (type === 'abort') removed++;
-      removeEventListener(type, listener, options);
-    },
-  });
-
-  return { count: () => ({ added, removed }) };
-}
 
 function trackStructuralAbortSignal(source: AbortSignal) {
   const addEventListener = source.addEventListener.bind(source);

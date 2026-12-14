@@ -68,7 +68,11 @@ export declare namespace Browser {
   export namespace ServiceWorker {
     /** Service Worker actions exposed by Browser. */
     export type Lib = {
-      /** Run ordered fixed browser actions in one fresh Chrome profile and target session. */
+      /**
+       * Runs ordered fixed browser actions in one fresh Chrome profile and target session.
+       * Rejects results over 512,000 bytes of compact UTF-8 JSON, counting diagnostics in both
+       * their step and the aggregate. Actions may already have run when the limit is exceeded.
+       */
       readonly scenario: (options: Scenario.Options) => Promise<Scenario.Result>;
     };
 

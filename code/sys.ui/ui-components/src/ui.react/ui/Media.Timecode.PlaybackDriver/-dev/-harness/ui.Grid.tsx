@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, Bullet, Color, css, dur, Icons, PlaybackDriver, Timecode } from './common.ts';
+import { Bullet, Color, css, dur, Icons, PlaybackDriver, type t, Timecode } from './common.ts';
 import { A } from './ui.A.tsx';
 
 export type GridProps = {
@@ -7,7 +7,7 @@ export type GridProps = {
   bundle?: t.TimecodePlaybackDriver.Wire.Bundle;
   selectedIndex?: t.Index;
   theme?: t.CommonTheme;
-  style?: t.CssInput;
+  style?: t.Style.Input;
   onSelect?: SelectIndexHandler;
 
   /**
@@ -206,13 +206,18 @@ export const Grid: React.FC<GridProps> = (props) => {
     const isSelected = row.index === selectedIndex;
     const isBeforeSelected = selectedIndex !== undefined && row.index < selectedIndex;
     const isVttBright = isBeforeSelected && !isSelected;
+    const markerFill = isSelected
+      ? Color.BLUE
+      : isVttBright
+      ? Color.alpha(Color.BLUE, 0.5)
+      : undefined;
     const isNewSegmentRow = row.is.segmentStart && row.index > 0; // segment divider only
 
     const urlColor = isSelected
       ? theme.fg
       : row.is.segmentStart
-        ? ui.color.segHeaderText
-        : ui.color.dimText;
+      ? ui.color.segHeaderText
+      : ui.color.dimText;
     const dimColor = ui.color.dimText;
 
     const isActiveRow = isSelected;
@@ -265,13 +270,7 @@ export const Grid: React.FC<GridProps> = (props) => {
         onPointerDown={() => props.onSelect?.({ index })}
       >
         <div className={styles.cell.bullet.class}>
-          <Bullet
-            theme={theme.name}
-            selected={isSelected}
-            filled={isSelected || isVttBright}
-            filledColor={Color.alpha(Color.BLUE, 0.5)}
-            colorTransition={0}
-          />
+          <Bullet.UI theme={theme.name} dot={{ fill: markerFill }} />
         </div>
 
         <div className={rowStyles.vtt.class}>{row.vtt}</div>

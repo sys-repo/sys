@@ -1,7 +1,7 @@
 import { change, clone, free, getHeads, merge, save, splice } from '@automerge/automerge';
 import { Repo } from '@automerge/automerge-repo';
-import { Obj, type t } from '../common.ts';
-import { initialNote } from './u.note.ts';
+import type { t } from '../common.ts';
+import { initialNote, projectNote } from './u.note.ts';
 
 /** Native import witness only; run in a process that can drain Repo's unowned throttle tail. */
 export async function repoImportControl() {
@@ -17,7 +17,7 @@ export async function repoImportControl() {
       const imported = repo.import<t.FixtureNote>(save(peer), { docId: handle.documentId });
       return {
         sameHandle: imported === handle,
-        value: Obj.clone(handle.doc()),
+        value: projectNote(handle.doc()),
         ownerHeads: getHeads(handle.doc()),
         mergedHeads: getHeads(merge(peer, handle.doc())),
       };

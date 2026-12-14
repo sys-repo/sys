@@ -1,20 +1,19 @@
 import type { t } from './common.ts';
 
 /**
- * Compile-time type assertions (no runtime cost).
+ * Check a value's type without inspecting the value at runtime.
+ * The argument expression still runs.
  *
- * Usage:
- *   expectTypeOf(value).toEqualTypeOf<Foo>();   // exact, bi-directional equality
- *   expectTypeOf(value).toMatchTypeOf<Foo>();   // assignability (T extends Foo)
+ * ```ts
+ * const state = 'ready' as const;
+ * expectTypeOf(state).toMatchTypeOf<string>();       // 'ready' is assignable to string.
+ * expectTypeOf(state).toEqualTypeOf<'ready'>();      // Both directions must hold.
+ * ```
  */
 export function expectTypeOf<T>(_value: T): t.TypeEqualityMatcher<T> {
   return matcher;
 }
 
-/**
- * Shared no-op matcher instance.
- * Methods are type-level only; implementations are runtime no-ops.
- */
 const matcher: t.TypeEqualityMatcher<any> = {
   toEqualTypeOf: () => {},
   toMatchTypeOf: () => {},

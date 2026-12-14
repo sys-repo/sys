@@ -31,6 +31,16 @@ Serve may display canonical Dist manifest metadata, but it does not require an i
 verify served payload bytes. The displayed digest does not authenticate those bytes; size and build
 time are descriptive manifest metadata, not measured or verified payload facts.
 
+## Deploy to R2
+
+Deploy checks the byte count and SHA-256 of each asset buffer it sends to R2 against the selected
+`dist.json`, including on a forced push. It publishes the retained manifest bytes only after all
+scheduled asset writes succeed. A failed asset check prevents that upload, the manifest write, and
+pruning; other asset writes may already have completed and are not rolled back.
+
+Deploy does not read back skipped remote assets to verify them. Even when all assets are skipped,
+Deploy writes `dist.json` if its bytes differ from the remote copy.
+
 ## Deploy failure observations
 
 `Deploy` from `@sys/tools/deploy` exposes two lookups for exceptions escaping either `Deploy.push`

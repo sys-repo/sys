@@ -307,7 +307,7 @@ describe('Fs: write to the file-system operations', () => {
           const result = await Fs.writeJson(path, undefined as unknown as t.Json);
           expect(result.overwritten).to.eql(false);
           expect(result.error?.message).to.include('Failed while serializing JSON');
-          expect(result.error?.cause?.message).to.include('[undefined] is not valid JSON input');
+          expect(result.error?.cause?.name).to.eql('TypeError');
 
           await expectError(
             () => Fs.writeJson(path, undefined as unknown as t.Json, { throw: true }),
@@ -360,15 +360,9 @@ describe('Fs: write to the file-system operations', () => {
     const getDir = () => Sample.join(`Fs.write-${slug()}`);
     const getPath = () => Fs.join(getDir(), 'foo.json');
 
-    const assertJsonFile = async (path: string, data: t.Json) => {
-      const text = await Deno.readTextFile(path);
-      expect(text.at(-1)).to.eql('\n');
-      expect(text).to.includes(JSON.stringify(data, null, '  '));
-    };
-
     it('write {object}', async () => {
       const path = getPath();
-      const data = { foo: { bar: 123 } };
+      const data = { n: 1 };
 
       const a = await Fs.writeJson(path, data);
       const b = await Fs.writeJson(path, data);
@@ -378,36 +372,24 @@ describe('Fs: write to the file-system operations', () => {
       expect(a.overwritten).to.eql(false);
       expect(b.overwritten).to.eql(true);
 
-      await assertJsonFile(path, data);
+      expect((await Fs.read(path)).data).to.eql(new TextEncoder().encode('{\n  "n": 1\n}\n'));
     });
 
-    describe('circular references (no serialization error)', () => {
-      const circular: any = { foo: { bar: 123 } };
-      circular.foo['zoo'] = circular.foo; // setup circular-reference
-
-      it('does not error (default)', async () => {
-        const path = getPath();
-        const res = await Fs.writeJson(path, circular);
-
-        // Previously this path produced a serialization error.
-        // With Json.stringify (circular-safe), it should succeed.
-        expect(res.error).to.eql(undefined);
-      });
-
-      it('does not throw when { throw: true }', async () => {
-        const path = getPath();
-
-        let thrown: unknown;
-        try {
-          await Fs.writeJson(path, circular, { throw: true });
-        } catch (err) {
-          thrown = err;
-        }
-
-        // Even with "throw: true", circular structures should be handled
-        // by Json.stringify, so nothing is thrown here.
-        expect(thrown).to.eql(undefined);
-      });
+    it('shared child → reopens at both paths; cycle → prior bytes survive either failure mode', async () => {
+      const path = getPath();
+      const child = { message: '[Circular]' };
+      await Fs.writeJson(path, [child, child], { throw: true });
+      expect((await Fs.readJson(path)).data).to.eql([{ ...child }, { ...child }]);
+      const before = (await Fs.read(path)).data;
+      const cycle: t.Json[] = [];
+      cycle.push(cycle);
+      expect((await Fs.writeJson(path, cycle)).error).to.exist;
+      expect((await Fs.read(path)).data).to.eql(before);
+      await expectError(
+        () => Fs.writeJson(path, cycle, { throw: true }),
+        'Failed while serializing JSON',
+      );
+      expect((await Fs.read(path)).data).to.eql(before);
     });
   });
 });

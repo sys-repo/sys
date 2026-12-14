@@ -20,13 +20,13 @@ export type PlayerControlsProps = {
   buffering?: boolean;
 
   // Appearance:
-  padding?: t.CssPaddingInput;
-  margin?: t.CssMarginInput;
+  padding?: t.CssEdges.Padding.Input;
+  margin?: t.CssEdges.Margin.Input;
   maskHeight?: t.Percent;
   maskOpacity?: t.Pixels;
   background?: PlayerControlsBackgroundProps;
   theme?: t.CommonTheme;
-  style?: t.CssInput;
+  style?: t.Style.Input;
 
   // Handlers:
   onClick?: t.PlayerControlsButtonHandler;

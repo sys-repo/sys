@@ -21,6 +21,7 @@ export const ProfilesFs = {
       # Launcher profile. Docs: https://jsr.io/@sys/driver-pi
       #
 
+      # read, write and append: relative to the runtime root; ~/ uses launcher HOME; ./~/ is literal.
       sandbox:
         capability:
           read: []

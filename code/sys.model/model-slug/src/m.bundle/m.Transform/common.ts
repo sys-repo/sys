@@ -1,4 +1,5 @@
 export { AliasResolver } from '@sys/std/alias';
+export { Json } from '@sys/std/json';
 
 export * from '../common.ts';
 export { SlugSchema } from '../../m.schema/mod.ts';

@@ -15,6 +15,23 @@ Runtime requirements vary by leaf. Pure value helpers do not imply that IndexedD
 helpers, or all other exports work in every browser or server runtime. See the
 [API documentation](https://jsr.io/@sys/std/doc) for individual contracts and the full entry map.
 
+## JSON data
+
+`Json.stringify` from `@sys/std/json` encodes null, booleans, strings, finite numbers, dense arrays,
+and plain records with enumerable string-keyed data properties. Shared children appear in full at
+each occurrence. Cycles, holes, accessors, executable `toJSON`, and values such as `undefined` throw
+instead of turning into missing properties, `null`, or diagnostic text. This is a data encoder, not
+a sandbox for proxies or a canonical key sorter.
+
+**Upgrading from the previous serializer:** Output now defaults to compact JSON with no final
+newline. Previously it used two-space indentation by default and appended LF to multiline output.
+Passing `2` restores indentation, not the final LF. If your file format specifies two spaces and one
+LF, supply both explicitly. Check exact bytes before relying on existing hashes, signatures, or byte
+comparisons.
+
+The `circularTag` argument and `Json.circularReplacer` are gone. For diagnostics, select the fields
+you want to show rather than passing arbitrary objects to the data encoder.
+
 ## Time contracts (pre-1.0 migration)
 
 `/time` retains `Time`, `Date`, `Duration`, and the separate `Timecode` composition. Compatibility

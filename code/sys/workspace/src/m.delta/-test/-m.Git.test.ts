@@ -1,4 +1,5 @@
-import { describe, expect, it, type t, Testing } from '../../-test.ts';
+import { describe, expect, expectError, Fs, it, type t, Testing } from '../../-test.ts';
+import { WorkspaceGraph } from '../../m.graph/mod.ts';
 import { WorkspaceDelta } from '../mod.ts';
 import { fromRefWith } from '../m.Git/u.fromRef.ts';
 import { Fixture } from './u.fixture.ts';
@@ -155,9 +156,28 @@ describe('@sys/workspace Delta.Git.fromNameStatus', {
         }
 
         expect(error?.message).to.eql(
-          `Workspace graph snapshot not found: ${cwd}/missing.graph.json`,
+          `Workspace graph snapshot missing or invalid: ${cwd}/missing.graph.json`,
         );
         expect(calls).to.eql([]);
+      });
+    });
+
+    it('rejects an inconsistent graph snapshot before invoking Git', async () => {
+      await Testing.withTmpDir(async (cwd) => {
+        const graphPath = await Fixture.workspace(cwd);
+        const stored = await WorkspaceGraph.Snapshot.read(graphPath);
+        if (!stored) throw new Error('Expected a valid fixture graph snapshot');
+        await Fs.writeJson(graphPath, {
+          ...stored,
+          graph: { orderedPaths: [...stored.graph.orderedPaths], edges: [] },
+        }, { throw: true });
+
+        const git = Fixture.gitReads(cwd);
+        const error = await expectError(() =>
+          fromRefWith(git.invoke, { cwd, graphPath, ref: 'baseline' })
+        );
+        expect(error.message).to.eql(`Workspace graph snapshot missing or invalid: ${graphPath}`);
+        git.assertCalls(0);
       });
     });
 

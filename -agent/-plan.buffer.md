@@ -1,34 +1,135 @@
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
-
-Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly
-understand what matters and act correctly?
-
-Verify claims against source. Flag misleading promises, missing context, repetition, and misplaced detail. Preserve essential caveats. Seek the fewest words that
-remain genuinely helpful—not brevity at the expense of understanding.
-
-Give an honest verdict and prioritized, concrete findings. Review only; no edits.
+Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
+Verify claims against source. Flag misleading promises, missing context, repetition, and misplaced detail. Preserve essential caveats. Seek the fewest words that remain genuinely helpful—not brevity at the expense of understanding.
+Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
----------------------------------------------------------------------------------------------------------
+@sys.ui-components
+bullet-list-content-and-keyvalue-focus-return.plan.md
+- [x] b638d0480 docs(ui-components): distinguish custom BulletList labels from standalone content
+- [x] 05fc99c8c feat(ui-components): flash the KeyValue outline on click focus return to a current row
+
+
+
+@sys.ui-components
+bullet-list-vertical-focus.plan.md
+- [x] a7ede0943 feat(ui-components): add column-aware arrow navigation to BulletList
+
+
+
+@sys.ui-components
+event-view.plan.md
+- [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
+- [x] a1b2b1574 refactor(ui-components): route specimen Dev controls through the UI test barrel
+- [x] 3a4410398 refactor(tmpl): supply Dev from the generated package UI test barrel
+- [x] 0f80bc5d2 refactor(specimens): source Dev from package UI test barrels
+- [x] 28b3ff3b4 refactor(passkey): retain callback occurrences in the pure specimen
+- [x] 55991a168 refactor(ui-components): rename the EventView scaffold to EventsView
+- [x] 80c40cc79 refactor(tmpl): drop the unused DEFAULTS alias from UI scaffolds
+- [x] 5bce8faaa feat(ui-components): add Anchor.Button for inline actions
+- [x] bdc01fe39 feat(ui-components): render supplied events with count and list modes
+- [x] 1b7fba0a2 feat(ui-components): forward aria-expanded and aria-controls on Button
+- [x] db9fb57e7 fix(ui-components): align the KeyValue.ActionButton focus ring with its filled edge
+- [x] 0a7b77610 feat(ui-components): support host-owned EventsView disclosure
+- [x] 0804336f7 refactor(ui-components): use canonical CSS edge types
+- [x] 7ce48cb42 refactor(ui-components): migrate remaining Style and WebFont aliases
+- [x] fcaa7f92e feat(ui-components): share KeyValue.EmptyValue across absent-value readouts
+- [x] 6b4495efe refactor(ui-components): resolve KeyValue cursor targets directly during row rendering
+- [x] a5f30a6d3 fix(ui-components): strengthen the shared settled focus outline
+- [x] 79db0d8e9 feat(ui-components): show KeyValue root focus and allow arrow entry without a current row
+- [x] 27329fc85 fix(ui-components): inherit the shared stroke style in compact focus outlines
+- [x] 85fef99fb fix(ui-components): preserve link focus outlines in truncated KeyValue cells
+- [x] 1f775e15e fix(ui-components): resolve compact focus outlines in the control's inline direction
+- [x] 9e69981f2 refactor(ui-components)!: remove Buttons.Icons.Tools and use Dev.List in the specimen
+- [x] 2ad2371f0 chore(ui-components): scaffold Button.Copy with the @sys/tmpl UI template
+- [x] 506da25a2 feat(ui-components): add Button.Copy with confirmed clipboard feedback
+- [x] cec2c3d9c feat(ui-components): add Buttons.Disclosure for controlled icon-only disclosure
+- [x] 9e59b4845 fix(ui-components): keep KeyValue table columns aligned during cursor movement
+- [x] a6c93b074 feat(ui-components): briefly show the KeyValue focus ring on keyboard return to a current row
+- [x] c1d72a5c2 feat(ui-components): allow key text selection to be set independently in KeyValue
+- [x] 3c804927f refactor(ui-components): extract the decorative disclosure chevron
+- [x] 21942d0ee feat(ui-components): disclose full-width EventsView history from the count
+- [x] c7b35be02 feat(ui-components): mark omitted older EventsView rows
+- [x] aded3a236 feat(ui-components): open and close EventsView history with arrow keys
+- [ ] feat(ui-components): separate EventsView history rows with value-column rules
+- [ ] feat(ui-components): show overflow hints on plain KeyValue text
+- [ ] feat(ui-components): offer Copy all for supplied EventsView events
+- [ ] docs(ui-components): define the interaction contract for copyable labels
+- [ ] feat(passkey): use EventsView in the Action callbacks readout
+- [ ] fix(ui-dev): use platform command modifiers for DevHarness navigation
+
+
+
+@sys.ui
+passkey-panel.plan.md
+- [x] 08ccc7e82 feat(ui): add passkey diagnostic UI baseline
+- [x] 1e48de614 style(ui): refine passkey debug panel labels and intent spacing
+- [x] 429560650 chore(ui): scaffold passkey integration spec and view navigation
+- [x] bc242cbd3 [link-grammar.plan.md](../@sys.ui-components/link-grammar.plan.md)
+- [x] b3659c530 feat(ui): expose composable passkey diagnostic sections
+- [x] 5bb4c79dc feat(ui): compose passkey UI in integration specimen
+- [x] 8ba1a4939 feat(passkey): add UI-independent WebAuthn ceremonies
+- [x] c7e4d6686 feat(passkey): define account service contracts
+- [x] aba8774ff feat(http)!: bound unary HttpCmd transport
+- [x] ef977e043 chore(deps): add SimpleWebAuthn server 14.1.0
+- [x] 06258c98c feat(crypto): add strict Ed25519 public-key validation
+- [x] 97fc01381 feat(passkey): add minimal reference account service
+- [x] 993d964f4 feat(passkey): add reusable account runtime
+- [x] be9dc5bf3 feat(http): add exact method-and-path proxy routes
+- [x] 11a8ab2c5 fix(http): invoke native fetch correctly in HttpCmd
+- [x] ce2317f14 test(http): prove the default HttpCmd echo in a real browser
+- [x] acfcefa49 feat(net): add a pure fixed TCP port predicate
+- [x] 527befe6a feat(ui): serve the passkey account endpoint in the sample Cell
+- [x] [service-start-order.plan.md](../@sys.cell/service-start-order.plan.md)
+- [x] 229253586 feat(http): optionally strip Authorization from root proxy requests
+- [x] 498918d2d feat(tools): support strict listener ports in Serve config
+- [x] d4095d734 feat(ui): route the sample Cell through one browser origin
+- [x] 6ca169135 feat(ui): connect real passkey operations in sample
+- [x] ceeb3af68 chore(deps): expose the react-icons/gr subpath
+- [x] 5d1fd43f0 feat(ui-components): forward aria-describedby to action buttons
+- [x] 52c72957c test(ui): distinguish values from identity in passkey assertions
+- [x] bc9f249b8 feat(ui): clarify registration guidance and diagnostics in the passkey sample
+- [x] [markdown-admonition-panel.plan.md](../@sys.ui-components/markdown-admonition-panel.plan.md)
+- [x] de36c11d3 fix(ui): use the compact accent button for Create Passkey
+- [x] f6b1ebd41 fix(ui): keep passkey action focus rings visible at the panel edge
+- [x] badd5cb7a fix(ui): shorten the passkey reference sample heading
+- [x] 01b9e69eb refactor(ui): unify passkey action row order and emphasis
+- [x] fcdf571b8 refactor(ui): simplify passkey panel layout and specimen presentation
+- [x] 5bb675e11 feat(ui): show live passkey context in the integration sidebar
+- [x] c48d4a6fa refactor(passkey): render live context inside the integration debug panel
+- [x] 9f55b108b feat(passkey): expose in-memory account service counts via Cmd
+- [x] 78cbfa562 refactor(passkey): clarify AccountRuntime state and action contracts
+- [x] de0beb0d5 refactor(passkey): group account runtime and service module paths
+- [x] a3999580e refactor(passkey): rename runtime and service Options to CreateOptions
+- [ ] refactor(passkey): expose the host-owned panel controller through ui.controller
+- [ ] refactor(passkey): expose service counts through runtime.info
+- [ ] feat(ui): show account service counts below passkey Context
+- [ ] refactor(passkey): pass live context to Debug without an account handle
+- [ ] test(passkey): reduce specimen coverage to host-owned behavior
+
+
+
+
+@sys
+deno-api-containment.plan.md
+- [x] 5d789e432 docs(sys): map Deno capability owners and public facades
+- [x] b328700ab docs(sys): checkpoint direct Deno usage audit
+- [ ] docs(sys): audit direct Deno usage across the repository
+- [ ] docs(sys): design capability-sized Deno containment migrations
+
+
+
+@sys.tmpl
+workspace-authority-discovery.plan.md
+- [ ] perf(tmpl): bound local workspace authority discovery to authored inputs
+
 
 
 1. workspace-ci-closeout.plan.md
 2. workspace-chunking-and-ui-components-bundle.plan.md
 3. html-subresource-integrity.plan.md
 4. r2-public-delivery.plan.md
-
-
-@sys.workspace
-workspace-ci-closeout.plan.md
-- [x] 93dc483cc fix(workspace): skip implicit publish dry runs for private packages
-- [x] ec7925589 chore(tmpl): refresh repository template dependency snapshots
-- [x] f2a6c3bfb fix(sample.r2): finish delivery presentation without custom asset sources
-- [x] f50801189 style(tools): format Dist preview parity assertions
-- [x] 7c0a98d8b feat(testing): add scoped temporary-directory helper
-- [x] b27b10169 refactor(testing): organize server testing utilities and tests
-- [x] 7bd81cdf8 refactor(testing): establish semantic ownership of server helper contracts
-
 
 
 
@@ -134,7 +235,7 @@ r2-web-exposure.plan.md
 
 @sys.driver-pi
 start-ui-release-evidence.plan.md
-  ...
+...
 - [x] c39511c15 [verified-package-ui-release.plan.md](verified-package-ui-release.plan.md)
 - [ ] GATE release owner selects versioned artifact provider/path, public HTTPS proof origin, browser/filesystem floors, and prior-local-worker migration
 - [x] [r2-files-delivery.plan.md](../@sys.tools/r2-files-delivery.plan.md)
@@ -174,10 +275,5 @@ cmd-first-kernels.plan.md
 - [ ] test(driver-crdt): prove editor reconciliation and boundary failure behavior
 - [ ] docs(driver-crdt): specify draft-one contracts from topology evidence
 
-
-
-@sys.driver-vite
-ci-proof-lane-repair.plan.md
-- [x] 02f3ae9b5 fix(ci): preserve explicit proof lanes through workflow generation
 
 

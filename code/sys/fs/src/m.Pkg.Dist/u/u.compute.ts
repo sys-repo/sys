@@ -21,20 +21,14 @@ export const compute: t.Pkg.Dist.Compute.Method = async (args) => {
     const collected = await hashes(dir, { filter, trustChildDist, onHashProgress, ignore: policy });
     const admitted = captureContent(collected.parts, D.contentLimits);
     const dist = createManifest(args, admitted, policy);
-    const json = serializeManifest(dist);
+    const bytes = serializeManifest(dist);
+    const manifestChecksum = Hash.sha256(bytes);
     const pin: t.DistPin = Object.freeze({ scheme: dist.hash.scheme, digest: dist.hash.digest });
     if (save) {
-      const written = await Fs.write(Fs.join(dir, 'dist.json'), json);
+      const written = await Fs.write(Fs.join(dir, 'dist.json'), bytes);
       if (written.error) throw written.error;
     }
-    return {
-      kind: 'computed',
-      exists: true,
-      dir,
-      dist,
-      pin,
-      manifestChecksum: Hash.sha256(json),
-    };
+    return { kind: 'computed', exists: true, dir, dist, pin, bytes, manifestChecksum };
   } catch (cause) {
     return { kind: 'failed', exists, dir, error: Err.std('Dist computation failed.', { cause }) };
   }
@@ -68,11 +62,12 @@ function createManifest(
   };
 }
 
-/** Bound the exact serialized document before returning or writing it. */
-function serializeManifest(dist: t.DistPkg): string {
-  const json = Json.stringify(dist, 2);
-  if (new TextEncoder().encode(json).byteLength > D.contentLimits.manifestBytes) {
+/** Dist owns the final LF, independent of the JSON formatter's default. */
+function serializeManifest(dist: t.DistPkg): Uint8Array<ArrayBuffer> {
+  const json = Json.stringify(dist, 2).trimEnd();
+  const bytes = new TextEncoder().encode(`${json}\n`);
+  if (bytes.byteLength > D.contentLimits.manifestBytes) {
     throw new Error('Dist manifest exceeds its production limit.');
   }
-  return json;
+  return bytes;
 }

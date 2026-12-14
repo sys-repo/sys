@@ -6,13 +6,14 @@ export async function resolveRead(
   cwd: t.StringDir,
   denoDir: t.StringDir,
   extra: readonly t.StringPath[] = [],
+  tempArtifactRoots?: readonly t.StringPath[],
 ) {
   return Arr.uniq([
     cwd,
     denoDir,
     ...extra,
     ...toExecutableReadScope(),
-    ...await resolveTempArtifactRoots(),
+    ...(tempArtifactRoots ?? await resolveTempArtifactRoots()),
   ]);
 }
 

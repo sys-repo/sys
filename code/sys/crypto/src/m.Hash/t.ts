@@ -9,14 +9,11 @@ export declare namespace Hash {
     /** Boolean flag helpers for evaluating hash values. */
     readonly Is: Is.Lib;
 
-    /** Generate a self-describing SHA1 hash of the given input. */
-    sha1(input: unknown, options?: Options): string;
+    /** Hash UTF-8 text or a selected byte range with SHA-1. */
+    sha1(input: Input, options?: Options): string;
 
-    /** Generate a self-describing SHA256 hash of the given input. */
-    sha256(input: unknown, options?: Options): string;
-
-    /** Convert an input for hashing to a `Uint8Array`. */
-    toBytes(input: unknown, options?: Options): Uint8Array;
+    /** Hash UTF-8 text or a selected byte range with SHA-256. */
+    sha256(input: Input, options?: Options): string;
 
     /** Convert a bytes array to a hex string. */
     toHex(bytes: Uint8Array): string;
@@ -35,12 +32,14 @@ export declare namespace Hash {
     prefix(input?: t.StringHash): string;
   };
 
-  /** Function that converts an input into a hash. */
-  export type ToHash = (input: any) => string;
+  /** Unnormalized UTF-8 text or a `Uint8Array` range backed by a fixed, attached `ArrayBuffer`. */
+  export type Input = string | Uint8Array;
+
+  /** Synchronously hash the supplied bytes without changing them. */
+  export type ToHash = (bytes: Uint8Array<ArrayBuffer>) => string;
 
   /** Options passed to hash methods. */
   export type Options = {
-    asString?: (input?: unknown) => string;
     /** Include the algorithm prefix (default: true), independently of encoding. */
     prefix?: boolean;
     /** Digest encoding (default: 'hex'); 'base64' uses standard Base64 with padding. */

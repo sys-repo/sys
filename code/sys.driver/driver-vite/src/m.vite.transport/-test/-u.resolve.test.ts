@@ -440,6 +440,7 @@ describe('ViteTransport.resolve', () => {
             return {
               id: '/tmp/node_modules/@noble/hashes/legacy.js',
               external: false,
+              attributes: {},
               meta: {},
               moduleSideEffects: true,
             };
@@ -451,6 +452,7 @@ describe('ViteTransport.resolve', () => {
         expect(res).to.eql({
           id: '/tmp/node_modules/@noble/hashes/legacy.js',
           external: false,
+          attributes: {},
           meta: {},
           moduleSideEffects: true,
         });

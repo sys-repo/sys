@@ -15,4 +15,5 @@ export const __sandboxFsTest = {
   guardRemove,
   guardMove,
   guardCopy,
+  roots: () => ({ readRoots: [...POLICY.readRoots], writeRoots: [...POLICY.writeRoots] }),
 } as const;

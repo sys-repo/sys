@@ -66,11 +66,22 @@ export type TmplLineUpdateArgs = {
   delete(): void;
 };
 
-/** Response from the `Tmpl.File.updateJson` method. */
-export type TmplJsonFileUpdateResponse<T extends t.Json> = {
+/**
+ * Response from `Tmpl.File.updateJson`. Snapshots are absent if parsing never succeeded.
+ * A failed write retains both snapshots and the attempted output in `after`.
+ */
+export type TmplJsonFileUpdateResponse<T extends t.Json> = JsonSuccess<T> | JsonFailure<T>;
+
+type JsonSuccess<T extends t.Json> = BeforeAfter<string> & {
   readonly changed: boolean;
-  readonly before: string;
-  readonly after: string;
-  readonly data: { readonly before: T; readonly after: T };
-  readonly error?: t.StdError;
+  readonly data: BeforeAfter<T>;
+  readonly error?: never;
 };
+
+type JsonFailure<T extends t.Json> = BeforeAfter<string> & {
+  readonly changed: false;
+  readonly data?: BeforeAfter<T>;
+  readonly error: t.StdError;
+};
+
+type BeforeAfter<T> = { readonly before: T; readonly after: T };

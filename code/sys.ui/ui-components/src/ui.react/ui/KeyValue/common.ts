@@ -1,6 +1,7 @@
 import { Pkg, pkg, type t } from '../common.ts';
 
 export * from '../common.ts';
+export { FocusStyle } from '../../../m.style/m.FocusStyle/mod.ts';
 export { A } from '../Anchor/mod.ts';
 
 type P = t.KeyValue.Props;

@@ -53,7 +53,7 @@ describe('CompositeHash.verify', () => {
     };
 
     await test('sha1');
-    await test(() => '0x1234');
+    await test(() => 'sha256-1234');
   });
 
   it('missing loaded bytes → reports the part retrieval failure', async () => {

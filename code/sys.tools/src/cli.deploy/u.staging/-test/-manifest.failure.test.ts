@@ -376,36 +376,36 @@ describe('Staging: manifest failure settlement', () => {
   });
 
   for (const replace of [false, true]) {
-    it(`successful child cleanup, root replacement ${replace} → retain original document fence`, async () => {
+    it(`successful child cleanup, root whitespace changed ${replace} → retain original document fence`, async () => {
       await withTmpDir(async (tmp) => {
         const root = `${tmp}/stage`;
         await Fs.write(`${root}/nested/a.txt`, 'A', { throw: true });
         const rootIdentity = await captureDirectoryIdentity({ path: root, label: 'root' });
         const ledger = createStagingManifestLedger();
-        let replacement = '';
+        let replacement: Uint8Array | undefined;
         let original: StagingManifestRecord | undefined;
+        const path = `${root}/dist.json`;
         const run = () =>
           finalizeDistTree({ dir: root, rootIdentity, manifestLedger: ledger }, {
             publish: publishStagingManifest,
             async remove(record) {
               original = ledger.get(root);
               if (replace) {
-                const dist = (await Fs.readJson(`${root}/dist.json`)).data;
-                if (!Pkg.Is.dist(dist)) throw new Error('Expected root manifest.');
-                replacement = Json.stringify({
-                  ...dist,
-                  pkg: { name: '@foreign/root', version: '1' },
-                });
-                await Fs.write(`${root}/dist.json`, replacement, { throw: true });
+                const read = await Fs.read(path);
+                if (!read.ok || !read.data) {
+                  throw new Error(`Cannot read ${path}`, { cause: read.error });
+                }
+                replacement = new Uint8Array([...read.data, 0x0a]);
+                await Fs.write(path, replacement, { throw: true });
               }
               await removeStagingManifest(record);
             },
           });
         if (replace) {
           const error = await failureOf(run);
-          expect(messageOf(error)).to.eql(changed(`${root}/dist.json`));
+          expect(messageOf(error)).to.eql(changed(path));
           expect(ledger.get(root)).to.equal(original);
-          expect((await Fs.readText(`${root}/dist.json`)).data).to.eql(replacement);
+          expect((await Fs.read(path)).data).to.eql(replacement);
         } else {
           const finalized = await run();
           expect(finalized.rootManifest).to.equal(original);

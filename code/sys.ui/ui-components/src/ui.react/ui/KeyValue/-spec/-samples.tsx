@@ -1,11 +1,22 @@
-import { Bullet, Chip, Color, css, Str, type t } from './common.ts';
+import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
 import { Foo } from './-ui.Foo.tsx';
+import { KeyValue } from '../mod.ts';
 
-export type SampleKind = 'comprehensive' | 'simple' | 'opacity' | 'links' | 'recursive' | 'reorder';
+export type SampleKind =
+  | 'comprehensive'
+  | 'shared-cursor'
+  | 'cursor-alignment'
+  | 'simple'
+  | 'action-buttons'
+  | 'opacity'
+  | 'links'
+  | 'recursive'
+  | 'reorder';
 
 const mono = true;
 const Styles = {
   nestedKey: css({ marginLeft: 20 }),
+  actions: css({ display: 'inline-flex', alignItems: 'center', gap: 8 }),
 } as const;
 
 /**
@@ -15,6 +26,8 @@ export const SAMPLE = {
   items(sample?: SampleKind): t.KeyValue.Item[] | undefined {
     if (sample === 'comprehensive') return withSampleIds(sample, comprehensive());
     if (sample === 'simple') return withSampleIds(sample, simple());
+    if (sample === 'cursor-alignment') return withSampleIds(sample, cursorAlignment());
+    if (sample === 'action-buttons') return withSampleIds(sample, actionButtons());
     if (sample === 'opacity') return withSampleIds(sample, opacity());
     if (sample === 'links') return withSampleIds(sample, links());
     if (sample === 'recursive') return withSampleIds(sample, recursive());
@@ -26,6 +39,44 @@ export const SAMPLE = {
 /** Apply deterministic sample IDs so the reorder prop behaves uniformly in specs. */
 function withSampleIds(sample: SampleKind, items: t.KeyValue.Item[]) {
   return items.map((item, index) => ({ ...item, id: item.id ?? `${sample}:${index}` }));
+}
+
+function cursorAlignment(): t.KeyValue.Item[] {
+  const styles = {
+    key: css({
+      paddingInlineStart: '8px',
+      whiteSpace: 'nowrap',
+      fontVariantNumeric: 'tabular-nums',
+    }),
+    value: css({
+      display: 'block',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    }),
+    card: css({ backgroundColor: Color.ruby(0.2), padding: '4px 8px' }),
+  };
+  const card = (
+    <div data-cursor-alignment-value='id' className={styles.card.class}>
+      <strong>Document ID</strong>
+      <div>
+        <code>example:7b4e</code>
+      </div>
+    </div>
+  );
+  const rows = [
+    ['3', 'item:change'],
+    ['2', 'item:select'],
+    ['id', card],
+    ['1', 'view:open'],
+  ] as const;
+  return rows.map(([key, value]) => ({
+    id: `cursor-alignment:${key}`,
+    k: <span className={styles.key.class}>{key}</span>,
+    v: Is.string(value)
+      ? <span data-cursor-alignment-value={key} className={styles.value.class}>{value}</span>
+      : value,
+  }));
 }
 
 function simple(): t.KeyValue.Item[] {
@@ -66,7 +117,7 @@ function comprehensive(): t.KeyValue.Item[] {
     { k: Str.lorem, v: '← value for long key' },
     {
       k: 'status',
-      v: <Bullet selected={true} filled={true} selectedColor={Color.GREEN} />,
+      v: <Bullet.UI dot={{ fill: Color.GREEN }} />,
     },
 
     { kind: 'hr', y: [25, 10] },
@@ -74,7 +125,45 @@ function comprehensive(): t.KeyValue.Item[] {
     { k: 'theme', v: 'Dark' },
     { k: 'element', v: <Foo /> },
     { k: 'chip', v: <Chip.UI>1,234 dB</Chip.UI> },
+
+    { kind: 'hr' },
+    { k: 'action', v: <KeyValue.ActionButton label='Save' onClick={() => logAction('save')} /> },
   ];
+}
+
+function actionButtons(): t.KeyValue.Item[] {
+  return [
+    { kind: 'title', v: 'Action Buttons' },
+    { k: 'save', v: <KeyValue.ActionButton label='Save' onClick={() => logAction('save')} /> },
+    {
+      k: 'save a copy',
+      v: <KeyValue.ActionButton label='Save a Copy' onClick={() => logAction('save-copy')} />,
+    },
+    {
+      k: 'delete (disabled)',
+      v: (
+        <KeyValue.ActionButton
+          label='Delete'
+          enabled={false}
+          onClick={() => logAction('delete')}
+        />
+      ),
+    },
+    { kind: 'hr' },
+    {
+      k: '',
+      v: (
+        <div className={Styles.actions.class}>
+          <KeyValue.ActionButton label='Cancel' onClick={() => logAction('cancel')} />
+          <KeyValue.ActionButton label='Save' onClick={() => logAction('save')} />
+        </div>
+      ),
+    },
+  ];
+}
+
+function logAction(action: string) {
+  console.info('⚡️ KeyValue.ActionButton:', action);
 }
 
 function opacity(): t.KeyValue.Item[] {

@@ -30,6 +30,20 @@ export async function fetchJson<T>(
   }
 }
 
+/** Acquire exact body bytes with the same bounded policy as the text and metadata readers. */
+export async function fetchBlob(
+  url: t.StringUrl,
+  options: t.HttpFetch.Options,
+  until?: t.UntilInput,
+): Promise<t.HttpFetch.Response<Blob>> {
+  const client = make(until);
+  try {
+    return await client.blob(url, {}, options);
+  } finally {
+    client.dispose();
+  }
+}
+
 export async function fetchText(
   url: t.StringUrl,
   options: t.HttpFetch.Options,

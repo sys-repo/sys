@@ -19,13 +19,16 @@ export async function guardInput(input: {
   readonly requested: string;
   readonly cwd: string;
   readonly policy: OcrPolicy;
+  readonly tool?: 'ocr_pdf' | 'inspect_pdf_page';
 }): Promise<GuardResult> {
+  const tool = input.tool ?? 'ocr_pdf';
   let requested = '';
   try {
     requested = input.requested.trim();
-    return await guardInputUnsafe(input, requested);
+    const result = await guardInputUnsafe(input, requested);
+    return result.ok ? result : { ...result, reason: `${tool} ${result.reason}` };
   } catch (error) {
-    return blocked(requested, undefined, `ocr_pdf input guard failed: ${toErrorMessage(error)}`);
+    return blocked(requested, undefined, `${tool} input guard failed: ${toErrorMessage(error)}`);
   }
 }
 
@@ -67,7 +70,11 @@ export function parsePdfInfoPages(stdout: string) {
   return count;
 }
 
-export function resolvePageRange(params: OcrPdfParams, pagesTotal: number, maxPages: number) {
+export function resolvePageRange(
+  params: Pick<OcrPdfParams, 'pageStart' | 'pageEnd'>,
+  pagesTotal: number,
+  maxPages: number,
+) {
   const pageStart = params.pageStart ?? 1;
   const pageEnd = params.pageEnd ?? Math.min(pagesTotal, pageStart + maxPages - 1);
 
@@ -110,15 +117,15 @@ async function guardInputUnsafe(
   requested: string,
 ): Promise<GuardResult> {
   const policy = input.policy;
-  if (!requested) return blocked(requested, undefined, 'ocr_pdf requires a non-empty PDF path.');
+  if (!requested) return blocked(requested, undefined, 'requires a non-empty PDF path.');
   if (requested.startsWith('~')) {
-    return blocked(requested, undefined, 'ocr_pdf does not expand ~ paths.');
+    return blocked(requested, undefined, 'does not expand ~ paths.');
   }
   if (hasParentSegment(requested)) {
-    return blocked(requested, undefined, 'ocr_pdf refuses paths containing .. segments.');
+    return blocked(requested, undefined, 'refuses paths containing .. segments.');
   }
   if (hasGlobChars(requested)) {
-    return blocked(requested, undefined, 'ocr_pdf refuses glob-shaped paths.');
+    return blocked(requested, undefined, 'refuses glob-shaped paths.');
   }
 
   const resolved = resolvePath(input.cwd, requested);
@@ -127,11 +134,11 @@ async function guardInputUnsafe(
     return blocked(
       requested,
       resolved,
-      `ocr_pdf source is outside configured readable sandbox roots: ${resolved}`,
+      `source is outside configured readable sandbox roots: ${resolved}`,
     );
   }
   if (isInsideAny(resolved, policy.protectedRoots)) {
-    return blocked(requested, resolved, 'ocr_pdf refuses protected control/runtime paths.');
+    return blocked(requested, resolved, 'refuses protected control/runtime paths.');
   }
 
   let info: Deno.FileInfo | undefined;
@@ -141,10 +148,10 @@ async function guardInputUnsafe(
     return blocked(
       requested,
       resolved,
-      `ocr_pdf could not inspect source path: ${toErrorMessage(error)}`,
+      `could not inspect source path: ${toErrorMessage(error)}`,
     );
   }
-  if (!info) return blocked(requested, resolved, `ocr_pdf source does not exist: ${resolved}`);
+  if (!info) return blocked(requested, resolved, `source does not exist: ${resolved}`);
 
   let intermediate: Awaited<ReturnType<typeof guardIntermediateSymlinks>>;
   try {
@@ -153,19 +160,19 @@ async function guardInputUnsafe(
     return blocked(
       requested,
       resolved,
-      `ocr_pdf could not inspect source parents: ${toErrorMessage(error)}`,
+      `could not inspect source parents: ${toErrorMessage(error)}`,
     );
   }
   if (!intermediate.ok) return blocked(requested, resolved, intermediate.reason);
 
   if (info.isSymlink) {
-    return blocked(requested, resolved, 'ocr_pdf refuses final-path symlink sources.');
+    return blocked(requested, resolved, 'refuses final-path symlink sources.');
   }
   if (!info.isFile) {
-    return blocked(requested, resolved, 'ocr_pdf source must be a regular PDF file.');
+    return blocked(requested, resolved, 'source must be a regular PDF file.');
   }
   if (!resolved.toLowerCase().endsWith('.pdf')) {
-    return blocked(requested, resolved, 'ocr_pdf source must have a .pdf extension.');
+    return blocked(requested, resolved, 'source must have a .pdf extension.');
   }
 
   return { ok: true, requested, resolved, root: readRoot };
@@ -189,11 +196,11 @@ async function guardIntermediateSymlinks(root: string, target: string) {
   for (const segment of intermediates) {
     current = resolvePath(current, segment);
     const info = await lstat(current);
-    if (!info) return { ok: false as const, reason: `ocr_pdf parent does not exist: ${current}` };
+    if (!info) return { ok: false as const, reason: `parent does not exist: ${current}` };
     if (info.isSymlink) {
       return {
         ok: false as const,
-        reason: `ocr_pdf refuses intermediate symlink traversal: ${current}`,
+        reason: `refuses intermediate symlink traversal: ${current}`,
       };
     }
   }

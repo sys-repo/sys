@@ -8,6 +8,9 @@ type Viewport = t.ViteDev.Screen.Frame.Viewport;
 const DEFAULT_LOG_LINES = 10;
 const MAX_LOG_LINES = 200;
 
+/** Ready-frame rows to keep ahead of the shortcut hints. */
+export const READY_LAYOUT = { preferredTailRows: 5 } as const;
+
 /** Dev-screen frame layout isolated from runtime lifecycle effects. */
 export const DevScreenLayout = {
   logLines: (input?: unknown) => wrangle.logLines(input),
@@ -15,7 +18,11 @@ export const DevScreenLayout = {
   startup(args: t.ViteDev.Screen.Frame.StartupArgs): t.ViteDev.Screen.Frame.StartupOutput {
     const viewport = wrangle.viewport(args.viewport);
     const capacity = wrangle.capacity(viewport, args.cursorRows);
-    const headerRows = ViteScreenLayout.applicationHeader(args.identity, viewport.width);
+    const headerRows = ViteScreenLayout.applicationHeader(
+      args.identity,
+      viewport.width,
+      args.version,
+    );
     const visibleHeader = headerRows.slice(0, capacity);
     const showSpinner = viewport.width > 0 && capacity > visibleHeader.length;
     const bodyCapacity = Math.max(0, capacity - visibleHeader.length - (showSpinner ? 1 : 0));
@@ -53,15 +60,18 @@ export const DevScreenLayout = {
     const { width } = viewport;
     const capacity = wrangle.capacity(viewport, args.cursorRows);
     const subHr = ViteScreenLayout.dashedDivider(width);
-    const headerRows = ViteScreenLayout.applicationHeader(args.identity, width);
+    const headerRows = ViteScreenLayout.applicationHeader(args.identity, width, args.version);
     const separator = ['', subHr];
     const fixedRowCount = headerRows.length + wrangle.readyMetadata(args, width, 1).length +
       separator.length;
-    const logCount = Math.min(
-      wrangle.logLines(args.logLines),
-      Math.max(0, capacity - fixedRowCount),
-    );
-    const visible = logCount === 0 ? [] : args.lines.slice(-logCount);
+    const footer = wrangle.keyboardFooter(width);
+    const { logRows, showFooter } = readyRowBudget({
+      room: Math.max(0, capacity - fixedRowCount),
+      wanted: Math.min(args.lines.length, wrangle.logLines(args.logLines)),
+      footerRows: footer.length,
+      preferredTailRows: READY_LAYOUT.preferredTailRows,
+    });
+    const visible = logRows === 0 ? [] : args.lines.slice(-logRows);
     const sequenceWidth = ViteScreenLayout.outputSequenceWidth(visible);
     const metadata = wrangle.readyMetadata(args, width, sequenceWidth);
     const flow = [
@@ -70,12 +80,30 @@ export const DevScreenLayout = {
       ...separator,
       ...visible.map((line) => ViteScreenLayout.outputRow(line, width, sequenceWidth)),
     ];
-    const footer = wrangle.keyboardFooter(width);
-    const rows = Cli.Screen.Dock.bottom({ capacity, flow, footer });
+    const rows = Cli.Screen.Dock.bottom({ capacity, flow, footer: showFooter ? footer : [] });
 
     return ViteScreenLayout.renderRows(rows, width);
   },
 } as const;
+
+/** Budget the newest log rows and the optional footer together. */
+export function readyRowBudget(args: {
+  room: number;
+  wanted: number;
+  footerRows: number;
+  preferredTailRows: number;
+}): { readonly logRows: number; readonly showFooter: boolean } {
+  const { room, wanted, footerRows, preferredTailRows } = args;
+  if (footerRows === 0) return { logRows: Math.min(room, wanted), showFooter: false };
+
+  const tail = Math.min(wanted, preferredTailRows);
+  if (room >= tail + footerRows) {
+    return { logRows: Math.min(wanted, room - footerRows), showFooter: true };
+  }
+
+  // Do not spend space freed by the footer on older rows as the screen shrinks.
+  return { logRows: Math.min(tail, room), showFooter: false };
+}
 
 /**
  * Helpers:
@@ -143,7 +171,7 @@ const wrangle = {
     const output = wrangle.outputDir(args);
     return [
       '',
-      ViteScreenLayout.serviceUrl(args.url, metadataColumn, width),
+      ViteScreenLayout.serviceUrl(args.url, metadataColumn, width, { mark: true }),
       `${indent}${c.green('↑')}`,
       metadataRow({
         label: 'input',
@@ -185,11 +213,15 @@ const wrangle = {
           left: Cli.Fmt.Keyboard.command({
             label: 'open',
             keys: ['o'],
+            keyColor: 'cyan',
             context: 'browser',
           }),
           right: quit,
         },
-        { left: Cli.Fmt.Keyboard.command({ label: 'open', keys: ['o'] }), right: quit },
+        {
+          left: Cli.Fmt.Keyboard.command({ label: 'open', keys: ['o'], keyColor: 'cyan' }),
+          right: quit,
+        },
       ],
     });
     if (!row) return [];

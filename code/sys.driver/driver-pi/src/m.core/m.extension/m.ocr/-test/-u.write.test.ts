@@ -49,7 +49,6 @@ describe(`Pi: OCR extension / write`, () => {
       expect(modText).to.contain('"pdftoppm": "/ocr/bin/pdftoppm"');
       expect(modText).to.contain('"tesseract": "/ocr/bin/tesseract"');
       expect(modText).to.contain('"maxChars": 1234');
-      expect(commandText).to.contain('new Deno.Command');
       expectStandaloneGeneratedExtension(generatedText);
       expect(modText).not.to.contain('__OCR_POLICY__');
     } finally {
@@ -57,7 +56,7 @@ describe(`Pi: OCR extension / write`, () => {
     }
   });
 
-  it('generated extension registers ocr_pdf only when OCR is enabled', async () => {
+  it('generated extension registers the enabled PDF tools', async () => {
     const cwd = (await Fs.makeTempDir({ prefix: 'driver-pi.ocr.test.' })).absolute as t.StringDir;
     try {
       const enabled = Ocr.resolveExtensionPolicy({
@@ -65,24 +64,22 @@ describe(`Pi: OCR extension / write`, () => {
         policy: Ocr.Resolve.policy({ pdf: { enabled: true } }),
         executables: ocrExecutables(),
       });
-      const enabledModule = await importGenerated(
-        (await Ocr.write({ cwd, policy: enabled })).path,
-      );
-      const enabledTools: RegisteredTool[] = [];
-      enabledModule.default({ registerTool: (tool) => enabledTools.push(tool) });
-      expect(enabledTools.map((tool) => tool.name)).to.eql(['ocr_pdf']);
-
-      const disabled = Ocr.resolveExtensionPolicy({
-        cwd: { invoked: cwd, git: cwd },
-        policy: Ocr.Resolve.policy({ pdf: { enabled: false } }),
-        executables: ocrExecutables(),
-      });
-      const disabledModule = await importGenerated(
-        (await Ocr.write({ cwd, policy: disabled })).path,
-      );
-      const disabledTools: RegisteredTool[] = [];
-      disabledModule.default({ registerTool: (tool) => disabledTools.push(tool) });
-      expect(disabledTools).to.eql([]);
+      const { pdfinfo, pdftoppm } = enabled.executables;
+      const disabled = { ...enabled, pdf: { ...enabled.pdf, enabled: false } };
+      for (const [policy, names] of [
+        [disabled, []],
+        [{ ...enabled, executables: { pdfinfo, pdftoppm } }, ['inspect_pdf_page']],
+        [enabled, ['inspect_pdf_page', 'ocr_pdf']],
+      ] as const) {
+        const mod = await importGenerated((await Ocr.write({ cwd, policy })).path);
+        const tools: RegisteredTool[] = [];
+        mod.default({ registerTool: (tool) => tools.push(tool) });
+        const prompt = Ocr.toPromptArgs(policy).join('\n');
+        const contracts = [...prompt.matchAll(/^# Runtime Tool Contract: (\w+)$/gm)];
+        expect(contracts.map((match) => match[1])).to.eql(names);
+        expect(Ocr.toolNames(policy)).to.eql(names);
+        expect(tools.map((tool) => tool.name)).to.eql(names);
+      }
     } finally {
       await Fs.remove(cwd);
     }

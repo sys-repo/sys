@@ -53,7 +53,7 @@ export const Graph: t.WorkspacePrep.Graph.Lib = Object.freeze({
     const cwd = args.cwd ?? Fs.cwd();
     const silent = args.silent ?? false;
     const spinner = Cli.Spinner.create('');
-    return runPhase({
+    return await runPhase({
       spinner,
       label: 'checking workspace graph...',
       silent,
@@ -158,7 +158,7 @@ const wrangle = {
   async assertCurrent(cwd = Fs.cwd()) {
     const res = await Graph.check(cwd);
     if (!res.existing) {
-      const err = `Workspace graph missing at '${res.path}'`;
+      const err = `Workspace graph missing or invalid at '${res.path}'`;
       throw new Error(`${err} — run 'deno task prep:graph'`);
     }
 

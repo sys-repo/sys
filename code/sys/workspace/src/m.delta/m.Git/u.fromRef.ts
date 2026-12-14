@@ -22,7 +22,7 @@ export async function fromRefWith(
   const head = args.head ? wrangle.ref(args.head) : 'HEAD';
   const graphPath = args.graphPath ?? Path.join(cwd, 'deno.graph.json');
   const snapshot = await WorkspaceGraph.Snapshot.read(graphPath);
-  if (!snapshot) throw new Error(`Workspace graph snapshot not found: ${graphPath}`);
+  if (!snapshot) throw new Error(`Workspace graph snapshot missing or invalid: ${graphPath}`);
 
   const collect = await WorkspaceBump.collect({
     cwd,

@@ -15,10 +15,14 @@ export function makeAssetResolver(args: {
       const expanded = args.pathCtx.resolve(asset.logicalPath)?.value ?? '';
       if (!expanded) return { ok: true, value: undefined };
       const resolvedPath = args.fs.resolve(expanded, { expandTilde: true });
-      const exists = await args.fs.exists(resolvedPath);
-      if (!exists) return { ok: true, value: undefined };
+      const read = await args.fs.read(resolvedPath);
+      if (!read.exists) return { ok: true, value: undefined };
+      const bytes = read.data;
+      if (!read.ok || Is.nil(bytes)) {
+        const error = new Error(read.error?.message ?? `Failed to read asset: ${resolvedPath}`);
+        return { ok: false, error };
+      }
 
-      const bytes = (await args.fs.read(resolvedPath)).data;
       const hash = Hash.sha256(bytes);
       const stat = await args.fs.stat(resolvedPath);
       const stats = Is.number(stat?.size) ? { bytes: stat.size } : undefined;

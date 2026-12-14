@@ -45,7 +45,7 @@ export declare namespace Dir {
      * Directory hash computation contracts.
      */
     export namespace Compute {
-      /** Calculate the hash of a directory. */
+      /** Calculate a complete selected-file hash. On a returned error, `hash` is empty. */
       export type Method = (
         dir: t.StringDir,
         options?: Options | t.Fs.Path.Filter,
@@ -55,15 +55,15 @@ export declare namespace Dir {
       export type Options = {
         /** Keep only paths accepted by this absolute-path filter. */
         filter?: t.Fs.Path.Filter;
-        /** Optional callback invoked after each file hash is added. */
+        /** Optional callback invoked before reading each selected file. */
         onProgress?: (e: ProgressEvent) => t.Awaitable<void>;
       };
 
-      /** Progress emitted for each hashed file. */
+      /** Progress emitted as each selected file is reached. */
       export type ProgressEvent = {
         /** Absolute directory being hashed. */
         readonly dir: t.StringDir;
-        /** Directory-relative file path just hashed. */
+        /** Directory-relative path of the file about to be read. */
         readonly path: t.StringRelativePath;
         /** One-based file index for the current progress event. */
         readonly current: number;

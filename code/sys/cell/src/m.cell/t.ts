@@ -292,7 +292,7 @@ export declare namespace Cell {
       verify(cell: Instance, options?: VerifyOptions): Promise<Verification>;
       resources(cell: Instance, options?: ResourceOptions): Promise<ResourcePlan>;
       start(cell: Instance, options?: StartOptions): Promise<Started>;
-      /** Wait for started service lifecycle handles that expose `finished`. */
+      /** Wait until any handle's `finished` settles. Return immediately if none expose it. */
       wait(started: Started): Promise<void>;
     };
 
@@ -462,10 +462,19 @@ export declare namespace Cell {
     export type ServiceVariant = ServiceBinding;
 
     /** Effective selected service facts. */
-    export type SelectedService = { name: Id } & ServiceBinding;
+    export type SelectedService = ServiceBinding & {
+      name: Id;
+      /** Wait for these selected services to start. Does not govern health or shutdown. */
+      startAfter?: readonly Id[];
+    };
 
     /** Service resolved through `use` + `from` and service-owned `config`. */
     export type Service = SelectedService & {
+      /**
+       * Published pathname(s) to open when you press `o` on the Cell ready screen.
+       * Nothing opens on startup.
+       */
+      browser?: t.StringUrlRoute | readonly t.StringUrlRoute[];
       /** Optional alternative bindings selected by explicit service graph mode. */
       variants?: Record<Id, ServiceVariant>;
     };

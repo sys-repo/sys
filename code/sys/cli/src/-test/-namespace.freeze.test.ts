@@ -7,7 +7,7 @@ import { MenuResultKind } from '../m.core/m.Input/t.menu.ts';
 import { Screen } from '../m.core/m.Screen/mod.ts';
 import { ScreenMeasure } from '../m.core/m.Screen/u.measure.ts';
 import { Shell } from '../m.shell/mod.ts';
-import { FakeSpinner } from '../m.testing/mod.ts';
+import { FakeSpinner, TerminalLink } from '../m.testing/mod.ts';
 
 describe('cli namespace freeze contract', () => {
   it('freezes every exported namespace API and nested namespace', () => {
@@ -59,6 +59,7 @@ describe('cli namespace freeze contract', () => {
       Shell.Block,
       Shell.Plan,
       FakeSpinner,
+      TerminalLink,
     ];
     for (const namespace of namespaces) expect(Object.isFrozen(namespace)).to.eql(true);
   });

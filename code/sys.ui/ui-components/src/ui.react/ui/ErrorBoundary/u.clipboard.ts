@@ -1,123 +1,177 @@
-import { Json } from './common.ts';
+import { Is, Json, Str } from './common.ts';
+
+const standardFields = ['name', 'message', 'stack', 'cause'];
+const unreadable = '[unreadable]';
+const truncated = '[truncated]';
+const limits = { depth: 5, members: 64, field: 512, section: 2048 };
 
 /**
- * Copies a useful, human-readable rendering of an <unknown> error to the clipboard.
+ * Copies a human-readable error preview to the clipboard.
  */
-export async function copyToClipboard(err: any) {
-  const text = formatErrorForClipboard(err);
-  await navigator.clipboard.writeText(text);
+export async function copyToClipboard(err: unknown) {
+  await navigator.clipboard.writeText(formatErrorForClipboard(err));
 }
 
 /**
- * Produces a compact, stable text dump for JS Errors or arbitrary values.
- * Safe against getters and circular structures.
+ * Formats an error for people, not for round-tripping. Details are bounded and may be incomplete.
  */
-export function formatErrorForClipboard(err: any): string {
-  const isErr = isErrorLike(err);
+export function formatErrorForClipboard(err: unknown): string {
   const name = safeGet(err, 'name');
   const message = safeGet(err, 'message');
   const stack = safeGet(err, 'stack');
   const cause = safeGet(err, 'cause');
+  const isErr = message !== undefined || stack !== undefined || isError(err);
 
-  const lines: string[] = [];
+  const title = isErr ? (Is.string(name) && name ? name : 'Error') : 'Non-Error value thrown';
+  const detail = messageText(message);
+  const heading = detail ? `${title}: ${detail}` : title;
+  const lines = [detail ? `${clip(title)}: ${clip(detail)}` : clip(title)];
 
-  // Title line.
-  const title = isErr ? (name ? String(name) : 'Error') : 'Non-Error value thrown';
-  const msg = isErr && message ? `: ${String(message)}` : '';
-  const titleLine = `${title}${msg}`;
-  lines.push(titleLine);
+  const stackText = formatStack(stack, heading);
+  if (stackText) lines.push('', stackText);
 
-  // Stack (if present).
-  const stackText = normalizeStack(stack);
-  if (stackText) {
-    const clean = stripDuplicateTitle(stackText, titleLine);
-    if (clean.trim()) {
-      lines.push('');
-      lines.push(clean);
-    }
+  function addSection(label: string, body: string | undefined) {
+    if (body === undefined) return;
+    const indented = body.trimEnd().split('\n').map((line) => (line ? `  ${line}` : line));
+    lines.push('', `${label}:`, clip(indented.join('\n'), limits.section));
   }
 
-  // Cause (if present).
-  if (typeof cause !== 'undefined') {
-    lines.push('');
-    lines.push('cause:');
-    lines.push(indent(multilineStringify(cause), 2));
-  }
-
-  // Extra enumerable properties (beyond standard name/message/stack/cause).
-  const extras = pickEnumerable(err, ['name', 'message', 'stack', 'cause']);
-  if (extras && Object.keys(extras).length > 0) {
-    lines.push('');
-    lines.push('props:');
-    lines.push(indent(Json.stringify(extras, 2), 2));
-  }
-
-  // If not an Error, include the full value.
-  if (!isErr) {
-    lines.push('');
-    lines.push('value:');
-    lines.push(indent(multilineStringify(err), 2));
-  }
-
-  return lines.join('\n').trimEnd() + '\n';
+  if (cause !== undefined) addSection('cause', formatDetails(cause));
+  if (Is.object(err)) addSection('props', formatDetails(err, true));
+  if (!isErr) addSection('value', formatDetails(err));
+  return lines.join('\n') + '\n';
 }
 
 /**
- * Helpers (intentionally small, no external deps).
+ * Helpers:
  */
-function isErrorLike(v: any): boolean {
-  return !!v && (v instanceof Error || (typeof v === 'object' && ('message' in v || 'stack' in v)));
+function clip(text: string, max = limits.field): string {
+  return Str.truncate(text, max, { ellipsis: ` ${truncated}` });
 }
 
-function safeGet(obj: any, key: string): unknown {
+function isError(value: unknown): boolean {
   try {
-    return obj?.[key];
+    return Is.error(value);
+  } catch {
+    return false;
+  }
+}
+
+function safeGet(value: unknown, key: string): unknown {
+  if (!Is.object(value)) return undefined;
+  try {
+    return Reflect.get(value, key);
   } catch {
     return undefined;
   }
 }
 
-function normalizeStack(stack: unknown): string | undefined {
-  if (!stack) return undefined;
-  if (Array.isArray(stack)) return stack.join('\n');
-  if (typeof stack === 'string') return stack.trim();
-  return String(stack);
-}
-
-function pickEnumerable(obj: any, exclude: readonly string[]) {
-  if (!obj || typeof obj !== 'object') return undefined;
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(obj)) {
-    if (!exclude.includes(k)) {
-      try {
-        out[k] = obj[k];
-      } catch {
-        out[k] = '[unreadable]';
-      }
-    }
-  }
-  return out;
-}
-
-function stripDuplicateTitle(stackText: string, titleLine: string): string {
-  const lines = stackText.split('\n');
-  const first = (lines[0] ?? '').trim();
-  return first === titleLine.trim() ? lines.slice(1).join('\n') : stackText;
-}
-
-function multilineStringify(value: unknown): string {
-  try {
-    if (typeof value === 'string') return value;
-    return Json.stringify(value, 2);
-  } catch {
+function messageText(value: unknown): string {
+  if (value === undefined) return '';
+  if (Is.string(value)) return value;
+  if (Is.number(value) || Is.bool(value) || value === null || Number.isNaN(value)) {
     return String(value);
   }
+  return unreadable;
 }
 
-function indent(text: string, spaces: number): string {
-  const pad = ' '.repeat(spaces);
-  return text
-    .split('\n')
-    .map((line) => (line.length ? pad + line : line))
-    .join('\n');
+function formatStack(value: unknown, heading: string): string {
+  try {
+    if (Is.array(value)) {
+      const lines = readArray(value, (index) => index < limits.members, (index) => {
+        const entry = readMember(value, String(index));
+        if (!Is.string(entry)) return unreadable;
+        return index === 0 && entry.trim() === heading.trim() ? '' : clip(entry);
+      });
+      if (lines[0] === '') lines.shift();
+      return clip(lines.join('\n').trimEnd(), limits.section);
+    }
+    if (!Is.string(value)) return '';
+    const firstBreak = value.indexOf('\n');
+    const first = firstBreak < 0 ? value : value.slice(0, firstBreak);
+    const body = first.trim() === heading.trim()
+      ? (firstBreak < 0 ? '' : value.slice(firstBreak + 1))
+      : value;
+    return clip(body.trimEnd(), limits.section);
+  } catch {
+    return unreadable;
+  }
+}
+
+function formatDetails(value: unknown, props = false): string | undefined {
+  let remaining = limits.members;
+  let omitted = false;
+
+  function visit(input: unknown, ancestors: object[], omitStandard = false): unknown {
+    if (Is.string(input)) return clip(input);
+    if (input === null || Is.bool(input)) return input;
+    if (Is.number(input)) return Number.isFinite(input) ? input : `[${input}]`;
+    if (!Is.object(input)) return `[${typeof input}]`;
+    if (ancestors.includes(input)) return '[Circular]';
+    if (ancestors.length >= limits.depth) return '[depth limit]';
+
+    const path = [...ancestors, input];
+    const child = (key: string) => {
+      remaining--;
+      try {
+        return visit(readMember(input, key), path);
+      } catch {
+        return unreadable;
+      }
+    };
+    if (!omitStandard && Is.array(input)) {
+      return readArray(input, () => remaining > 0, (index) => child(String(index)));
+    }
+
+    const entries: [string, unknown][] = [];
+    for (const key of Object.keys(input)) {
+      if (omitStandard && standardFields.includes(key)) continue;
+      if (remaining === 0) {
+        omitted = true;
+        break;
+      }
+      if (key.length > limits.field) {
+        remaining--;
+        omitted = true;
+        continue;
+      }
+      entries.push([key, child(key)]);
+    }
+    if (omitStandard && entries.length === 0 && !omitted) return undefined;
+    return Object.fromEntries(entries);
+  }
+
+  try {
+    const preview = visit(value, [], props);
+    if (preview === undefined) return undefined; // No extra properties.
+    const text = Is.string(preview) ? preview : Json.stringify(preview, 2).trimEnd();
+    return omitted ? `${text}\n${truncated}` : text;
+  } catch {
+    return unreadable;
+  }
+}
+
+function readMember(value: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor && 'value' in descriptor ? descriptor.value : unreadable;
+}
+
+function readArray(
+  value: unknown[],
+  canRead: (index: number) => boolean,
+  render: (index: number) => unknown,
+): unknown[] {
+  const length = Object.getOwnPropertyDescriptor(value, 'length')?.value;
+  if (!Is.number(length) || !Number.isSafeInteger(length) || length < 0) return [unreadable];
+
+  const entries: unknown[] = [];
+  // Read by position without invoking an input iterator or scanning beyond the preview.
+  for (let index = 0; index < length; index++) {
+    if (!canRead(index)) {
+      entries.push(truncated);
+      break;
+    }
+    entries.push(render(index));
+  }
+  return entries;
 }

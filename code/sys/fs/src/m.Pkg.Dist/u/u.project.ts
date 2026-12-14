@@ -3,7 +3,7 @@ import { createRooted } from '../../m.Fs.capability/m.Rooted/u/u.create.ts';
 import type { Identity, Io as RootedIo } from '../../m.Fs.capability/m.Rooted/t.internal.ts';
 import { DEFAULT_IO as ROOTED_IO } from '../../m.Fs.capability/m.Rooted/u/u.io.ts';
 import { identityRequired, sameIdentity } from '../../m.Fs.capability/m.Rooted/u/u.path.ts';
-import { Arr, Is, Json, Obj, Path, Pkg, Rx, ServerIs, type t } from '../common.ts';
+import { Arr, Is, Obj, Path, Pkg, Rx, ServerIs, type t } from '../common.ts';
 import { snapshotExactDataObject, snapshotPin } from '../u.verify/u.input.ts';
 import type { VerifyIo } from '../t.internal.ts';
 import { checkCancelled, DEFAULT_IO, failure, ioFailure } from '../u.verify/u.io.ts';
@@ -130,15 +130,16 @@ export async function projectWithIo<N extends string>(
       let computed: t.Pkg.Dist.Compute.Response;
       try {
         computed = await compute({ dir: stage.path, pkg, builder });
-        if (computed.error || !computed.exists) throw failure('io-failure');
+        if (computed.kind !== 'computed') throw failure('io-failure');
       } catch {
         reason = 'compute-failure';
         throw failure('io-failure');
       }
       checkCancelled(life.signal);
-      const bytes = new TextEncoder().encode(Json.stringify(computed.dist, 2));
-      if (bytes.byteLength > limits.manifestBytes) throw failure('limit-exceeded');
-      await stage.files.File.publish(files.targets[parts.length], bytes, { until: life.signal });
+      if (computed.bytes.byteLength > limits.manifestBytes) throw failure('limit-exceeded');
+      await stage.files.File.publish(files.targets[parts.length], computed.bytes, {
+        until: life.signal,
+      });
       const checked = await verifyPinnedWithIo({
         dir: stage.path,
         pin: computed.pin,

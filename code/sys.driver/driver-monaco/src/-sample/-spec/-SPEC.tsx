@@ -1,32 +1,40 @@
 import { Harness, Signal, Spec } from '../../ui/-test.ui.ts';
 import { Crdt, D, Obj, STORAGE_KEY } from '../common.ts';
 import { Sample } from '../mod.ts';
-import { Debug, createDebugSignals } from './-SPEC.Debug.tsx';
+import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 
 export default Spec.describe(D.displayName, async (e) => {
   const debug = await createDebugSignals();
-  const signals = debug.signals;
-  const repo = debug.repo;
-  const p = debug.props;
+  const { signals, repo, props: p } = debug;
+  const dev = Obj.Path.curry<boolean>(['foo.parsed', '.', 'dev']);
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
 
-    const updateLayout = () => {
-      const P = Obj.Path.curry<boolean>(['foo.parsed', '.', 'dev']);
+    const life = debug.attach(ctx, {
+      effects: [
+        () => void Harness.Theme.background(ctx, p.theme.value, 1),
+        () => {
+          debug.listen();
+          updateLayout();
+          ctx.redraw();
+        },
+      ],
+    });
+    if (life.disposed) return;
+
+    function updateLayout() {
       const doc = signals.doc.value;
       const debugMargin = p.debugMargin.value;
-      const isDev = P.get(doc?.current, true) === true;
+      const isDev = dev.get(doc?.current, true) === true;
       ctx.debug.width(isDev ? 390 : 0);
       ctx.subject.size('fill', debugMargin ? 100 : 0);
-    };
+    }
 
-    Harness.Theme.signalEffect(ctx, p.theme, 1);
-    Signal.effect(() => {
-      debug.listen();
-      updateLayout();
-      ctx.redraw();
-    });
+    function onRequestRedraw() {
+      // React can still deliver document events after the harness retires this attachment.
+      if (!life.disposed) updateLayout();
+    }
 
     ctx.subject.display('grid').render(() => {
       const v = Signal.toObject(p);
@@ -37,7 +45,7 @@ export default Spec.describe(D.displayName, async (e) => {
           repo={repo}
           factory={v.factory}
           signals={signals}
-          onRequestRedraw={updateLayout}
+          onRequestRedraw={onRequestRedraw}
         />
       );
     });
@@ -54,9 +62,6 @@ export default Spec.describe(D.displayName, async (e) => {
           />
         );
       });
-
-    // Initialize:
-    updateLayout();
   });
 
   e.it('ui:debug', (e) => {

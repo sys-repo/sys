@@ -42,12 +42,12 @@ export declare namespace TextInput {
     /**
      * Appearance:
      */
-    padding?: t.CssPaddingInput;
+    padding?: t.CssEdges.Padding.Input;
     background?: t.Percent | string;
     border?: Partial<Border> | boolean;
     borderRadius?: t.Pixels;
     theme?: t.CommonTheme;
-    style?: t.CssInput;
+    style?: t.Style.Input;
     inputStyle?: { opacity?: t.Percent; blur?: t.Pixels };
 
     /**

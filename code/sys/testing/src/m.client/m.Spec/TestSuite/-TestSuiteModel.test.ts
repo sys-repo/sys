@@ -284,12 +284,58 @@ describe('TestSuiteModel', () => {
       expect(hash1).to.match(/^suite\:sha1-/);
     });
 
-    it('hash: SHA256', async () => {
-      const { model1 } = await setup();
-      const hash1 = model1.hash('SHA1');
-      const hash2 = model1.hash('SHA256');
-      expect(hash2).to.match(/^suite\:sha256-/);
-      expect(hash2.length).to.greaterThan(hash1.length);
+    it('hash: both algorithms match the literal ordered-label vectors', async () => {
+      const { model2 } = await setup();
+      // WebCrypto over UTF-8 of ["suite:foo","test:bar","suite:child","test:baz","test:boo"].
+      expect(model2.hash('SHA1')).to.eql('suite:sha1-6f9c40dfb2ef36c9dedeec4bbb21a9c64c39f025');
+      expect(model2.hash('SHA256')).to.eql(
+        'suite:sha256-a782db759c99be92d29aea2686a420dabd83e0e9519a031c34ea8e4d0bd56319',
+      );
+    });
+
+    it('fingerprints tests added to an initialized descendant', async () => {
+      const root = await Test.describe('root', (suite) => suite.describe('child')).init();
+      const child = root.state.children[0];
+      const before = [root.hash('SHA1'), root.hash('SHA256')];
+
+      child.it('added', () => null);
+      const expected = await Test.describe('root', (suite) => {
+        suite.describe('child', (child) => child.it('added', () => null));
+      }).init();
+
+      expect([root.hash('SHA1'), root.hash('SHA256')]).to.not.eql(before);
+      expect(root.hash('SHA1')).to.eql(expected.hash('SHA1'));
+      expect(root.hash('SHA256')).to.eql(expected.hash('SHA256'));
+    });
+
+    it('fingerprints suites merged after hashing', async () => {
+      const root = await Test.describe('root').init();
+      const before = [root.hash('SHA1'), root.hash('SHA256')];
+      const defineChild: t.TestSuiteHandler = (suite) => {
+        suite.it('test', () => null);
+      };
+
+      await root.merge(Test.describe('child', defineChild));
+      const expected = await Test.describe('root', (suite) => {
+        suite.describe('child', defineChild);
+      }).init();
+
+      expect([root.hash('SHA1'), root.hash('SHA256')]).to.not.eql(before);
+      expect(root.hash('SHA1')).to.eql(expected.hash('SHA1'));
+      expect(root.hash('SHA256')).to.eql(expected.hash('SHA256'));
+    });
+
+    it('matches the same traversal labels across different tree shapes', async () => {
+      const nested = await Test.describe('root', (suite) => {
+        suite.describe('first', (child) => child.describe('second'));
+      }).init();
+      const siblings = await Test.describe('root', (suite) => {
+        suite.describe('first');
+        suite.describe('second');
+      }).init();
+
+      expect(nested.hash('SHA1')).to.eql(siblings.hash('SHA1'));
+      expect(nested.hash('SHA256')).to.eql(siblings.hash('SHA256'));
     });
 
     it('hash: not initialized', async () => {

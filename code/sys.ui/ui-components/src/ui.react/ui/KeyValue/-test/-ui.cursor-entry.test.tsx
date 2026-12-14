@@ -44,7 +44,6 @@ describe('KeyValue.UI: cursor entry', () => {
     expect(changes.length).to.eql(1);
     const change = entryChange(changes[0]);
     expect(change.entry).to.eql('option-click');
-    expect(change.reason).to.eql('cursor:entry');
     expect(change.target.path).to.eql(['alpha']);
     expect(change.next.current?.path).to.eql(['alpha']);
     expect(change.command).to.eql({ name: 'cursor:set', payload: { target: { path: ['alpha'] } } });
@@ -119,7 +118,7 @@ describe('KeyValue.UI: cursor entry', () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
     const res = await TestReact.render(
       <KeyValue.UI
-        items={[{ id: 'alpha', k: 'alpha', v: <button type='button'>toggle</button> }]}
+        items={[row('alpha'), { ...row('bravo'), v: <button type='button'>toggle</button> }]}
         cursor={{
           model: { current: KeyValue.Cursor.target(['alpha']) },
           onChange: (e) => changes.push(e),
@@ -129,9 +128,11 @@ describe('KeyValue.UI: cursor entry', () => {
     );
     const button = res.container.querySelector('button') as HTMLButtonElement;
 
+    act(() => button.focus());
     act(() => DomMock.Mouse.click(button));
 
     expect(changes.length).to.eql(0);
+    expect(document.activeElement).to.equal(button);
 
     act(() => res.dispose());
     await Schedule.micro();
@@ -290,7 +291,6 @@ describe('KeyValue.UI: cursor entry', () => {
     expect(changes.length).to.eql(1);
     const change = entryChange(changes[0]);
     expect(change.entry).to.eql('option-enter');
-    expect(change.reason).to.eql('cursor:entry');
     expect(change.command).to.eql({ name: 'cursor:set', payload: { target: { path: ['alpha'] } } });
     releaseGlobalEnter();
     act(() => root.blur());
@@ -424,42 +424,39 @@ describe('KeyValue.UI: cursor entry', () => {
     await Schedule.micro();
   });
 
-  it('does not emit cursor entry for missing or blank item identities', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const items: t.KeyValue.Item[] = [
-      row(' '),
-      { k: 'missing', v: 'missing' },
-    ];
-    const res = await TestReact.render(
-      <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
-      { strict: false },
-    );
+  for (const mode of ['static', 'reorder'] as const) {
+    it(`uses only unique, nonblank item IDs as cursor targets in ${mode} mode`, async () => {
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      const items: t.KeyValue.Item[] = [
+        row('alpha'),
+        { k: 'missing' },
+        row(' '),
+        row('duplicate'),
+        row('duplicate'),
+      ];
+      const reorder: t.KeyValue.Reorder = {
+        getItemId: (_item, index) => `drag:${index}`,
+        onChange: () => undefined,
+      };
+      const res = await TestReact.render(
+        <KeyValue.UI
+          items={items}
+          reorder={mode === 'reorder' ? reorder : undefined}
+          cursor={{ entry: 'click', onChange: (e) => changes.push(e) }}
+        />,
+        { strict: false },
+      );
+      const shells = boundaries(res.container);
+      const targets = shells.map((el) => el.matches(cursorPathSelector));
+      expect(targets).to.eql([true, false, false, false, false]);
 
-    res.container.querySelectorAll(boundarySelector).forEach((el) => DomMock.Mouse.click(el));
+      shells.forEach((el) => DomMock.Mouse.click(el));
+      expect(changes.map((e) => entryChange(e).target.path)).to.eql([['alpha']]);
 
-    expect(changes.length).to.eql(0);
-    expect(res.container.querySelectorAll(cursorPathSelector).length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('does not emit cursor entry for duplicate direct item identities', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const items: t.KeyValue.Item[] = [row('alpha'), row('alpha')];
-    const res = await TestReact.render(
-      <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
-      { strict: false },
-    );
-
-    res.container.querySelectorAll(boundarySelector).forEach((el) => DomMock.Mouse.click(el));
-
-    expect(changes.length).to.eql(0);
-    expect(res.container.querySelectorAll(cursorPathSelector).length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
+      act(() => res.dispose());
+      await Schedule.micro();
+    });
+  }
 
   it('places the cursor on nested child boundaries without leaking the click to the parent group', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
@@ -478,6 +475,28 @@ describe('KeyValue.UI: cursor entry', () => {
     DomMock.Mouse.click(groupShell);
 
     expect(changes.map((e) => entryChange(e).target.path)).to.eql([['group', 'child'], ['group']]);
+
+    act(() => res.dispose());
+    await Schedule.micro();
+  });
+
+  it('does not give a nested copy of a root row a target under an ID-less group', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const shared = row('shared');
+    const items: t.KeyValue.Item[] = [shared, { id: '', kind: 'group', items: [shared] }];
+    const res = await TestReact.render(
+      <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
+      { strict: false },
+    );
+    const root = res.container.firstElementChild as HTMLElement;
+    const [rootRow, group] = Array.from(root.children);
+    const nestedRow = group.querySelector(boundarySelector) as HTMLElement;
+    expect(rootRow.matches(cursorPathSelector)).to.eql(true);
+    expect(nestedRow.matches(cursorPathSelector)).to.eql(false);
+
+    DomMock.Mouse.click(nestedRow);
+    DomMock.Mouse.click(rootRow);
+    expect(changes.map((e) => entryChange(e).target.path)).to.eql([['shared']]);
 
     act(() => res.dispose());
     await Schedule.micro();

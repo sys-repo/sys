@@ -1,16 +1,6 @@
-import {
-  describe,
-  expect,
-  it,
-  Json,
-  Schedule,
-  type t,
-  Testing,
-  Url,
-  WebFixture,
-} from '../../../-test.ts';
+import { describe, expect, it, Schedule, type t, Testing, WebFixture } from '../../../-test.ts';
 import { Fetch } from '../mod.ts';
-import { fetchOptions } from './u.fixture.ts';
+import { assertFailure, fetchOptions, type HeaderEntries } from './u.fixture.ts';
 
 const ORIGIN = 'https://example.test';
 const SENTINEL = {
@@ -104,8 +94,8 @@ describe('Http.Fetch: request authority', () => {
       expect(req.headers.get('x-api-key')).to.eql(SENTINEL.apiKey);
 
       return new Response('no', {
-        status: 418,
-        statusText: 'Teapot',
+        status: 404,
+        statusText: 'Not Found',
         headers: { 'x-response-proof': 'response' },
       });
     });
@@ -115,6 +105,8 @@ describe('Http.Fetch: request authority', () => {
     input.hash = SENTINEL.fragment;
 
     const origin = server.url.toURL().origin;
+    const { mock, responses } = observeHostFetch();
+    using _mock = mock;
     const client = Fetch.make(fetchOptions(
       [origin],
       { credentialOrigins: [origin] },
@@ -139,20 +131,20 @@ describe('Http.Fetch: request authority', () => {
 
     expect(res.ok).to.eql(false);
     if (res.ok) throw new Error('Expected a failed Fetch response');
-    expect(res.url).to.eql(Url.toCanonical(input).href);
     expect(res.headers.get('x-response-proof')).to.eql('response');
     expect(res.error?.headers['x-response-proof']).to.eql('response');
     expect(res.error?.headers.authorization).to.eql(undefined);
     expect(res.error?.headers.cookie).to.eql(undefined);
     expect(res.error?.headers['x-api-key']).to.eql(undefined);
-    assertCredentialSafe(res, [
-      SENTINEL.bearerCaller,
-      SENTINEL.bearerDefault,
-      SENTINEL.cookie,
-      SENTINEL.apiKey,
-      SENTINEL.query,
-      SENTINEL.fragment,
-    ]);
+    expect(responses.length).to.eql(1);
+    const [{ headers, statusText }] = responses;
+    assertFailure(res, {
+      url: `${origin}/`,
+      status: 404,
+      statusText,
+      cause: { name: 'HttpError', message: `404 ${statusText || 'HTTP Error'}` },
+      headers,
+    });
 
     client.dispose();
     await server.dispose();
@@ -189,7 +181,12 @@ describe('Http.Fetch: request authority', () => {
       () =>
         new Response('not-json', {
           status: 200,
-          headers: { 'content-type': 'application/json', 'x-response-proof': 'decode' },
+          headers: [
+            ['content-type', 'application/json'],
+            ['x-response-proof', 'decode'],
+            ['set-cookie', 'first=one'],
+            ['set-cookie', 'second=two'],
+          ],
         }),
     );
     const input = new URL(server.url.toString());
@@ -197,6 +194,8 @@ describe('Http.Fetch: request authority', () => {
     input.hash = SENTINEL.fragment;
 
     const origin = server.url.toURL().origin;
+    const { mock, responses } = observeHostFetch();
+    using _mock = mock;
     const client = Fetch.make(fetchOptions(
       [origin],
       { credentialOrigins: [origin] },
@@ -208,19 +207,22 @@ describe('Http.Fetch: request authority', () => {
 
     expect(res.ok).to.eql(false);
     if (res.ok) throw new Error('Expected a failed Fetch response');
-    expect(res.status).to.eql(520);
-    expect(res.url).to.eql(Url.toCanonical(input).href);
+    expect(res.headers.get('x-response-proof')).to.eql('decode');
     expect(res.error?.headers['x-response-proof']).to.eql('decode');
     expect(res.error?.headers.authorization).to.eql(undefined);
     expect(res.error?.headers.cookie).to.eql(undefined);
     expect(res.error?.headers['x-api-key']).to.eql(undefined);
-    assertCredentialSafe(res, [
-      SENTINEL.bearerDefault,
-      SENTINEL.cookie,
-      SENTINEL.apiKey,
-      SENTINEL.query,
-      SENTINEL.fragment,
-    ]);
+    expect(res.headers.getSetCookie()).to.eql(['first=one', 'second=two']);
+    expect(responses.length).to.eql(1);
+    const [{ headers }] = responses;
+    const url = `${origin}/`;
+    assertFailure(res, {
+      url,
+      status: 520,
+      statusText: 'HTTP Client Error',
+      cause: { name: 'HttpError', message: `Failed while decoding response: ${url}` },
+      headers,
+    });
 
     client.dispose();
     await server.dispose();
@@ -244,21 +246,14 @@ describe('Http.Fetch: request authority', () => {
 
     expect(res.ok).to.eql(false);
     if (res.ok) throw new Error('Expected a failed Fetch response');
-    expect(res.status).to.eql(400);
-    expect(res.url).to.eql(Url.toCanonical(input).href);
-    expect(res.error?.policyFailure).to.eql('invalid-url');
-    expect(res.error?.headers).to.eql({});
-    expect(res.error?.cause?.cause).to.eql(undefined);
-    assertCredentialSafe(res, [
-      SENTINEL.apiKey,
-      SENTINEL.bearerCaller,
-      SENTINEL.bearerDefault,
-      SENTINEL.cookie,
-      SENTINEL.fragment,
-      SENTINEL.password,
-      SENTINEL.query,
-      SENTINEL.username,
-    ]);
+    expect(res.error.cause?.cause).to.eql(undefined);
+    assertFailure(res, {
+      url: 'http://127.0.0.1:1/private',
+      status: 400,
+      statusText: 'Invalid bounded fetch URL',
+      cause: { name: 'HttpPolicyError', message: '400: Invalid bounded fetch URL' },
+      policyFailure: 'invalid-url',
+    });
 
     client.dispose();
   });
@@ -375,20 +370,14 @@ describe('Http.Fetch.byteSize: request authority', () => {
   });
 });
 
-function assertCredentialSafe(
-  res: t.HttpFetch.Response<unknown>,
-  sentinels: readonly string[],
-) {
-  if (res.ok) throw new Error('Expected a failed Fetch response');
-  const report = Json.stringify({
-    url: res.url,
-    message: res.error?.message,
-    cause: res.error?.cause?.message,
-    nested: res.error?.cause?.cause?.message,
-    headers: res.error?.headers,
+/** Snapshot host response metadata before the Fetch wrapper receives it. */
+function observeHostFetch() {
+  const nativeFetch = globalThis.fetch;
+  const responses: { headers: HeaderEntries; statusText: string }[] = [];
+  const mock = WebFixture.Fetch.mock(async (input, init) => {
+    const response = await nativeFetch(input, init);
+    responses.push({ headers: [...response.headers], statusText: response.statusText });
+    return response;
   });
-
-  sentinels.forEach((sentinel) => {
-    expect(report.includes(sentinel)).to.eql(false);
-  });
+  return { mock, responses };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { type t, css, D, EditorPrompt, MonacoEditor, Rx, Signal } from './common.ts';
+import { css, D, EditorPrompt, MonacoEditor, Rx, Signal, type t } from './common.ts';
 
 const OWNERS = ['subject', 'footer'] as const;
 export type OwnerKind = (typeof OWNERS)[number];
@@ -47,12 +47,9 @@ export const Root: React.FC<RootProps> = (props) => {
         autoFocus={props.autoFocus}
         contentInset={props.contentInset}
         onKeyDown={props.onKeyDown}
-        onMounted={(e) => wrangle.setEditor(p, channel, e.editor)}
+        onMounted={({ editor }) => debug.mount(channel, editor)}
         onChange={(e) => wrangle.setText(p, channel, e.content.text)}
-        onDispose={() => {
-          wrangle.setEditor(p, channel, undefined);
-          wrangle.setState(p, channel, undefined);
-        }}
+        onDispose={({ editor }) => debug.unmount(channel, editor)}
       />
     </div>
   );
@@ -133,11 +130,6 @@ const wrangle = {
   text(v: ReturnType<typeof Signal.toObject<t.DebugSignals['props']>>, channel: OwnerKind) {
     if (channel === 'subject') return v.textSubject;
     return v.textFooter;
-  },
-
-  setEditor(p: t.DebugSignals['props'], channel: OwnerKind, editor: t.Monaco.Editor | undefined) {
-    if (channel === 'subject') p.editorSubject.value = editor;
-    if (channel === 'footer') p.editorFooter.value = editor;
   },
 
   setText(p: t.DebugSignals['props'], channel: OwnerKind, text: string) {
