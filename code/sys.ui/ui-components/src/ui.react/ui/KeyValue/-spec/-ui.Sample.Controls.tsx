@@ -11,6 +11,16 @@ type Controls = DebugSignals['props'];
 export function SampleControls({ debug, theme }: Props) {
   const p = debug.props;
   if (p.sample.value === 'cursor-alignment') return <RenderModeButton controls={p} />;
+  if (p.sample.value === 'row-copy') {
+    return (
+      <>
+        <TableButtons controls={p} fixedSize />
+        <CursorDebug.ToggleButton enabled={p.cursor} />
+        <hr />
+        <LayoutButtons debug={debug} theme={theme} fixedRowGap />
+      </>
+    );
+  }
 
   return (
     <>
@@ -53,7 +63,7 @@ function RenderModeButton({ controls }: { controls: Controls }) {
   return <Dev.Button block label={() => `render mode: ${mode()}`} onClick={cycle} />;
 }
 
-function TableButtons({ controls }: { controls: Controls }) {
+function TableButtons({ controls, fixedSize }: { controls: Controls; fixedSize?: boolean }) {
   const { size } = controls;
   const cycleSize = () => Signal.cycle(size, ['xs', 'sm', 'md']);
   function toggle(name: 'enabled' | 'mono' | 'truncate' | 'reorder') {
@@ -64,7 +74,7 @@ function TableButtons({ controls }: { controls: Controls }) {
   return (
     <>
       {toggle('enabled')}
-      <Dev.Button block label={`size: ${size.value}`} onClick={cycleSize} />
+      {!fixedSize && <Dev.Button block label={`size: ${size.value}`} onClick={cycleSize} />}
       {toggle('mono')}
       {toggle('truncate')}
       {toggle('reorder')}

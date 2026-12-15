@@ -7,6 +7,7 @@ export type SampleKind =
   | 'shared-cursor'
   | 'cursor-alignment'
   | 'row-dividers'
+  | 'row-copy'
   | 'simple'
   | 'action-buttons'
   | 'opacity'

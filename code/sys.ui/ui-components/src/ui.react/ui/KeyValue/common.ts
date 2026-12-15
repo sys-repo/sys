@@ -4,6 +4,7 @@ export * from '../common.ts';
 export { composeFocusReturn, FocusStyle } from '../../../m.style/m.FocusStyle/m.FocusStyle.ts';
 export { A } from '../Anchor/mod.ts';
 export { Button } from '../Button/mod.ts';
+export { Buttons } from '../Buttons/mod.ts';
 
 /** DOM names shared by KeyValue renderers and observers. */
 export const DataAttr = {
@@ -13,6 +14,8 @@ export const DataAttr = {
   current: 'data-keyvalue-cursor-current',
   currentPart: 'data-keyvalue-cursor-current-part',
   cellCurrent: 'data-keyvalue-cursor-cell-current',
+  copyRow: 'data-keyvalue-copy-row',
+  copySlot: 'data-keyvalue-copy-slot',
   focusReturn: 'data-keyvalue-focus-return',
   arrivalCue: 'data-keyvalue-cursor-arrival-cue',
   arrivalKey: 'data-keyvalue-cursor-arrival-key',

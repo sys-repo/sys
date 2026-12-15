@@ -1,4 +1,4 @@
-import { css, Dev, Str, type t } from './common.ts';
+import { Color, css, Dev, Signal, Str, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
@@ -12,6 +12,7 @@ const samples = [
   { id: 'shared-cursor', label: 'Shared cursor' },
   { id: 'cursor-alignment', label: 'Cursor alignment' },
   { id: 'row-dividers', label: 'Row dividers' },
+  { id: 'row-copy', label: 'Row copy' },
   { id: 'action-buttons', label: 'Action buttons' },
   { id: 'opacity', label: 'Opacity' },
   { id: 'links', label: 'Links' },
@@ -45,8 +46,25 @@ const rowDividersHelp = Str.dedent(`
   even between dashes or past the inset ends. Dash patterns are \`[ink, gap]\` in CSS pixels.
 `);
 
+const rowCopyHelp = Str.dedent(`
+  The **Document** row shows a short sample ID. Its Copy button copies the full example.com URL
+  without opening the link or changing the current row. Copy on the **Reference** row gives you
+  the full sample text, even when only part fits on screen.
+
+  Hover over the document ID and click its Copy icon, or Tab to **Copy document URL** and press Space.
+  Paste the result into **Paste to verify**.
+`);
+
+const helpBySample = new Map<SampleId, string>([
+  ['shared-cursor', sharedCursorHelp],
+  ['cursor-alignment', cursorAlignmentHelp],
+  ['row-dividers', rowDividersHelp],
+  ['row-copy', rowCopyHelp],
+]);
+
 export function SamplePicker({ debug, theme }: Props) {
   const { sample, items } = debug.props;
+  const selected = sample.value ?? 'none';
   const choices: readonly t.Dev.List.Item<SampleId>[] = samples.map(({ id, label }) => ({
     id,
     label,
@@ -57,24 +75,50 @@ export function SamplePicker({ debug, theme }: Props) {
     },
   }));
 
-  const help = sample.value === 'cursor-alignment'
-    ? cursorAlignmentHelp
-    : sample.value === 'shared-cursor'
-    ? sharedCursorHelp
-    : sample.value === 'row-dividers'
-    ? rowDividersHelp
-    : undefined;
+  const help = helpBySample.get(selected);
+  const elHelp = help && (
+    <div className={css({ padding: '10px 15px 0' }).class}>
+      <Dev.Help.Markdown.UI
+        theme={theme}
+        value={help}
+        style={{ color: Color.alpha(Color.theme(theme).fg, 0.66) }}
+      />
+      {selected === 'row-copy' && <RowCopyChecks controls={debug.rowCopy} theme={theme} />}
+    </div>
+  );
+
   return (
     <section className={css({ display: 'grid', gap: 4 }).class}>
       <strong>Samples</strong>
-      <Dev.List theme={theme} columns={2} selected={sample.value ?? 'none'} items={choices} />
-      {help && (
-        <Dev.Help.Markdown.UI
-          theme={theme}
-          value={help}
-          style={{ paddingTop: 10, paddingInline: 15 }}
-        />
-      )}
+      <Dev.List theme={theme} columns={2} selected={selected} items={choices} />
+      {elHelp}
+    </section>
+  );
+}
+
+function RowCopyChecks(props: { controls: DebugSignals['rowCopy']; theme?: t.CommonTheme }) {
+  const { controls: { showCopy, narrow, rtl }, theme } = props;
+  return (
+    <section aria-label='Row copy checks' className={css({ marginTop: 8 }).class}>
+      <strong>Row copy checks</strong>
+      <Dev.Button
+        block
+        theme={theme}
+        label={`Copy: ${showCopy.value}`}
+        onClick={() => Signal.toggle(showCopy)}
+      />
+      <Dev.Button
+        block
+        theme={theme}
+        label={`Narrow: ${narrow.value}`}
+        onClick={() => Signal.toggle(narrow)}
+      />
+      <Dev.Button
+        block
+        theme={theme}
+        label={`RTL: ${rtl.value}`}
+        onClick={() => Signal.toggle(rtl)}
+      />
     </section>
   );
 }

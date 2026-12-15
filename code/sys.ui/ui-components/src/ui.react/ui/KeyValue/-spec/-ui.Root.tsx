@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 import { SharedCursor } from './-ui.SharedCursor.tsx';
+import { RowCopy } from './-ui.RowCopy.tsx';
 import { css, Is, Signal, type t } from './common.ts';
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
  */
 export function Root({ debug }: Props) {
   const p = debug.props;
+  if (p.sample.value === 'row-copy') return <RowCopy debug={debug} />;
   if (p.sample.value === 'cursor-alignment') return <CursorAlignment debug={debug} />;
   if (p.sample.value !== 'shared-cursor') return <SingleTable debug={debug} />;
   const v = Signal.toObject(p);

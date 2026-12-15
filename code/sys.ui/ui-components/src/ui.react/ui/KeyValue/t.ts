@@ -49,6 +49,15 @@ export declare namespace KeyValue {
       readonly dash?: readonly [ink: t.Pixels, gap: t.Pixels];
     };
 
+    /** A caller-owned Copy action, independent of the displayed value. */
+    export type Copy = {
+      readonly 'aria-label': string;
+      /** Perform the write. Plain actions handle their own failures. */
+      readonly onCopy: t.CopyButton.OnCopy;
+      /** Optional feedback from a stable `Buttons.Copy.useAction` owner. */
+      readonly status?: t.CopyButton.Status;
+    };
+
     /** A single key/value row. */
     export type Row = {
       readonly id?: string;
@@ -61,6 +70,8 @@ export declare namespace KeyValue {
       readonly y?: Spacing; // spacing: [top, bottom]
       /** Marks a row edge without starting a new cursor block. Declare a shared edge on one row only. */
       readonly divider?: Divider;
+      /** Reserve inline-end space for a Copy control sized to the row. */
+      readonly copy?: Copy;
       /**
        * Row-level opacity overrides.
        * - Number: dims both key and value by this factor.

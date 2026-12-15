@@ -1,8 +1,9 @@
-import React from 'react';
+import type React from 'react';
 import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
 import { type CursorRender, toCellCursor } from './u.cursor.ts';
+import { RowValue } from './ui.Row.Value.tsx';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Spaced;
@@ -34,43 +35,44 @@ export const RowSpaced: React.FC<P> = (props) => {
       color: theme.fg,
       fontFamily,
     }),
+    key: css({ gridArea: '1 / 1' }),
+    val: css({ gridArea: '1 / 2', textAlign: truncate ? 'right' : 'left' }),
+  };
+
+  const cell = {
+    layout,
+    theme: theme.name,
+    debug,
+    mono,
+    enabled: props.enabled,
+    disabledOpacity: props.disabledOpacity,
+    truncate,
+    size: props.size,
+    href: item.href,
   };
 
   return (
     <div className={css(styles.base, props.style).class}>
       <Cell
-        role={'key'}
+        {...cell}
+        role='key'
         selectable={props.keySelectable}
-        layout={layout}
-        theme={theme.name}
-        debug={debug}
-        mono={mono}
-        enabled={props.enabled}
-        disabledOpacity={props.disabledOpacity}
-        truncate={truncate}
-        size={props.size}
-        href={item.href}
+        style={styles.key}
         opacity={opacity.k}
         cursor={toCellCursor(cursorPart, 'key')}
-        children={item.k}
-      />
-      <Cell
-        role={'val'}
-        layout={layout}
-        theme={theme.name}
-        debug={debug}
-        style={{ textAlign: truncate ? 'right' : 'left' }}
-        mono={mono}
-        enabled={props.enabled}
-        disabledOpacity={props.disabledOpacity}
-        truncate={truncate}
+      >
+        {item.k}
+      </Cell>
+      <RowValue
+        {...cell}
+        copy={item.copy}
+        style={styles.val}
         userSelect={item.userSelect}
-        size={props.size}
-        href={item.href}
         opacity={opacity.v}
         cursor={toCellCursor(cursorPart, 'value')}
-        children={item.v}
-      />
+      >
+        {item.v}
+      </RowValue>
     </div>
   );
 };

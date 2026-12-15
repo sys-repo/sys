@@ -1,3 +1,4 @@
+import { KeyValue } from '../mod.ts';
 import { Color, css, D, Dev, LocalStorage, Obj, Signal, Spec, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
 import { CursorDebug } from './mod.ts';
@@ -18,6 +19,7 @@ type DebugStorage = Pick<P, 'theme' | 'debug' | 'size' | 'mono' | 'truncate' | '
 };
 
 const STORAGE_KEY = `dev:${D.displayName}`;
+const noCopyResult = 'No copy yet';
 const DEFAULTS: DebugStorage = {
   theme: 'Dark',
   debug: false,
@@ -118,10 +120,27 @@ export function createDebugSignals() {
     },
   });
 
+  const rowCopyDefaults = (): { model: t.KeyValue.Cursor.Model; drags: number } => ({
+    model: { current: KeyValue.Cursor.target(['state']) },
+    drags: 0,
+  });
+  const rowCopy = {
+    showCopy: s(true),
+    narrow: s(false),
+    rtl: s(false),
+    result: s(noCopyResult),
+    examples: { Default: s(rowCopyDefaults()), Compact: s(rowCopyDefaults()) },
+  };
   function listen() {
-    Signal.listen(props, true);
+    Signal.listen({ props, rowCopy }, true);
   }
   function reset() {
+    rowCopy.showCopy.value = true;
+    rowCopy.narrow.value = false;
+    rowCopy.rtl.value = false;
+    rowCopy.result.value = noCopyResult;
+    rowCopy.examples.Default.value = rowCopyDefaults();
+    rowCopy.examples.Compact.value = rowCopyDefaults();
     Signal.walk(p, (e) => e.mutate(Obj.Path.get(DEFAULTS, e.path)));
     p.cursorModel.value = {};
     p.items.value = SAMPLE.items(DEFAULTS.sample);
@@ -130,6 +149,7 @@ export function createDebugSignals() {
   p.items.value = SAMPLE.items(p.sample.value);
   return {
     props,
+    rowCopy,
     listen,
     reset,
     attach,
@@ -146,8 +166,9 @@ export function createDebugSignals() {
 export function Debug({ debug, style }: DebugProps) {
   Signal.useRedrawEffect(debug.listen);
   const p = debug.props;
-  const alignment = p.sample.value === 'cursor-alignment';
-  const showProjection = !alignment && p.sample.value !== 'shared-cursor';
+  const sample = p.sample.value;
+  const showDebugToggle = sample !== 'cursor-alignment' && sample !== 'row-copy';
+  const showProjection = showDebugToggle && sample !== 'shared-cursor';
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
@@ -167,7 +188,7 @@ export function Debug({ debug, style }: DebugProps) {
       <SamplePicker debug={debug} theme={theme.name} />
       {showProjection && <ProjectionMotion debug={debug} theme={theme.name} />}
       <hr style={{ marginTop: 25 }} />
-      {!alignment && (
+      {showDebugToggle && (
         <Dev.Button
           block
           label={() => `debug: ${p.debug.value}`}

@@ -1,8 +1,9 @@
-import React from 'react';
+import type React from 'react';
 import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
 import { type CursorRender, toCellCursor } from './u.cursor.ts';
+import { RowValue } from './ui.Row.Value.tsx';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Table;
@@ -32,7 +33,7 @@ export const RowTable: React.FC<P> = (props) => {
       fontFamily,
     }),
     key: css({
-      gridColumn: '1',
+      gridArea: '1 / 1',
       textAlign: layout.keyAlign ?? D.layout.table.keyAlign,
       minWidth: 0,
       maxWidth: layout.keyMax,
@@ -40,50 +41,50 @@ export const RowTable: React.FC<P> = (props) => {
       Margin: [myT, 0, myB, mxL],
     }),
     val: css({
-      gridColumn: '2',
+      gridArea: '1 / 2',
       textAlign: 'left',
       minWidth: 0,
       alignSelf: layout.align ?? D.layout.table.align,
       Margin: [myT, mxR, myB, 0],
     }),
+    slot: css({ Margin: [myT, mxR, myB, 0] }),
+  };
+
+  const cell = {
+    layout,
+    theme: theme.name,
+    debug,
+    mono,
+    enabled: props.enabled,
+    disabledOpacity: props.disabledOpacity,
+    truncate,
+    size: props.size,
+    href: item.href,
   };
 
   return (
     <div className={styles.base.class}>
       <Cell
-        role={'key'}
+        {...cell}
+        role='key'
         selectable={props.keySelectable}
-        layout={layout}
-        theme={props.theme}
-        debug={debug}
-        mono={mono}
-        enabled={props.enabled}
-        disabledOpacity={props.disabledOpacity}
-        truncate={truncate}
-        size={props.size}
         style={styles.key}
-        href={item.href}
         opacity={opacity.k}
         cursor={toCellCursor(cursorPart, 'key')}
-        children={item.k}
-      />
-      <Cell
-        role={'val'}
-        layout={layout}
-        theme={props.theme}
-        debug={debug}
-        mono={mono}
-        enabled={props.enabled}
-        disabledOpacity={props.disabledOpacity}
-        truncate={truncate}
-        size={props.size}
-        userSelect={item.userSelect}
+      >
+        {item.k}
+      </Cell>
+      <RowValue
+        {...cell}
+        copy={item.copy}
         style={styles.val}
-        href={item.href}
+        slotStyle={styles.slot}
+        userSelect={item.userSelect}
         opacity={opacity.v}
         cursor={toCellCursor(cursorPart, 'value')}
-        children={item.v}
-      />
+      >
+        {item.v}
+      </RowValue>
     </div>
   );
 };

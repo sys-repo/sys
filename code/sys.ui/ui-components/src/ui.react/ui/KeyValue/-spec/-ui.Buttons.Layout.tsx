@@ -1,7 +1,6 @@
-import React from 'react';
-import { Color, css, D, Dev, Signal, type t } from './common.ts';
-
+import type React from 'react';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
+import { Color, css, D, Dev, Signal, type t } from './common.ts';
 
 type L = t.KeyValue.Layout;
 type LT = t.KeyValue.Layout.Table;
@@ -10,101 +9,90 @@ type SelectedLayout = DebugSignals['props']['layoutSpaced' | 'layoutTable'];
 export type LayoutButtonsProps = {
   debug: DebugSignals;
   theme?: t.CommonTheme;
+  fixedRowGap?: boolean;
   style?: t.Style.Input;
 };
-type P = LayoutButtonsProps;
 
-/**
- * Component:
- */
-export const LayoutButtons: React.FC<P> = (props) => {
-  const { debug } = props;
-  const p = debug.props;
+/** Show the controls for the selected layout. */
+export const LayoutButtons: React.FC<LayoutButtonsProps> = (props) => {
+  const { debug, fixedRowGap, style } = props;
+  const { layout, layoutSpaced, layoutTable } = debug.props;
+  const kind = layout.value;
+  const layouts = {
+    spaced: { controls: layoutSpaced, defaults: D.layout.spaced },
+    table: { controls: layoutTable, defaults: D.layout.table },
+  };
+  const selection = kind && layouts[kind];
 
-  const layout = p.layout.value;
-  let selected: SelectedLayout | undefined;
-  if (layout === 'spaced') selected = p.layoutSpaced;
-  if (layout === 'table') selected = p.layoutTable;
-
-  let defaults: L | undefined;
-  if (layout === 'spaced') defaults = D.layout.spaced;
-  if (layout === 'table') defaults = D.layout.table;
-
-  /**
-   * Render:
-   */
   const theme = Color.theme(props.theme);
   const styles = {
     base: css({ color: theme.fg }),
     body: css({ marginLeft: 44 }),
   };
 
-  const elTable = layout === 'table' && (
+  const elTable = kind === 'table' && (
     <>
       <Dev.Button
         block
-        label={() => `.keyMax: ${p.layoutTable.keyMax.value}`}
+        label={() => `.keyMax: ${layoutTable.keyMax.value}`}
         onClick={() => {
-          Signal.cycle<LT['keyMax']>(p.layoutTable.keyMax, [D.layout.table.keyMax, 60, '5ch']);
+          Signal.cycle<LT['keyMax']>(layoutTable.keyMax, [D.layout.table.keyMax, 60, '5ch']);
         }}
       />
       <Dev.Button
         block
-        label={() => `.keyAlign: ${p.layoutTable.keyAlign.value}`}
+        label={() => `.keyAlign: ${layoutTable.keyAlign.value}`}
         onClick={() => {
-          Signal.cycle<LT['keyAlign']>(p.layoutTable.keyAlign, ['left', 'right']);
+          Signal.cycle<LT['keyAlign']>(layoutTable.keyAlign, ['left', 'right']);
         }}
       />
     </>
   );
 
   return (
-    <div className={css(styles.base, props.style).class}>
+    <div className={css(styles.base, style).class}>
       <Dev.Button
         block
         label={() => {
-          const v = p.layout.value;
-          return `layout.kind: ${v ? `"${v}"` : '(undefined)'}`;
+          const kind = layout.value;
+          return `layout.kind: ${kind ? `"${kind}"` : '(undefined)'}`;
         }}
-        onClick={() => Signal.cycle(p.layout, ['spaced', 'table'])}
+        onClick={() => Signal.cycle(layout, ['spaced', 'table'])}
       />
       <div className={styles.body.class}>
-        <CommonLayout {...props} layout={selected} defaults={defaults} />
+        {selection && <CommonLayoutButtons {...selection} fixedRowGap={fixedRowGap} />}
         {elTable}
       </div>
     </div>
   );
 };
 
-/**
- * Common Layout Props
- */
-function CommonLayout(props: P & { layout?: SelectedLayout; defaults?: L }) {
-  const { debug, layout, defaults } = props;
-  if (!layout || !defaults) return null;
+type CommonLayoutProps = {
+  controls: SelectedLayout;
+  defaults: L;
+  fixedRowGap?: boolean;
+};
 
+function CommonLayoutButtons({ controls, defaults, fixedRowGap }: CommonLayoutProps) {
+  const { columnGap, rowGap, align } = controls;
   return (
     <>
       <Dev.Button
         block
-        label={() => `.columnGap: ${layout.columnGap.value}`}
-        onClick={() => {
-          Signal.cycle<L['columnGap']>(layout.columnGap, [0, 4, 8, 16, 22, 36]);
-        }}
+        label={() => `.columnGap: ${columnGap.value}`}
+        onClick={() => Signal.cycle<L['columnGap']>(columnGap, [0, 4, 8, 16, 22, 36])}
       />
+      {!fixedRowGap && (
+        <Dev.Button
+          block
+          label={() => `.rowGap: ${rowGap.value}`}
+          onClick={() => Signal.cycle<L['rowGap']>(rowGap, [0, defaults.rowGap, 6, 10])}
+        />
+      )}
       <Dev.Button
         block
-        label={() => `.rowGap: ${layout.rowGap.value}`}
-        onClick={() => {
-          Signal.cycle<L['rowGap']>(layout.rowGap, [0, defaults.rowGap, 6, 10]);
-        }}
-      />
-      <Dev.Button
-        block
-        label={() => `.align: ${layout.align.value}`}
-        onClick={() => {
-          Signal.cycle<L['align']>(layout.align, [defaults.align, 'start', 'center', 'end']);
-        }}
+        label={() => `.align: ${align.value}`}
+        onClick={() => Signal.cycle<L['align']>(align, [defaults.align, 'start', 'center', 'end'])}
       />
     </>
   );

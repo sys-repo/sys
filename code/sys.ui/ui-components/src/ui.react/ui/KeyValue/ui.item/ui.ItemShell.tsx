@@ -2,7 +2,7 @@ import type React from 'react';
 import { css, D, DataAttr, Motion, type t } from '../common.ts';
 import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
-import { type ProjectionAnimationModel, toCssSize, toLayout } from '../u/mod.ts';
+import { isRow, type ProjectionAnimationModel, toCssSize, toLayout } from '../u/mod.ts';
 import { itemPaintProps } from './u.paint.tsx';
 import { type DividerSlot, splitsRowGap, toLayoutRowGap } from './u.dividers.ts';
 
@@ -30,6 +30,7 @@ export function itemShellProps(p: Shell) {
     [DataAttr.cursorPath]: cursor?.encodedPath,
     [DataAttr.current]: cursor?.current ? 'true' : undefined,
     [DataAttr.currentPart]: cursor?.currentPart,
+    [DataAttr.copyRow]: isRow(item) && item.copy ? '' : undefined,
     onClick: cursor?.onClick,
   };
 }
