@@ -1,5 +1,4 @@
-import { describe, expect, it } from '../-test.ts';
-import { Obj } from '../common.ts';
+import { describe, expect, it, Obj } from '../-test.ts';
 import { FocusStyle } from '../m.style/m.FocusStyle/mod.ts';
 
 type LeafContract = {
@@ -7,121 +6,67 @@ type LeafContract = {
   readonly names: readonly string[];
 };
 
-/**
- * Canonical React leaf contracts, grouped by their role in the public API.
- *
- * React leaf tests use package specifiers. The focus leaf also pins runtime
- * identity against its owning module.
- */
-const leaves = {
-  primitives: [
-    { path: 'action-probe', names: ['ActionProbe'] },
-    { path: 'anchor', names: ['A', 'Anchor'] },
-    { path: 'bullet', names: ['Bullet'] },
-    { path: 'bullet-list', names: ['BulletList'] },
-    { path: 'button', names: ['Button'] },
-    { path: 'buttons', names: ['Buttons'] },
-    { path: 'buttons/icons', names: ['IconButtons'] },
-    { path: 'buttons/switch', names: ['Switch', 'SwitchTheme'] },
-    { path: 'chip', names: ['Chip'] },
-    { path: 'cropmarks', names: ['Cropmarks'] },
-    { path: 'error-boundary', names: ['ErrorBoundary'] },
-    { path: 'fade-element', names: ['FadeElement'] },
-    { path: 'icon', names: ['Icon'] },
-    { path: 'icon-swatches', names: ['IconSwatches'] },
-    { path: 'iframe', names: ['IFrame'] },
-    { path: 'image/svg', names: ['Svg'] },
-    { path: 'preload', names: ['Preload'] },
-    { path: 'sheet', names: ['Sheet'] },
-    { path: 'slider', names: ['Slider'] },
-    { path: 'splash', names: ['Splash'] },
-    { path: 'spinners', names: ['Spinners'] },
-    { path: 'spinners/bar', names: ['BarSpinner'] },
-    { path: 'spinners/circular', names: ['CircularSpinner'] },
-    { path: 'spinners/ring', names: ['RingSpinner'] },
-    { path: 'text', names: ['Text'] },
-  ],
-  content: [
-    { path: 'admonition', names: ['Admonition'] },
-    { path: 'event', names: ['EventsView'] },
-    { path: 'http-origin', names: ['HttpOrigin'] },
-    { path: 'key-value', names: ['KeyValue'] },
-    { path: 'object-view', names: ['ObjectView'] },
-    { path: 'path-view', names: ['PathView'] },
-    { path: 'prose', names: ['Prose'] },
-    { path: 'tree-view', names: ['TreeView'] },
-    { path: 'tree-view/index', names: ['IndexTreeView'] },
-  ],
-  layout: [
-    { path: 'layout/center-column', names: ['CenterColumn'] },
-    { path: 'layout/rect-grid', names: ['RectGrid'] },
-    { path: 'layout/split-pane', names: ['SplitPane'] },
-    { path: 'layout/tabs', names: ['Tabs'] },
-    { path: 'layout/tree-host', names: ['TreeHost'] },
-  ],
-  media: [
-    { path: 'media', names: ['Media'] },
-    {
-      path: 'media/recorder/dev',
-      names: ['ExternalLink', 'RecorderHookView', 'StatefulDeviceList'],
-    },
-    {
-      path: 'media/timecode/playback-driver',
-      names: ['Dev', 'PlaybackDriver'],
-    },
-    { path: 'player', names: ['Player'] },
-    { path: 'player/youtube', names: ['YouTube'] },
-    { path: 'vimeo-background', names: ['VimeoBackground'] },
-  ],
-} as const satisfies Record<string, readonly LeafContract[]>;
+/** Keep the consumer contract independent of the package export map. */
+const reactLeaves: readonly LeafContract[] = [
+  // Controls and presentation
+  { path: 'action-probe', names: ['ActionProbe'] },
+  { path: 'anchor', names: ['A', 'Anchor'] },
+  { path: 'bullet', names: ['Bullet'] },
+  { path: 'bullet-list', names: ['BulletList'] },
+  { path: 'button', names: ['Button', 'Buttons'] },
+  { path: 'buttons/icons', names: ['IconButtons'] },
+  { path: 'buttons/switch', names: ['Switch', 'SwitchTheme'] },
+  { path: 'chip', names: ['Chip'] },
+  { path: 'cropmarks', names: ['Cropmarks'] },
+  { path: 'error-boundary', names: ['ErrorBoundary'] },
+  { path: 'fade-element', names: ['FadeElement'] },
+  { path: 'icon', names: ['Icon'] },
+  { path: 'icon-swatches', names: ['IconSwatches'] },
+  { path: 'iframe', names: ['IFrame'] },
+  { path: 'image/svg', names: ['Svg'] },
+  { path: 'preload', names: ['Preload'] },
+  { path: 'sheet', names: ['Sheet'] },
+  { path: 'slider', names: ['Slider'] },
+  { path: 'splash', names: ['Splash'] },
+  { path: 'spinners', names: ['Spinners'] },
+  { path: 'spinners/bar', names: ['BarSpinner'] },
+  { path: 'spinners/circular', names: ['CircularSpinner'] },
+  { path: 'spinners/ring', names: ['RingSpinner'] },
+  { path: 'text', names: ['Text'] },
 
-// Pin the retired paths independently of the current export map.
-const retiredReactPaths = [
-  'action-probe',
-  'anchor',
-  'bullet',
-  'bullet-list',
-  'button',
-  'buttons',
-  'buttons/icons',
-  'buttons/switch',
-  'chip',
-  'cropmarks',
-  'error-boundary',
-  'fade-element',
-  'http-origin',
-  'icon',
-  'icon-swatches',
-  'iframe',
-  'image/svg',
-  'key-value',
-  'layout/center-column',
-  'layout/rect-grid',
-  'layout/split-pane',
-  'layout/tabs',
-  'layout/tree-host',
-  'media',
-  'media/recorder/dev',
-  'media/timecode/playback-driver',
-  'object-view',
-  'path-view',
-  'player',
-  'player/youtube',
-  'preload',
-  'prose',
-  'sheet',
-  'slider',
-  'splash',
-  'spinners',
-  'text',
-  'tree-view',
-  'tree-view/index',
-  'vimeo-background',
-] as const;
+  // Content
+  { path: 'admonition', names: ['Admonition'] },
+  { path: 'event', names: ['EventsView'] },
+  { path: 'http-origin', names: ['HttpOrigin'] },
+  { path: 'key-value', names: ['KeyValue'] },
+  { path: 'object-view', names: ['ObjectView'] },
+  { path: 'path-view', names: ['PathView'] },
+  { path: 'prose', names: ['Prose'] },
+  { path: 'tree-view', names: ['TreeView'] },
+  { path: 'tree-view/index', names: ['IndexTreeView'] },
+
+  // Layout
+  { path: 'layout/center-column', names: ['CenterColumn'] },
+  { path: 'layout/rect-grid', names: ['RectGrid'] },
+  { path: 'layout/split-pane', names: ['SplitPane'] },
+  { path: 'layout/tabs', names: ['Tabs'] },
+  { path: 'layout/tree-host', names: ['TreeHost'] },
+
+  // Media
+  { path: 'media', names: ['Media'] },
+  {
+    path: 'media/recorder/dev',
+    names: ['ExternalLink', 'RecorderHookView', 'StatefulDeviceList'],
+  },
+  { path: 'media/timecode/playback-driver', names: ['Dev', 'PlaybackDriver'] },
+  { path: 'player', names: ['Player'] },
+  { path: 'player/youtube', names: ['YouTube'] },
+  { path: 'vimeo-background', names: ['VimeoBackground'] },
+];
 
 describe('@sys/ui-components package exports', () => {
   describe('root boundaries', () => {
-    it('keeps runtime roots minimal and package-only', async () => {
+    it('the package root and /react share pkg as their only export', async () => {
       const [root, react] = await Promise.all([
         import('@sys/ui-components'),
         import('@sys/ui-components/react'),
@@ -132,44 +77,35 @@ describe('@sys/ui-components package exports', () => {
       expect(root.pkg).to.equal(react.pkg);
     });
 
-    it('keeps the type entrypoint runtime-empty', async () => {
-      const t = await import('@sys/ui-components/t');
-      expect(Obj.keys(t)).to.eql([]);
+    it('/t has no runtime exports', async () => {
+      const types = await import('@sys/ui-components/t');
+      expect(Obj.keys(types)).to.eql([]);
     });
   });
 
-  describe('canonical React leaves', () => {
-    it('exports interaction and presentation primitives', async () => {
-      await expectReactLeaves(leaves.primitives);
-    });
-
-    it('exports structured content and data views', async () => {
-      await expectReactLeaves(leaves.content);
-    });
-
-    it('exports layout primitives', async () => {
-      await expectReactLeaves(leaves.layout);
-    });
-
-    it('exports media and playback surfaces', async () => {
-      await expectReactLeaves(leaves.media);
-    });
+  describe('React components require the /react prefix', () => {
+    for (const { path, names } of reactLeaves) {
+      it(`/react/${path} → ${names.join(', ')}`, async () => {
+        await expectExports(`@sys/ui-components/react/${path}`, names);
+        expect(() => import.meta.resolve(`@sys/ui-components/${path}`)).to.throw(TypeError, path);
+      });
+    }
   });
 
   describe('opt-in support leaves', () => {
-    it('exports the shared focus owner through one intentional style leaf', async () => {
+    it('/style/focus exports the shared FocusStyle object', async () => {
       const { FocusStyle: exported } = await import('@sys/ui-components/style/focus');
       expect(exported).to.equal(FocusStyle);
     });
 
-    it('exports development composition and visual-spec surfaces', async () => {
+    it('/react/dev exports Dev and /specs exports Specs', async () => {
       await Promise.all([
         expectExports('@sys/ui-components/react/dev', ['Dev']),
         expectExports('@sys/ui-components/specs', ['Specs']),
       ]);
     });
 
-    it('exports web-font helpers outside the React component lane', async () => {
+    it('/fonts exports the font families and bundle hook', async () => {
       await expectExports('@sys/ui-components/fonts', [
         'ETBook',
         'Fonts',
@@ -178,26 +114,7 @@ describe('@sys/ui-components package exports', () => {
       ]);
     });
   });
-
-  describe('unsupported short React paths', () => {
-    for (const path of [...retiredReactPaths, 'spinners/bar', 'spinners/circular']) {
-      it(`does not resolve /${path}`, () => {
-        expect(() => import.meta.resolve(`@sys/ui-components/${path}`))
-          .to.throw(TypeError, path);
-      });
-    }
-  });
 });
-
-/**
- * Helpers
- */
-
-async function expectReactLeaves(contracts: readonly LeafContract[]) {
-  await Promise.all(
-    contracts.map((e) => expectExports(`@sys/ui-components/react/${e.path}`, e.names)),
-  );
-}
 
 async function expectExports(specifier: string, names: readonly string[]) {
   const m = await import(specifier);
