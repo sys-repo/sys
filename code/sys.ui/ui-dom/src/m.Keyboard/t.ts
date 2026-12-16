@@ -95,7 +95,7 @@ export declare namespace Keyboard {
       /** Determine if any of the modifier flags are true. */
       modified(modifiers?: Partial<Modifier.Flags> | EventLike): boolean;
 
-      /** Platform independent match on: Clipboard Copy. */
+      /** Match the platform command modifier and `c` or `C` without Shift. */
       copy(e?: EventLike, options?: { ua?: t.UserAgent.Info }): boolean;
     };
   }

@@ -22,7 +22,7 @@ export const Is: t.Keyboard.Is.Lib = {
   },
 
   copy(e, options = {}) {
-    if (!e) return false;
-    return e.key === 'c' && Is.command(e.modifiers, options);
+    if (!e || e.modifiers.shift) return false;
+    return (e.key === 'c' || e.key === 'C') && Is.command(e.modifiers, options);
   },
 };

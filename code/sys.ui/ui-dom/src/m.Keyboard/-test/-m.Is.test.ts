@@ -99,49 +99,27 @@ describe('Keyboard.Is', () => {
     });
   });
 
-  it('Is.copy (platform-independent)', () => {
-    // No event → never a copy.
-    expect(Keyboard.Is.copy()).to.be.false;
+  it('Is.copy requires the Copy key and the platform command modifier', () => {
+    const command = { key: 'c', modifiers: { meta: true } };
+    const control = { key: 'c', modifiers: { ctrl: true } };
+    expect(Is.copy()).to.be.false;
+    expect(Is.copy({ ...command, key: 'v' }, { ua: mac })).to.be.false;
+    expect(Is.copy(command, { ua: mac })).to.be.true;
+    expect(Is.copy(control, { ua: mac })).to.be.false;
+    for (const ua of [windows, linux]) {
+      expect(Is.copy(control, { ua })).to.be.true;
+      expect(Is.copy(command, { ua })).to.be.false;
+    }
+  });
 
-    // Correct "copy" shortcuts
-    const b = Keyboard.Is.copy(
-      { key: 'c', modifiers: { meta: true, ctrl: false, alt: false, shift: false } },
-      { ua: mac },
-    );
-    const c = Keyboard.Is.copy(
-      { key: 'c', modifiers: { ctrl: true, meta: false, alt: false, shift: false } },
-      { ua: windows },
-    );
-    const d = Keyboard.Is.copy(
-      { key: 'c', modifiers: { ctrl: true, meta: false, alt: false, shift: false } },
-      { ua: linux },
-    );
-
-    expect(b).to.be.true;
-    expect(c).to.be.true;
-    expect(d).to.be.true;
-
-    // Mismatched modifiers or wrong key
-    const e = Keyboard.Is.copy(
-      { key: 'c', modifiers: { ctrl: true, meta: false, alt: false, shift: false } },
-      { ua: mac },
-    );
-    const f = Keyboard.Is.copy(
-      { key: 'c', modifiers: { meta: true, ctrl: false, alt: false, shift: false } },
-      { ua: windows },
-    );
-    const g = Keyboard.Is.copy(
-      { key: 'c', modifiers: { meta: true, ctrl: false, alt: false, shift: false } },
-      { ua: linux },
-    );
-    const h = Keyboard.Is.copy(
-      { key: 'v', modifiers: { meta: true, ctrl: false, alt: false, shift: false } },
-      { ua: mac },
-    );
-
-    expect(e).to.be.false;
-    expect(f).to.be.false;
-    expect(g).to.be.false;
-    expect(h).to.be.false;
+  it('Is.copy accepts Caps Lock but not Shift, regardless of letter case', () => {
+    const command = { meta: true };
+    const control = { ctrl: true };
+    expect(Is.copy({ key: 'C', modifiers: command }, { ua: mac })).to.be.true;
+    expect(Is.copy({ key: 'C', modifiers: control }, { ua: windows })).to.be.true;
+    expect(Is.copy({ key: 'C', modifiers: control }, { ua: mac })).to.be.false;
+    const shifted = { ...command, shift: true };
+    expect(Is.copy({ key: 'C', modifiers: shifted }, { ua: mac })).to.be.false;
+    expect(Is.copy({ key: 'c', modifiers: shifted }, { ua: mac })).to.be.false;
   });
 });
