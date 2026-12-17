@@ -1,14 +1,14 @@
-import React from 'react';
+import type { FC } from 'react';
 import { css, type t } from '../common.ts';
 import { DebugPanelBodyRow as Row } from './Panel.Body.Row.tsx';
 
-export type DebugPanelBodyrops = {
+export type DebugPanelBodyProps = {
   instance: t.DevInstance;
   current?: t.DevInfo;
   style?: t.CssInput;
 };
 
-export const DebugPanelBody: React.FC<DebugPanelBodyrops> = (props) => {
+export const DebugPanelBody: FC<DebugPanelBodyProps> = (props) => {
   const { instance, current } = props;
   const renderers = current?.render?.props?.debug.body.renderers ?? [];
 
@@ -16,6 +16,7 @@ export const DebugPanelBody: React.FC<DebugPanelBodyrops> = (props) => {
     base: css({
       position: 'relative',
       display: 'grid',
+      alignContent: 'start',
     }),
   };
 
