@@ -63,7 +63,9 @@ describe('KeyValue row layout and Copy', () => {
       expect(copy.tabIndex).to.eql(-1);
 
       const win = copy.ownerDocument.defaultView!;
-      const gutter = win.getComputedStyle(copy);
+      // The hidden paint box must cover the gutter, not just the zero-size grid slot.
+      const gutter = win.getComputedStyle(copy.parentElement!);
+      expect(gutter.opacity).to.eql('0');
       expect(gutter.position).to.eql('absolute');
       expect(gutter.insetInlineStart).to.eql('100%');
       expect(gutter.inlineSize).to.eql('20px');
