@@ -1,6 +1,6 @@
-import { FaLink, FaRegFileLines } from 'react-icons/fa6';
+import { FaCheck, FaLink, FaRegFileLines } from 'react-icons/fa6';
 import { LiaCertificateSolid } from 'react-icons/lia';
-import { LuCopy, LuCopyCheck, LuCopyMinus, LuCopyPlus, LuCopySlash, LuDna } from 'react-icons/lu';
+import { LuCopy, LuCopyMinus, LuCopyPlus, LuCopySlash, LuDna } from 'react-icons/lu';
 import {
   MdArrowBack,
   MdArrowDownward,
@@ -48,7 +48,7 @@ export const Icons = {
   Tools: icon(MdConstruction),
   Copy: {
     Basic: icon(LuCopy),
-    Tick: icon(LuCopyCheck),
+    Tick: icon(FaCheck),
     Slash: icon(LuCopySlash),
     Plus: icon(LuCopyPlus),
     Minus: icon(LuCopyMinus),

@@ -14,7 +14,7 @@ import {
 } from '../../../-test.ts';
 import { ruleText } from '../../Button/-test/u.fixture.focus.ts';
 import { key } from '../../Button/-test/u.fixture.ts';
-import { D, Icons, Style, type t } from '../common.ts';
+import { Color, D, Icons, Style, type t } from '../common.ts';
 
 describe('Buttons.Copy', () => {
   DomMock.init({ beforeAll, afterAll });
@@ -27,7 +27,9 @@ describe('Buttons.Copy', () => {
       { kind: 'copied', id: 2 },
     ];
     using view = await TestReact.render(
-      <>{statuses.map((status, i) => <Buttons.Copy.Glyph key={i} status={status} />)}</>,
+      <div style={{ color: Color.BLUE }}>
+        {statuses.map((status, i) => <Buttons.Copy.Glyph key={i} status={status} />)}
+      </div>,
     );
     using reference = await TestReact.render(
       <>
@@ -38,14 +40,20 @@ describe('Buttons.Copy', () => {
     const ui = within(view.container);
     const icons = [...view.container.querySelectorAll('[aria-hidden="true"] svg')];
     const [basic, tick] = [...reference.container.querySelectorAll('svg')];
-    const [rest] = icons;
+    const win = view.container.ownerDocument.defaultView!;
+    const restColor = win.getComputedStyle(view.container.firstElementChild!).color;
+    const successColor = Color.darken(Color.GREEN, 6);
     expect(icons.map((svg) => svg.innerHTML)).to.eql([
       basic.innerHTML,
       basic.innerHTML,
       basic.innerHTML,
       tick.innerHTML,
     ]);
-    expect([rest.getAttribute('width'), rest.getAttribute('height')]).to.eql(['16', '16']);
+    for (const svg of icons) {
+      expect([svg.getAttribute('width'), svg.getAttribute('height')]).to.eql(['16', '16']);
+    }
+    const colors = icons.map((svg) => win.getComputedStyle(svg).color);
+    expect(colors).to.eql([restColor, restColor, restColor, successColor]);
     expect(ui.queryByRole('button', { hidden: true })).to.equal(null);
     expect(ui.queryByRole('status', { hidden: true })).to.equal(null);
     expect(view.container.querySelector('[tabindex], [aria-live]')).to.equal(null);
