@@ -1,11 +1,12 @@
 import type React from 'react';
-import { type t } from '../common.ts';
+import type { t } from '../common.ts';
 import { Cursor } from '../m.Cursor/mod.ts';
+import { hasNativeSelection } from '../m.Cursor/u/u.dom.ts';
 import { entryMode, shouldEnter, shouldRetarget, toEntryChange } from '../m.Cursor/u/u.event.ts';
 import { focusCursorRoot } from '../m.Cursor/u/u.navigation.ts';
 import { type Boundary as CursorBoundary, toBoundary } from '../m.Cursor/u/u.render.ts';
 import { toCursorItem } from '../m.Cursor/u/u.resolve.ts';
-import { type RenderContext } from './u.context.ts';
+import type { RenderContext } from './u.context.ts';
 
 export type { CursorBoundary };
 
@@ -32,7 +33,7 @@ export function toCursorBoundary(
       : shouldRetarget(event, model)
       ? 'click'
       : undefined;
-    if (!entry) return;
+    if (!entry || hasNativeSelection(event.currentTarget, 'item')) return;
     if (Cursor.eql(model.current, cursorItem.target)) {
       focusCursorRoot({ current: event.currentTarget, cursor });
       return;

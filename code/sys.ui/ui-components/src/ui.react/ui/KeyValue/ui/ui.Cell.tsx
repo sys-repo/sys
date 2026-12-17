@@ -5,7 +5,7 @@ import { isAnchorElement, resolveHref, toDisplayLabel, toEllipsis, toFont } from
 type Base = Pick<t.KeyValue.Props, 'theme' | 'debug' | 'mono' | 'truncate' | 'size' | 'enabled'>;
 
 export type CellCursor = { readonly current?: boolean; readonly fill?: t.Color.Rgba };
-export type CellProps = Base & {
+type CellProps = Base & {
   style?: t.Style.Input;
   disabledOpacity?: t.Percent;
   layout: t.KeyValue.Layout;
@@ -38,6 +38,7 @@ export const Cell: React.FC<CellProps> = (props) => {
     : undefined;
   const child = !enabled && isAnchorChild ? toDisabledAnchor(props.children) : props.children;
   const truncatePlainText = truncateText && !link;
+  const wrapValue = isValue && isTextChild && truncate === false;
   const overflowHint = useOverflowHint(truncatePlainText ? String(props.children) : undefined);
 
   /**
@@ -47,9 +48,7 @@ export const Cell: React.FC<CellProps> = (props) => {
   const { fontSize, fontFamily } = toFont({ size, mono });
   const compactMono = isValue && isTextChild && mono && size !== 'xs';
   const effectiveOpacity = !enabled && isValue ? (opacity ?? 1) * disabledOpacity : (opacity ?? 1);
-  const cursorFill = props.cursor?.current ? (props.cursor.fill ?? Color.ruby(0.2)) : undefined;
-  const { selectable } = props;
-  const keySelection = Is.bool(selectable) ? (selectable ? 'text' : 'none') : undefined;
+  const { cursorFill, attrs } = toCellInteraction(props);
 
   const styles = {
     base: css({
@@ -62,7 +61,7 @@ export const Cell: React.FC<CellProps> = (props) => {
       userSelect: props.userSelect,
       transition: 'opacity 120ms ease',
       // Generated links truncate themselves so the cell does not clip their focus outline.
-      ...(truncatePlainText ? toEllipsis(true) : {}),
+      ...(truncatePlainText || wrapValue ? toEllipsis(truncate) : {}),
 
       // In spaced layout, use an inner grid so
       // JSX <element>'s right-align consistently.
@@ -98,18 +97,8 @@ export const Cell: React.FC<CellProps> = (props) => {
     );
   }
 
-  // React serializes the prefixed property needed for native selection in WebKit.
-  const inlineStyle = cursorFill || keySelection
-    ? css({ backgroundColor: cursorFill, userSelect: keySelection, WebkitUserSelect: keySelection })
-      .style
-    : undefined;
   return (
-    <div
-      className={className}
-      {...{ [DataAttr.cellCurrent]: props.cursor?.current ? 'true' : undefined }}
-      {...overflowHint}
-      style={inlineStyle}
-    >
+    <div className={className} {...attrs} {...overflowHint}>
       {content}
     </div>
   );
@@ -118,6 +107,26 @@ export const Cell: React.FC<CellProps> = (props) => {
 /**
  * Helpers:
  */
+
+/** Keep the reorder marker in sync with the cell's native selection policy. */
+function toCellInteraction({ role, selectable, userSelect, cursor }: CellProps) {
+  const cursorFill = cursor?.current ? (cursor.fill ?? Color.ruby(0.2)) : undefined;
+  const keySelection = Is.bool(selectable) ? (selectable ? 'text' : 'none') : undefined;
+  const policy = role === 'val' ? userSelect : keySelection;
+  const nativeSelection = policy === 'text' || policy === 'all';
+  const selection = nativeSelection ? policy : keySelection;
+
+  // React serializes the prefixed property needed for native selection in WebKit.
+  const style = cursorFill || selection
+    ? css({ backgroundColor: cursorFill, userSelect: selection, WebkitUserSelect: selection }).style
+    : undefined;
+  const attrs = {
+    [DataAttr.selectableCell]: nativeSelection ? role : undefined,
+    [DataAttr.cellCurrent]: cursor?.current ? 'true' : undefined,
+    style,
+  };
+  return { cursorFill, attrs };
+}
 
 /** Install a native title for clipped text without taking ownership of an existing title. */
 function useOverflowHint(text: string | undefined) {

@@ -1,4 +1,4 @@
-import React from 'react';
+import { useState } from 'react';
 
 import {
   act,
@@ -8,622 +8,364 @@ import {
   DomMock,
   expect,
   it,
-  Schedule,
   type t,
   TestReact,
-  UserAgent,
+  within,
 } from '../../../-test.ts';
+import { CssVar, DataAttr, Is, Style } from '../common.ts';
+import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
   currentCells,
   currentSelector,
   entryChange,
   firstBoundary,
-  firstChild,
+  focusRoot,
   navigationChange,
   row,
-  selectElement,
   target,
   visibleBackground,
 } from './u.fixture.cursor.ts';
-import { keydown } from './u.fixture.keyboard.ts';
-import { CssVar, DataAttr, Style } from '../common.ts';
-import { KeyValue } from '../mod.ts';
-
-const items: t.KeyValue.Item[] = [
-  { k: 'Not addressable' },
-  {
-    id: 'group',
-    kind: 'group',
-    items: [
-      row('bravo.one'),
-      {
-        id: 'group.two',
-        kind: 'group',
-        items: [row('two.a'), row('two.b')],
-      },
-    ],
-  },
-  row('charlie'),
-];
+import { commandKey, keydown, nonCommandKey } from './u.fixture.keyboard.ts';
 
 describe('KeyValue.UI: cursor navigation', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  describe('shared cursor focus', () => {
-    for (const mode of ['static', 'reorder'] as const) {
-      it(`keeps the root outline when the current row belongs to another table (${mode})`, async () => {
-        const changes: t.KeyValue.Cursor.Change[] = [];
-        const cursor: t.KeyValue.Cursor.Props = {
-          model: { current: target('status') },
-          arrival: false,
-          onChange: (e) => changes.push(e),
-        };
-        const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
-        const res = await TestReact.render(
-          <>
-            <KeyValue.UI
-              items={[{ ...row('name'), v: <KeyValue.ActionButton label='Save' /> }]}
-              cursor={cursor}
-              reorder={reorder}
-            />
-            <KeyValue.UI items={[row('status')]} cursor={cursor} reorder={reorder} />
-          </>,
-          { strict: false },
-        );
-        try {
-          const first = firstChild(res.container);
-          const second = first.nextElementSibling as HTMLElement;
-          const action = selectElement(first, '[role="button"]');
-          expect(first.tabIndex).to.eql(0);
-          expect(second.tabIndex).to.eql(0);
-          act(() => first.focus());
-          expect(document.activeElement).to.equal(first);
-          expect(first.querySelector(currentSelector)).to.eql(null);
-          expect(hasSettledFocusOutline(first)).to.eql(true);
-
-          act(() => action.focus());
-          expect(document.activeElement).to.equal(action);
-          expect(hasSettledFocusOutline(action)).to.eql(true);
-
-          act(() => second.focus());
-          expect(document.activeElement).to.equal(second);
-          expect(currentBoundary(second).textContent).to.include('status');
-          expect(hasSettledFocusOutline(second)).to.eql(false);
-          expect(changes).to.eql([]);
-        } finally {
-          act(() => res.dispose());
-          await Schedule.micro();
-        }
-      });
-    }
-  });
-
-  describe('entry and sibling movement', () => {
-    for (const mode of ['static', 'reorder'] as const) {
-      it(`browses from a focused root before and after the host clears the cursor (${mode})`, async () => {
-        const changes: t.KeyValue.Cursor.Change[] = [];
-        const rows = [{ k: 'no ID' }, row('alpha'), row('bravo'), { k: 'no ID here either' }];
-        const reorder = mode === 'reorder'
-          ? { getItemId: (_item: t.KeyValue.Item, index: number) => String(index), onChange() {} }
-          : undefined;
-        let clear: () => void = () => undefined;
-        const Probe = () => {
-          const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-          clear = () => setModel({});
-          return (
-            <KeyValue.UI
-              items={rows}
-              reorder={reorder}
-              cursor={{
-                model,
-                onChange(e) {
-                  changes.push(e);
-                  setModel(e.next);
-                },
-              }}
-            />
-          );
-        };
-        const res = await TestReact.render(<Probe />, { strict: false });
-        const root = firstChild(res.container);
-        act(() => root.focus());
-        expect(changes).to.eql([]);
-        expect(root.querySelector(currentSelector)).to.eql(null);
-        expect(hasSettledFocusOutline(root)).to.eql(true);
-
-        expect(keydown(root, 'ArrowDown').defaultPrevented).to.eql(true);
-        expect(navigationChange(changes[0]).next.current).to.eql(target('alpha'));
-        expect(hasSettledFocusOutline(root)).to.eql(false);
-        expect(visibleBackground(currentBoundary(root))).to.eql(true);
-
-        act(clear);
-        expect(document.activeElement).to.equal(root);
-        expect(root.querySelector(currentSelector)).to.eql(null);
-        expect(hasSettledFocusOutline(root)).to.eql(true);
-        expect(keydown(root, 'ArrowUp').defaultPrevented).to.eql(true);
-        expect(navigationChange(changes[1]).previous.current).to.eql(undefined);
-        expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
-
-        act(() => res.dispose());
-        await Schedule.micro();
-      });
-    }
-
-    it('empty cursor → consumes only entry keys on a focused root with a target', async () => {
+  for (const mode of ['static', 'reorder'] as const) {
+    it(`${mode}: keeps the root outline when the current row belongs to another table`, async () => {
       const changes: t.KeyValue.Cursor.Change[] = [];
-      const cursor = { onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e) };
-      const rows = [{ ...row('alpha'), v: <button type='button'>action</button> }];
-      const res = await TestReact.render(
+      const cursor: t.KeyValue.Cursor.Props = {
+        model: { current: target('status') },
+        arrival: false,
+        onChange: (e) => changes.push(e),
+      };
+      const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
+      using view = await TestReact.render(
         <>
-          <KeyValue.UI items={rows} cursor={{ ...cursor, entry: false }} />
-          <KeyValue.UI items={[{ k: 'no ID' }]} cursor={cursor} />
-          <KeyValue.UI items={rows} cursor={cursor} />
+          <KeyValue.UI
+            items={[{ ...row('name'), v: <KeyValue.ActionButton label='Save' /> }]}
+            cursor={cursor}
+            reorder={reorder}
+          />
+          <KeyValue.UI items={[row('status')]} cursor={cursor} reorder={reorder} />
         </>,
-        { strict: false },
       );
-      const [disabled, noTarget, enabled] = Array.from(res.container.children) as HTMLElement[];
-      const button = enabled.querySelector('button') as HTMLButtonElement;
-      expect(keydown(enabled, 'ArrowDown').defaultPrevented).to.eql(false); // Not focused yet.
-      expect(keydown(enabled, 'Enter').defaultPrevented).to.eql(false);
-      for (const el of [disabled, noTarget, button]) {
-        act(() => el.focus());
-        expect(keydown(el, 'ArrowDown').defaultPrevented).to.eql(false);
-        expect(keydown(el, 'Enter').defaultPrevented).to.eql(false);
-      }
-      act(() => enabled.focus());
-      expect(keydown(enabled, 'Enter', { shiftKey: true }).defaultPrevented).to.eql(false);
-      expect(keydown(enabled, 'Home').defaultPrevented).to.eql(false);
-      expect(keydown(enabled, 'ArrowDown', { altKey: true }).defaultPrevented).to.eql(false);
-      expect(keydown(enabled, 'Tab').defaultPrevented).to.eql(false);
-      expect(keydown(enabled, 'Tab', { shiftKey: true }).defaultPrevented).to.eql(false);
-      expect(changes).to.eql([]);
+      const first = focusRoot(view.container);
+      const second = first.nextElementSibling as HTMLElement;
+      const action = within(first).getByRole('button', { name: 'Save' });
+      expect([first.tabIndex, second.tabIndex]).to.eql([0, 0]);
+      expect(document.activeElement).to.equal(first);
+      expect(first.querySelector(currentSelector)).to.equal(null);
+      expect(settledOutlineColor(first)).to.be.ok.and.not.equal('transparent');
 
-      act(() => res.dispose());
-      await Schedule.micro();
+      act(() => action.focus());
+      expect(document.activeElement).to.equal(action);
+      expect(settledOutlineColor(action, '--sys-button-focus-rest')).to.be.ok.and.not.equal(
+        'transparent',
+      );
+
+      act(() => second.focus());
+      expect(document.activeElement).to.equal(second);
+      expect(currentBoundary(second).textContent).to.include('status');
+      expect(settledOutlineColor(second)).to.equal('transparent');
+      expect(changes).to.be.empty;
     });
 
-    it('focuses the navigation root on row entry and navigates from keyboard input', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
+    it(`${mode}: browses from a focused root before and after the host clears the cursor`, async () => {
+      const { Table, changes, clear } = controlledCursor({
+        items: [{ k: 'no ID' }, row('alpha'), row('bravo'), { k: 'no ID here either' }],
+        reorder: mode === 'reorder'
+          ? { getItemId: (_item, index) => String(index), onChange() {} }
+          : undefined,
+      });
+      using view = await TestReact.render(<Table />);
+      const root = focusRoot(view.container);
+      expect(changes).to.be.empty;
+      expect(root.querySelector(currentSelector)).to.equal(null);
+      expect(settledOutlineColor(root)).to.be.ok.and.not.equal('transparent');
 
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-        return (
-          <KeyValue.UI
-            items={[row('alpha'), row('bravo')]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
+      expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
+      expect(navigationChange(changes[0]).next.current).to.eql(target('alpha'));
+      expect(settledOutlineColor(root)).to.equal('transparent');
+      expect(visibleBackground(currentBoundary(root))).to.be.true;
 
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-      act(() => DomMock.Mouse.click(firstBoundary(res.container), { altKey: true }));
-      await Schedule.micro();
-
+      clear();
       expect(document.activeElement).to.equal(root);
-
-      const event = keydown(root, 'ArrowDown');
-      await Schedule.micro();
-
-      expect(event.defaultPrevented).to.eql(true);
-      expect(changes.map((e) => e.reason)).to.eql(['cursor:entry', 'cursor:navigation']);
-      expect(entryChange(changes[0]).next.current?.path).to.eql(['alpha']);
-      expect(navigationChange(changes[1]).next.current?.path).to.eql(['bravo']);
-
-      act(() => res.dispose());
-      await Schedule.micro();
+      expect(root.querySelector(currentSelector)).to.equal(null);
+      expect(settledOutlineColor(root)).to.be.ok.and.not.equal('transparent');
+      expect(keydown(root, 'ArrowUp').defaultPrevented).to.be.true;
+      const change = navigationChange(changes[1]);
+      expect(change.previous.current).to.be.undefined;
+      expect(change.next.current).to.eql(target('bravo'));
     });
+  }
+
+  it('empty cursor → consumes only entry keys on a focused root with a target', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const cursor = { onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e) };
+    const items = [{ ...row('alpha'), v: <button type='button'>action</button> }];
+    using view = await TestReact.render(
+      <>
+        <KeyValue.UI items={items} cursor={{ ...cursor, entry: false }} />
+        <KeyValue.UI items={[{ k: 'no ID' }]} cursor={cursor} />
+        <KeyValue.UI items={items} cursor={cursor} />
+      </>,
+    );
+    const [disabled, noTarget, enabled] = Array.from(view.container.children) as HTMLElement[];
+    const button = within(enabled).getByRole('button');
+    expect(keydown(enabled, 'ArrowDown').defaultPrevented).to.be.false; // Not focused yet.
+    expect(keydown(enabled, 'Enter').defaultPrevented).to.be.false;
+    for (const el of [disabled, noTarget, button]) {
+      act(() => el.focus());
+      expect(keydown(el, 'ArrowDown').defaultPrevented).to.be.false;
+      expect(keydown(el, 'Enter').defaultPrevented).to.be.false;
+    }
+    act(() => enabled.focus());
+    expect(keydown(enabled, 'Enter', { shiftKey: true }).defaultPrevented).to.be.false;
+    expect(keydown(enabled, 'Home').defaultPrevented).to.be.false;
+    expect(keydown(enabled, 'ArrowDown', { altKey: true }).defaultPrevented).to.be.false;
+    expect(keydown(enabled, 'Tab').defaultPrevented).to.be.false;
+    expect(keydown(enabled, 'Tab', { shiftKey: true }).defaultPrevented).to.be.false;
+    expect(changes).to.be.empty;
   });
 
-  describe('key/value lanes', () => {
-    it('vertical navigation from either lane → adjacent row without a lane', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
-
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({
-          current: target('alpha'),
-        });
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={[row('alpha'), row('bravo')]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
-
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-
-      const plainLaneEvent = keydown(root, 'ArrowLeft');
-      await Schedule.micro();
-      expect(plainLaneEvent.defaultPrevented).to.eql(false);
-      expect(current).to.eql({ path: ['alpha'] });
-
-      keydown(root, 'ArrowLeft', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['alpha'], part: 'key' });
-      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('key');
-
-      keydown(root, 'ArrowRight', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['alpha'], part: 'value' });
-      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('value');
-
-      keydown(root, 'ArrowDown');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['bravo'] });
-
-      keydown(root, 'ArrowLeft', { altKey: true });
-      expect(current).to.eql({ path: ['bravo'], part: 'key' });
-      keydown(root, 'ArrowUp');
-      expect(current).to.eql({ path: ['alpha'] });
-      expect(currentBoundary(root).hasAttribute(DataAttr.currentPart)).to.eql(false);
-
-      expect(changes.map((e) => navigationChange(e).command.name)).to.eql([
-        'cursor:left',
-        'cursor:right',
-        'cursor:next',
-        'cursor:left',
-        'cursor:previous',
-      ]);
-
-      act(() => res.dispose());
-      await Schedule.micro();
-    });
-
-    it('enters value lane from focused root with Option+ArrowRight, then moves lanes with Option+ArrowLeft', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
-
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={[row('alpha'), row('bravo')]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
-
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-      act(() => root.focus());
-
-      const entryEvent = keydown(root, 'ArrowRight', { altKey: true });
-      await Schedule.micro();
-      expect(entryEvent.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['alpha'], part: 'value' });
-      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('value');
-      expect(currentCells(res.container).value.getAttribute(DataAttr.cellCurrent)).to.eql('true');
-      expect(currentCells(res.container).key.getAttribute(DataAttr.cellCurrent)).to.eql(null);
-      expect(visibleBackground(currentCells(res.container).value)).to.eql(true);
-
-      const laneEvent = keydown(root, 'ArrowLeft', { altKey: true });
-      await Schedule.micro();
-      expect(laneEvent.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['alpha'], part: 'key' });
-      expect(currentBoundary(res.container).getAttribute(DataAttr.currentPart)).to.eql('key');
-      expect(currentCells(res.container).key.getAttribute(DataAttr.cellCurrent)).to.eql('true');
-      expect(currentCells(res.container).value.getAttribute(DataAttr.cellCurrent)).to.eql(null);
-      expect(visibleBackground(currentCells(res.container).key)).to.eql(true);
-
-      expect(entryChange(changes[0]).entry).to.eql('option-arrow-right');
-      expect(navigationChange(changes[1]).command.name).to.eql('cursor:left');
-
-      act(() => res.dispose());
-      await Schedule.micro();
-    });
+  it('Option-click → focuses the root, then ArrowDown moves to the next row', async () => {
+    const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')] });
+    using view = await TestReact.render(<Table />);
+    const root = view.container.firstElementChild as HTMLElement;
+    act(() => DomMock.Mouse.click(firstBoundary(root), { altKey: true }));
+    expect(document.activeElement).to.equal(root);
+    expect(entryChange(changes[0]).next.current).to.eql(target('alpha'));
+    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
+    expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
   });
 
-  describe('block edges', () => {
-    it('moves by hr-delimited block edges from keyboard input', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
-
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({
-          current: KeyValue.Cursor.target(['alpha'], 'value'),
-        });
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={[
-              row('alpha'),
-              { kind: 'hr' },
-              row('bravo'),
-              row('charlie'),
-              { kind: 'hr' },
-              { id: 'title', kind: 'title', v: 'Title' },
-              row('delta'),
-            ]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
-
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-
-      const blockDown = keydown(root, 'ArrowDown', { altKey: true });
-      await Schedule.micro();
-      expect(blockDown.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['bravo'] });
-
-      const plainDown = keydown(root, 'ArrowDown');
-      await Schedule.micro();
-      expect(plainDown.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['charlie'] });
-
-      keydown(root, 'ArrowDown', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['title'] });
-
-      keydown(root, 'ArrowUp', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['charlie'] });
-
-      keydown(root, 'ArrowUp', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['bravo'] });
-
-      expect(changes.map((e) => navigationChange(e).command.name)).to.eql([
-        'cursor:next-block',
-        'cursor:next',
-        'cursor:next-block',
-        'cursor:previous-block',
-        'cursor:previous-block',
-      ]);
-
-      act(() => res.dispose());
-      await Schedule.micro();
+  it('vertical navigation from either lane → adjacent row without a lane', async () => {
+    const { Table, changes } = controlledCursor({
+      items: [row('alpha'), row('bravo')],
+      current: target('alpha'),
     });
+    using view = await TestReact.render(<Table />);
+    const root = focusRoot(view.container);
+    const option = { altKey: true };
+    expect(keydown(root, 'ArrowLeft').defaultPrevented).to.be.false;
+    expect(changes).to.be.empty;
+
+    keydown(root, 'ArrowLeft', option);
+    expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal('key');
+    keydown(root, 'ArrowRight', option);
+    expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal('value');
+    keydown(root, 'ArrowDown');
+    keydown(root, 'ArrowLeft', option);
+    keydown(root, 'ArrowUp');
+    expect(currentBoundary(root).hasAttribute(DataAttr.currentPart)).to.be.false;
+
+    expect(navigation(changes)).to.eql([
+      ['cursor:left', { path: ['alpha'], part: 'key' }],
+      ['cursor:right', { path: ['alpha'], part: 'value' }],
+      ['cursor:next', target('bravo')],
+      ['cursor:left', { path: ['bravo'], part: 'key' }],
+      ['cursor:previous', target('alpha')],
+    ]);
   });
 
-  describe('whole-set edges', () => {
-    it('moves to current-scope top and bottom with Home/End and platform command arrows', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
+  it('Option+ArrowRight enters the value lane → Option+ArrowLeft moves to the key lane', async () => {
+    const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')] });
+    using view = await TestReact.render(<Table />);
+    const root = focusRoot(view.container);
+    const option = { altKey: true };
 
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({
-          current: KeyValue.Cursor.target(['bravo'], 'value'),
-        });
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={[
-              row('alpha'),
-              row('bravo'),
-              { kind: 'hr' },
-              { id: 'group', kind: 'group', items: [row('one'), row('two')] },
-              row('charlie'),
-            ]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
+    expect(keydown(root, 'ArrowRight', option).defaultPrevented).to.be.true;
+    const entry = entryChange(changes[0]);
+    expect(entry.entry).to.equal('option-arrow-right');
+    expect(entry.next.current).to.eql({ path: ['alpha'], part: 'value' });
+    expectCurrentLane(root, 'value');
 
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-      const command = commandKey();
-
-      const bottom = keydown(root, 'ArrowDown', command);
-      await Schedule.micro();
-      expect(bottom.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['charlie'] });
-
-      const home = keydown(root, 'Home');
-      await Schedule.micro();
-      expect(home.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['alpha'] });
-
-      const end = keydown(root, 'End');
-      await Schedule.micro();
-      expect(end.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['charlie'] });
-
-      const top = keydown(root, 'ArrowUp', command);
-      await Schedule.micro();
-      expect(top.defaultPrevented).to.eql(true);
-      expect(current).to.eql({ path: ['alpha'] });
-
-      keydown(root, 'ArrowDown');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['bravo'] });
-
-      keydown(root, 'ArrowDown', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group'] });
-
-      keydown(root, 'Enter');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'one'] });
-
-      keydown(root, 'ArrowDown', command);
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'two'] });
-
-      const beforeWrongPlatformModifier = changes.length;
-      const wrongPlatformModifier = keydown(root, 'ArrowDown', nonCommandKey());
-      await Schedule.micro();
-      expect(wrongPlatformModifier.defaultPrevented).to.eql(false);
-      expect(changes.length).to.eql(beforeWrongPlatformModifier);
-
-      expect(changes.map((e) => navigationChange(e).command.name)).to.eql([
-        'cursor:last',
-        'cursor:first',
-        'cursor:last',
-        'cursor:first',
-        'cursor:next',
-        'cursor:next-block',
-        'cursor:enter',
-        'cursor:last',
-      ]);
-
-      act(() => res.dispose());
-      await Schedule.micro();
-    });
+    expect(keydown(root, 'ArrowLeft', option).defaultPrevented).to.be.true;
+    const move = navigationChange(changes[1]);
+    expect(move.command.name).to.equal('cursor:left');
+    expect(move.next.current).to.eql({ path: ['alpha'], part: 'key' });
+    expectCurrentLane(root, 'key');
   });
 
-  describe('groups and scopes', () => {
-    it('selects the first addressable group on Enter, then enters and navigates its scope', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
-
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={items}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      };
-
-      const res = await TestReact.render(<Probe />, { strict: false });
-      const root = firstChild(res.container);
-      act(() => root.focus());
-      expect(keydown(root, 'Enter').defaultPrevented).to.eql(true);
-      expect(current).to.eql(target('group'));
-      expect(navigationChange(changes[0]).key).to.eql('Enter');
-
-      keydown(root, 'Enter');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'bravo.one'] });
-
-      keydown(root, 'ArrowRight', { altKey: true });
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'bravo.one'], part: 'value' });
-
-      keydown(root, 'Escape');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'bravo.one'] });
-
-      keydown(root, 'ArrowDown');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'group.two'] });
-
-      keydown(root, 'Enter');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'group.two', 'two.a'] });
-
-      keydown(root, 'Escape');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group', 'group.two'] });
-
-      keydown(root, 'Escape');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['group'] });
-
-      keydown(root, 'ArrowDown');
-      await Schedule.micro();
-      expect(current).to.eql({ path: ['charlie'] });
-
-      keydown(root, 'Escape');
-      await Schedule.micro();
-      expect(current).to.eql(undefined);
-
-      expect(changes.map((e) => navigationChange(e).command.name)).to.eql([
-        'cursor:first',
-        'cursor:enter',
-        'cursor:right',
-        'cursor:exit',
-        'cursor:next',
-        'cursor:enter',
-        'cursor:exit',
-        'cursor:exit',
-        'cursor:next',
-        'cursor:exit',
-      ]);
-
-      act(() => res.dispose());
-      await Schedule.micro();
+  it('Option+ArrowUp/Down moves by hr-delimited blocks', async () => {
+    const { Table, changes } = controlledCursor({
+      items: [
+        row('alpha'),
+        { kind: 'hr' },
+        row('bravo'),
+        row('charlie'),
+        { kind: 'hr' },
+        { id: 'title', kind: 'title', v: 'Title' },
+        row('delta'),
+      ],
+      current: KeyValue.Cursor.target(['alpha'], 'value'),
     });
+    using view = await TestReact.render(<Table />);
+    const root = focusRoot(view.container);
+    const option = { altKey: true };
+    expect(keydown(root, 'ArrowDown', option).defaultPrevented).to.be.true;
+    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
+    keydown(root, 'ArrowDown', option);
+    keydown(root, 'ArrowUp', option);
+    keydown(root, 'ArrowUp', option);
+
+    expect(navigation(changes)).to.eql([
+      ['cursor:next-block', target('bravo')],
+      ['cursor:next', target('charlie')],
+      ['cursor:next-block', target('title')],
+      ['cursor:previous-block', target('charlie')],
+      ['cursor:previous-block', target('bravo')],
+    ]);
   });
 
-  describe('guards', () => {
-    it('can disable keyboard navigation while keeping cursor entry separate', async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      const res = await TestReact.render(
-        <KeyValue.UI
-          items={[row('alpha'), row('bravo')]}
-          cursor={{
-            model: { current: target('alpha') },
-            navigation: false,
-            onChange: (e) => changes.push(e),
-          }}
-        />,
-        { strict: false },
-      );
-      const root = firstChild(res.container);
-      const event = keydown(root, 'ArrowDown');
-
-      expect(root.tabIndex).to.eql(-1);
-      expect(event.defaultPrevented).to.eql(false);
-      expect(changes.length).to.eql(0);
-
-      act(() => res.dispose());
-      await Schedule.micro();
+  it('Home/End and platform command arrows move to the edges of the current scope', async () => {
+    const { Table, changes } = controlledCursor({
+      items: [
+        row('alpha'),
+        row('bravo'),
+        { kind: 'hr' },
+        { id: 'group', kind: 'group', items: [row('one'), row('two')] },
+        row('charlie'),
+      ],
+      current: KeyValue.Cursor.target(['bravo'], 'value'),
     });
+    using view = await TestReact.render(<Table />);
+    const root = focusRoot(view.container);
+    const command = commandKey();
+    expect(keydown(root, 'ArrowDown', command).defaultPrevented).to.be.true;
+    expect(keydown(root, 'Home').defaultPrevented).to.be.true;
+    expect(keydown(root, 'End').defaultPrevented).to.be.true;
+    expect(keydown(root, 'ArrowUp', command).defaultPrevented).to.be.true;
+    keydown(root, 'ArrowDown');
+    keydown(root, 'ArrowDown', { altKey: true });
+    keydown(root, 'Enter');
+    keydown(root, 'ArrowDown', command);
+    expect(keydown(root, 'ArrowDown', nonCommandKey()).defaultPrevented).to.be.false;
+
+    expect(navigation(changes)).to.eql([
+      ['cursor:last', target('charlie')],
+      ['cursor:first', target('alpha')],
+      ['cursor:last', target('charlie')],
+      ['cursor:first', target('alpha')],
+      ['cursor:next', target('bravo')],
+      ['cursor:next-block', target('group')],
+      ['cursor:enter', target('group', 'one')],
+      ['cursor:last', target('group', 'two')],
+    ]);
+  });
+
+  it('Enter descends through groups → Escape exits the lane, then each scope', async () => {
+    const { Table, changes } = controlledCursor({
+      items: [
+        { k: 'Not addressable' },
+        {
+          id: 'group',
+          kind: 'group',
+          items: [
+            row('bravo.one'),
+            { id: 'group.two', kind: 'group', items: [row('two.a'), row('two.b')] },
+          ],
+        },
+        row('charlie'),
+      ],
+    });
+    using view = await TestReact.render(<Table />);
+    const root = focusRoot(view.container);
+    expect(keydown(root, 'Enter').defaultPrevented).to.be.true;
+    expect(navigationChange(changes[0]).key).to.equal('Enter');
+    keydown(root, 'Enter');
+    keydown(root, 'ArrowRight', { altKey: true });
+    keydown(root, 'Escape');
+    keydown(root, 'ArrowDown');
+    keydown(root, 'Enter');
+    keydown(root, 'Escape');
+    keydown(root, 'Escape');
+    keydown(root, 'ArrowDown');
+    keydown(root, 'Escape');
+
+    expect(navigation(changes)).to.eql([
+      ['cursor:first', target('group')],
+      ['cursor:enter', target('group', 'bravo.one')],
+      ['cursor:right', { path: ['group', 'bravo.one'], part: 'value' }],
+      ['cursor:exit', target('group', 'bravo.one')],
+      ['cursor:next', target('group', 'group.two')],
+      ['cursor:enter', target('group', 'group.two', 'two.a')],
+      ['cursor:exit', target('group', 'group.two')],
+      ['cursor:exit', target('group')],
+      ['cursor:next', target('charlie')],
+      ['cursor:exit', undefined],
+    ]);
+    expect(root.querySelector(currentSelector)).to.equal(null);
+  });
+
+  it('disabled keyboard navigation → no root tab stop or arrow handling', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    using view = await TestReact.render(
+      <KeyValue.UI
+        items={[row('alpha'), row('bravo')]}
+        cursor={{
+          model: { current: target('alpha') },
+          navigation: false,
+          onChange: (e) => changes.push(e),
+        }}
+      />,
+    );
+    const root = view.container.firstElementChild as HTMLElement;
+    expect(root.tabIndex).to.equal(-1);
+    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.false;
+    expect(changes).to.be.empty;
   });
 });
 
-/** Check the settled recipe, not mock matching of :focus-visible or browser paint. */
-function hasSettledFocusOutline(root: HTMLElement) {
-  const selector = `.${root.className}`;
+function controlledCursor(
+  args: Pick<t.KeyValue.Props, 'items' | 'reorder'> & { current?: t.KeyValue.Cursor.Target },
+) {
+  const { items, reorder, current } = args;
+  const changes: t.KeyValue.Cursor.Change[] = [];
+  let clear!: () => void;
+  function Table() {
+    const [model, setModel] = useState<t.KeyValue.Cursor.Model>({ current });
+    clear = () => setModel({});
+    return (
+      <KeyValue.UI
+        items={items}
+        reorder={reorder}
+        cursor={{
+          model,
+          onChange(e) {
+            changes.push(e);
+            setModel(e.next);
+          },
+        }}
+      />
+    );
+  }
+  return { Table, changes, clear: () => act(clear) };
+}
+
+function navigation(changes: readonly t.KeyValue.Cursor.Change[]) {
+  return changes.map((change) => {
+    const { command, next } = navigationChange(change);
+    return [command.name, next.current];
+  });
+}
+
+function expectCurrentLane(root: HTMLElement, lane: t.KeyValue.Cursor.Part) {
+  const cells = currentCells(root);
+  const other = lane === 'key' ? 'value' : 'key';
+  expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal(lane);
+  expect(cells[lane].getAttribute(DataAttr.cellCurrent)).to.equal('true');
+  expect(cells[other].hasAttribute(DataAttr.cellCurrent)).to.be.false;
+  expect(visibleBackground(cells[lane])).to.be.true;
+}
+
+/** Read the settled declarations, not mock matching of :focus-visible or browser paint. */
+function settledOutlineColor(el: HTMLElement, restVar: `--${string}` = CssVar.focusRest) {
+  const selector = `.${el.className}`;
   const rules = Style.Dom.stylesheet().rules.items;
   const style = (selector: string) =>
     rules.find((e) => e.selector === selector && !e.rule.startsWith('@media'))?.style;
   const outline = style(`${selector}:focus-visible`)?.outline;
-  const rest = style(selector)?.[CssVar.focusRest];
-  return !!outline && outline !== 'none' && rest !== 'transparent';
-}
-
-function commandKey(): KeyboardEventInit {
-  return UserAgent.current.is.apple ? { metaKey: true } : { ctrlKey: true };
-}
-
-function nonCommandKey(): KeyboardEventInit {
-  return UserAgent.current.is.apple ? { ctrlKey: true } : { metaKey: true };
+  if (Is.str(outline) && outline.includes(`var(${restVar})`)) return style(selector)?.[restVar];
 }

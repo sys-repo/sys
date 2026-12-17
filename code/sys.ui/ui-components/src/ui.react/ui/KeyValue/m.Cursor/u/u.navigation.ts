@@ -1,5 +1,6 @@
 import type React from 'react';
 import { DataAttr, type t } from '../../common.ts';
+import { copyCurrentRow } from './u.copy.ts';
 import {
   navigationMode,
   toKeyboardEntryChange,
@@ -12,6 +13,7 @@ export type Handler = React.KeyboardEventHandler<HTMLElement>;
 export type HandlerArgs = {
   readonly items: t.KeyValue.Item[];
   readonly cursor?: t.KeyValue.Cursor.Props;
+  readonly enabled: boolean;
 };
 
 export type RootProps = {
@@ -25,15 +27,17 @@ export type CursorRootArgs = {
   readonly cursor: t.KeyValue.Cursor.Props;
 };
 
-/** Convert controlled KeyValue cursor props into a root keyboard navigation handler. */
-export function toNavigationHandler(args: HandlerArgs): Handler | undefined {
-  const { cursor, items } = args;
+/** Handle cursor navigation and Copy at the keyboard-enabled root. */
+export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
+  const { cursor, items, enabled } = args;
   if (!cursor || cursor.enabled === false) return undefined;
   if (!navigationMode(cursor.navigation)) return undefined;
   if (!cursor.onChange) return undefined;
 
   return (event) => {
     const model = cursor.model ?? {};
+    if (enabled && copyCurrentRow(event, items, model.current)) return;
+
     const entry = toKeyboardEntryChange({ event, entry: cursor.entry, model, items });
     if (entry) {
       event.preventDefault();

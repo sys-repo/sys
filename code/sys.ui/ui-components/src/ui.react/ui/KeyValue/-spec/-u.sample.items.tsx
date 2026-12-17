@@ -1,5 +1,4 @@
 import { KeyValue } from '../mod.ts';
-import { Foo } from './-ui.Foo.tsx';
 import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
 
 export type SampleKind =
@@ -170,8 +169,8 @@ function comprehensive(): t.KeyValue.Item[] {
 
     { kind: 'spacer', size: 8 },
 
-    { kind: 'title', v: <Foo />, x: -15, y: [20, 8] },
-    { k: 'boolean', v: true ? 'true' : 'false', mono: true, divider: 'bottom' },
+    { kind: 'title', v: <Foo hangIcon />, y: [20, 8] },
+    { k: 'boolean', v: 'true', mono, divider: 'bottom' },
     { k: 'truncate', v: 'Yes', mono, divider: { edge: 'bottom', dash: [3, 2] } },
     { k: 'columns.gap', v: '12 px', mono },
 
@@ -193,6 +192,18 @@ function comprehensive(): t.KeyValue.Item[] {
     { kind: 'hr' },
     { k: 'action', v: <KeyValue.ActionButton label='Save' onClick={() => logAction('save')} /> },
   ];
+}
+
+function Foo({ hangIcon }: { hangIcon?: boolean }) {
+  const grid = css({ display: 'grid', gridTemplateColumns: hangIcon ? '0 auto' : 'auto auto' });
+  const label = css({ backgroundColor: Color.ruby(0.1) });
+  const icon = css(label, { justifySelf: 'end', paddingInlineEnd: '3px' });
+  return (
+    <div className={grid.class}>
+      <span className={icon.class}>🐷</span>
+      <span className={label.class}>Foo</span>
+    </div>
+  );
 }
 
 function actionButtons(): t.KeyValue.Item[] {
@@ -253,13 +264,13 @@ function recursive(): t.KeyValue.Item[] {
         {
           id: 'compound.nested-1',
           kind: 'row',
-          k: <span className={Styles.nestedKey.class}>{'nested row 1'}</span>,
+          k: <span className={Styles.nestedKey.class}>nested row 1</span>,
           v: 'right flush',
         },
         {
           id: 'compound.nested-2',
           kind: 'row',
-          k: <span className={Styles.nestedKey.class}>{'nested row 2'}</span>,
+          k: <span className={Styles.nestedKey.class}>nested row 2</span>,
           v: 'right flush',
         },
       ],

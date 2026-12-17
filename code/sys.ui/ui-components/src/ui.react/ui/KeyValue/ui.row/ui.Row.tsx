@@ -1,24 +1,28 @@
-import React from 'react';
-
-import { type t } from '../common.ts';
+import type React from 'react';
+import type { t } from '../common.ts';
 import { toLayout } from '../u/mod.ts';
+import { RowCopy } from './ui.Row.Copy.tsx';
 import { RowSpaced } from './ui.Row.Spaced.tsx';
 import { RowTable } from './ui.Row.Table.tsx';
-import { type CursorRender } from './u.cursor.ts';
+import type { CursorRender } from './u.cursor.ts';
 
 type P = t.KeyValue.ItemProps & {
   readonly cursor?: CursorRender;
 };
 
 export const Row: React.FC<P> = (props) => {
-  const { item } = props;
+  const { item, enabled, theme, size } = props;
   if (item.kind != null && item.kind !== 'row') return null;
 
   const layout = toLayout(props.layout);
-  const row = item as t.KeyValue.Item.Row;
+  const cells = layout.kind === 'table'
+    ? <RowTable {...props} layout={layout} item={item} />
+    : <RowSpaced {...props} layout={layout} item={item} />;
 
-  if (layout.kind === 'table') return <RowTable {...props} layout={layout} item={row} />;
-  if (layout.kind === 'spaced') return <RowSpaced {...props} layout={layout} item={row} />;
-
-  return null;
+  return (
+    <>
+      {cells}
+      {item.copy && <RowCopy copy={item.copy} enabled={enabled} theme={theme} size={size} />}
+    </>
+  );
 };

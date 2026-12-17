@@ -1,4 +1,3 @@
-import { KeyValue } from '../mod.ts';
 import { Color, css, D, Dev, LocalStorage, Obj, Signal, Spec, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
 import { CursorDebug } from './mod.ts';
@@ -19,7 +18,6 @@ type DebugStorage = Pick<P, 'theme' | 'debug' | 'size' | 'mono' | 'truncate' | '
 };
 
 const STORAGE_KEY = `dev:${D.displayName}`;
-const noCopyResult = 'No copy yet';
 const DEFAULTS: DebugStorage = {
   theme: 'Dark',
   debug: false,
@@ -121,15 +119,19 @@ export function createDebugSignals() {
   });
 
   const rowCopyDefaults = (): { model: t.KeyValue.Cursor.Model; drags: number } => ({
-    model: { current: KeyValue.Cursor.target(['state']) },
+    model: {},
     drags: 0,
+  });
+  const example = (label: string, size?: P['size']) => ({
+    label,
+    size,
+    state: s(rowCopyDefaults()),
   });
   const rowCopy = {
     showCopy: s(true),
     narrow: s(false),
     rtl: s(false),
-    result: s(noCopyResult),
-    examples: { Default: s(rowCopyDefaults()), Compact: s(rowCopyDefaults()) },
+    examples: [example('Medium', 'md'), example('Default'), example('Compact', 'xs')],
   };
   function listen() {
     Signal.listen({ props, rowCopy }, true);
@@ -138,9 +140,7 @@ export function createDebugSignals() {
     rowCopy.showCopy.value = true;
     rowCopy.narrow.value = false;
     rowCopy.rtl.value = false;
-    rowCopy.result.value = noCopyResult;
-    rowCopy.examples.Default.value = rowCopyDefaults();
-    rowCopy.examples.Compact.value = rowCopyDefaults();
+    for (const { state } of rowCopy.examples) state.value = rowCopyDefaults();
     Signal.walk(p, (e) => e.mutate(Obj.Path.get(DEFAULTS, e.path)));
     p.cursorModel.value = {};
     p.items.value = SAMPLE.items(DEFAULTS.sample);

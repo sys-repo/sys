@@ -3,7 +3,6 @@ import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
 import { type CursorRender, toCellCursor } from './u.cursor.ts';
-import { RowValue } from './ui.Row.Value.tsx';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Table;
@@ -47,7 +46,6 @@ export const RowTable: React.FC<P> = (props) => {
       alignSelf: layout.align ?? D.layout.table.align,
       Margin: [myT, mxR, myB, 0],
     }),
-    slot: css({ Margin: [myT, mxR, myB, 0] }),
   };
 
   const cell = {
@@ -74,17 +72,16 @@ export const RowTable: React.FC<P> = (props) => {
       >
         {item.k}
       </Cell>
-      <RowValue
+      <Cell
         {...cell}
-        copy={item.copy}
+        role='val'
         style={styles.val}
-        slotStyle={styles.slot}
         userSelect={item.userSelect}
         opacity={opacity.v}
         cursor={toCellCursor(cursorPart, 'value')}
       >
         {item.v}
-      </RowValue>
+      </Cell>
     </div>
   );
 };

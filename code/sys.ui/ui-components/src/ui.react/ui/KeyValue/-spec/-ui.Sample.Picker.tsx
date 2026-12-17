@@ -47,12 +47,11 @@ const rowDividersHelp = Str.dedent(`
 `);
 
 const rowCopyHelp = Str.dedent(`
-  The **Document** row shows a short sample ID. Its Copy button copies the full example.com URL
-  without opening the link or changing the current row. Copy on the **Reference** row gives you
-  the full sample text, even when only part fits on screen.
+  Click Copy beside **Document** for the full URL behind \`SAMPLE-001\`.
+  On **Reference**, Copy includes the text beyond the ellipsis.
 
-  Hover over the document ID and click its Copy icon, or Tab to **Copy document URL** and press Space.
-  Paste the result into **Paste to verify**.
+  With the table focused, ⌘C (Ctrl+C on Windows or Linux) does the same for the current row.
+  If you select text, the shortcut copies only your selection, even across rows.
 `);
 
 const helpBySample = new Map<SampleId, string>([

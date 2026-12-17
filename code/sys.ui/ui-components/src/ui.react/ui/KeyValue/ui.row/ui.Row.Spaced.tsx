@@ -3,7 +3,6 @@ import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
 import { type CursorRender, toCellCursor } from './u.cursor.ts';
-import { RowValue } from './ui.Row.Value.tsx';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Spaced;
@@ -35,7 +34,9 @@ export const RowSpaced: React.FC<P> = (props) => {
       color: theme.fg,
       fontFamily,
     }),
-    key: css({ gridArea: '1 / 1' }),
+    // Stretch can leave WebKit measuring a mounted key at its old font size.
+    // Let the key size to its text, bounded by the track for long labels.
+    key: css({ gridArea: '1 / 1', justifySelf: 'start', maxWidth: '100%' }),
     val: css({ gridArea: '1 / 2', textAlign: truncate ? 'right' : 'left' }),
   };
 
@@ -63,16 +64,16 @@ export const RowSpaced: React.FC<P> = (props) => {
       >
         {item.k}
       </Cell>
-      <RowValue
+      <Cell
         {...cell}
-        copy={item.copy}
+        role='val'
         style={styles.val}
         userSelect={item.userSelect}
         opacity={opacity.v}
         cursor={toCellCursor(cursorPart, 'value')}
       >
         {item.v}
-      </RowValue>
+      </Cell>
     </div>
   );
 };

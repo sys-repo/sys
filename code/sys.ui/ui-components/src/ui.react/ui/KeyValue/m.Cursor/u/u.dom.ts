@@ -1,4 +1,24 @@
-import { DataAttr, Dom } from '../../common.ts';
+import { DataAttr, Dom, Is } from '../../common.ts';
+
+/** Copy yields to any range. A click yields only when the range touches that item. */
+export function hasNativeSelection(element: Element, scope: 'document' | 'item') {
+  const doc = element.ownerDocument;
+  const tree = element.getRootNode();
+  if (tree !== doc && 'getSelection' in tree && Is.func(tree.getSelection)) {
+    if (matches(tree.getSelection())) return true;
+  }
+  return matches(doc.getSelection());
+
+  function matches(selection: Selection | null) {
+    if (!selection || selection.isCollapsed) return false;
+    if (scope === 'document') return true;
+    for (let i = 0; i < selection.rangeCount; i++) {
+      const range = selection.getRangeAt(i);
+      if (!range.collapsed && range.intersectsNode(element)) return true;
+    }
+    return false;
+  }
+}
 
 export function cursorRoot(host?: HTMLElement) {
   return host?.querySelector<HTMLElement>(`[${DataAttr.root}]`);

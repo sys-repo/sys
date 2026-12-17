@@ -16,11 +16,22 @@ import { row, target } from './u.fixture.cursor.ts';
 
 const noWrite = () => Promise.resolve();
 
-describe('KeyValue row Copy', () => {
+function mousePress(el: HTMLElement) {
+  const win = el.ownerDocument.defaultView!;
+  const init = { pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true };
+  const event = new win.PointerEvent('pointerdown', init);
+  act(() => {
+    el.dispatchEvent(event);
+    el.dispatchEvent(new win.PointerEvent('pointerup', init));
+  });
+  return event;
+}
+
+describe('KeyValue row layout and Copy', () => {
   DomMock.init({ beforeAll, afterAll });
 
   for (const kind of ['table', 'spaced'] as const) {
-    it(`${kind}: Copy owns its press in a reorderable row`, async () => {
+    it(`${kind}: Copy owns its press in a gutter outside the value`, async () => {
       const url = 'https://example.com/sample/document';
       const label = 'Copy document';
       const changes: t.KeyValue.Cursor.Change[] = [];
@@ -50,22 +61,89 @@ describe('KeyValue row Copy', () => {
       expect(link.getAttribute('href')).to.eql(url);
       expect(link.contains(copy)).to.be.false;
 
-      // Observe the native bubbling phase where a drag listener would see the press.
       const win = copy.ownerDocument.defaultView!;
-      const down = () => new win.Event('pointerdown', { bubbles: true, cancelable: true });
-      const presses: (EventTarget | null)[] = [];
-      view.container.addEventListener('pointerdown', (e) => presses.push(e.target));
+      const gutter = win.getComputedStyle(copy);
+      expect(gutter.position).to.eql('absolute');
+      expect(gutter.insetInlineStart).to.eql('100%');
+      expect(gutter.inlineSize).to.eql('20px');
+
       act(() => {
-        link.dispatchEvent(down());
-        expect(copy.dispatchEvent(down())).to.be.true;
         DomMock.Mouse.activate(copy);
         copy.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
       });
-      expect(presses).to.eql([link]);
       expect(copies).to.eql(1);
       expect(changes).to.eql([]);
     });
   }
+
+  it('spaced keys size to their content within the track', async () => {
+    using view = await TestReact.render(
+      <KeyValue.UI layout={{ kind: 'spaced' }} items={[{ k: 'Name', v: 'Sample' }]} />,
+    );
+    const key = within(view.container).getByText('Name');
+    // Check the sizing rule; the DOM mock does not calculate mounted widths.
+    const style = key.ownerDocument.defaultView!.getComputedStyle(key);
+    expect(style.justifySelf).to.eql('start');
+    expect(style.maxWidth).to.eql('100%');
+  });
+
+  it('reorder leaves pointer events on Copy and editable values available to the host', async () => {
+    const hostPresses: EventTarget[] = [];
+    let draftPresses = 0;
+    const v = <input aria-label='Draft' onPointerDown={() => draftPresses++} />;
+    const items: t.KeyValue.Item[] = [
+      { ...row('draft'), userSelect: 'text', v },
+      { ...row('sample'), copy: { 'aria-label': 'Copy sample', onCopy: noWrite } },
+    ];
+    using view = await TestReact.render(
+      <div onPointerDown={(e) => hostPresses.push(e.target)}>
+        <KeyValue.UI items={items} reorder={{ onChange() {} }} />
+      </div>,
+    );
+    const ui = within(view.container);
+    const input = ui.getByRole('textbox');
+    const copy = ui.getByRole('button', { name: 'Copy sample' });
+    expect(mousePress(input).defaultPrevented).to.be.false;
+    expect(mousePress(copy).defaultPrevented).to.be.false;
+    expect(draftPresses).to.eql(1);
+    expect(hostPresses).to.eql([input, copy]);
+  });
+
+  it('reorder claims mouse presses only outside selectable cells and controls', async () => {
+    const items: t.KeyValue.Item[] = [
+      { id: 'document', k: 'Document', v: 'Sample link', href: 'https://example.com' },
+      { id: 'reference', k: 'Reference', v: 'Sample text', userSelect: 'text' },
+      { id: 'code', k: 'Code', v: 'Entire code', userSelect: 'all' },
+    ];
+    // Motion looks up scroll ancestors via the global, not the event's window.
+    using cleanup = new DisposableStack();
+    if (!('getComputedStyle' in globalThis)) {
+      const win = document.defaultView!;
+      Object.assign(globalThis, { getComputedStyle: win.getComputedStyle.bind(win) });
+      cleanup.defer(() => Reflect.deleteProperty(globalThis, 'getComputedStyle'));
+    }
+    const reorder = { onChange() {} };
+    using view = await TestReact.render(<KeyValue.UI items={items} reorder={reorder} />);
+    const ui = within(view.container);
+    expect(mousePress(ui.getByText('Sample text')).defaultPrevented).to.be.false;
+    expect(mousePress(ui.getByText('Entire code')).defaultPrevented).to.be.false;
+    expect(mousePress(ui.getByRole('link')).defaultPrevented).to.be.false;
+    expect(mousePress(ui.getByText('Document')).defaultPrevented).to.be.true;
+
+    using keys = await TestReact.render(
+      <KeyValue.UI items={items} reorder={reorder} keySelectable />,
+    );
+    expect(mousePress(within(keys.container).getByText('Document')).defaultPrevented).to.be.false;
+
+    // A selectable host value must not veto reorder inside a nested KeyValue.
+    const inner = <KeyValue.UI items={items} reorder={reorder} />;
+    using nested = await TestReact.render(
+      <KeyValue.UI items={[{ k: 'Outer', v: inner, userSelect: 'text' }]} />,
+    );
+    const child = within(nested.container);
+    expect(mousePress(child.getByText('Document')).defaultPrevented).to.be.true;
+    expect(mousePress(child.getByText('Sample text')).defaultPrevented).to.be.false;
+  });
 
   it('opt in → opt out leaves the value focused and preserves its draft', async () => {
     let setCopy!: (show: boolean) => void;

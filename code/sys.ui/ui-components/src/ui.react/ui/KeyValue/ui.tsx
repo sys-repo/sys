@@ -2,7 +2,7 @@ import React from 'react';
 
 import { Color, D, type t } from './common.ts';
 import { isCursorRootFocused, toCursorAffordance } from './m.Cursor/u/u.affordance.ts';
-import { toNavigationHandler, toNavigationRootProps } from './m.Cursor/u/u.navigation.ts';
+import { toCursorKeyHandler, toNavigationRootProps } from './m.Cursor/u/u.navigation.ts';
 import { useCursorArrival } from './m.Cursor/u/use.arrival.ts';
 import { toLayout, toProjectionAnimation, toReorderModel } from './u/mod.ts';
 import { toDuplicateIds } from './u/u.identity.ts';
@@ -34,11 +34,11 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
 
   const cursorRootRef = React.useRef<HTMLDivElement | null>(null);
   const { hasLocalCurrent, cue: cursorArrival } = useCursorArrival({ items, cursor, fg: theme.fg });
-  const cursorNavigation = toNavigationHandler({ items, cursor });
+  const cursorKeydown = toCursorKeyHandler({ items, cursor, enabled });
   const rootFocus = toCursorAffordance(
     theme,
     isCursorRootFocused(cursorRootRef.current),
-    !!cursorNavigation && hasLocalCurrent,
+    !!cursorKeydown && hasLocalCurrent,
   );
   const { className, dividers } = toRootStyle({
     theme,
@@ -47,7 +47,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     size,
     mono,
     debug,
-    navigable: !!cursorNavigation,
+    navigable: !!cursorKeydown,
     hasLocalCurrent,
   });
 
@@ -91,7 +91,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         onStart={reorder.onStart}
         onChange={onReorderChange}
         onEnd={reorder.onEnd}
-        cursorNavigation={cursorNavigation}
+        cursorKeydown={cursorKeydown}
         cursorRootRef={cursorRootRef}
         cursorCurrentFill={rootFocus.fill.current}
         cursorArrival={cursorArrival}
@@ -113,7 +113,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
       ref={cursorRootRef}
       className={className}
       data-component={D.displayName}
-      {...toNavigationRootProps(cursorNavigation)}
+      {...toNavigationRootProps(cursorKeydown)}
       {...rootFocus.handlers}
     >
       {cursorArrival && <CursorArrivalStyles />}

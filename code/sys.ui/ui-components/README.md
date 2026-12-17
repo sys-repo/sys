@@ -26,5 +26,7 @@ member is not reason enough.
 ## Component guides
 
 - [Button](./src/ui.react/ui/Button/README.md) — text actions and keyboard focus.
+- [KeyValue](./src/ui.react/ui/KeyValue/README.md) — copy a row’s payload independently of its
+  displayed value.
 
 See the [API documentation](https://jsr.io/@sys/ui-components/doc) for component props and exports.

@@ -7,6 +7,7 @@ import { type ReorderModel, sameIds, toReorderChange, toReorderedItems } from '.
 import { CursorArrivalStyles } from '../ui.item/u.paint.tsx';
 import { itemShellProps } from '../ui.item/ui.ItemShell.tsx';
 import type { DividerSlot } from '../ui.item/u.dividers.ts';
+import { ReorderItem } from './ui.Reorder.Item.tsx';
 
 type P = {
   dataComponent: string;
@@ -18,7 +19,7 @@ type P = {
   onStart?: t.KeyValue.Reorder.StartHandler;
   onChange: t.KeyValue.Reorder.ChangeHandler;
   onEnd?: t.KeyValue.Reorder.EndHandler;
-  cursorNavigation?: React.KeyboardEventHandler<HTMLElement>;
+  cursorKeydown?: React.KeyboardEventHandler<HTMLElement>;
   cursorRootRef?: React.Ref<HTMLDivElement>;
   cursorCurrentFill: t.Color.Rgba;
   cursorArrival?: CursorArrivalCue;
@@ -86,7 +87,7 @@ export const ReorderList: React.FC<P> = (props) => {
     const cursor = props.cursorBoundary?.(item);
     const divider = props.dividerSlots?.[index];
     return (
-      <ReorderBase.Item
+      <ReorderItem
         as='div'
         key={id}
         value={id}
@@ -103,7 +104,7 @@ export const ReorderList: React.FC<P> = (props) => {
         onDragEnd={() => onDragEnd(id)}
       >
         {renderItem(item, cursor)}
-      </ReorderBase.Item>
+      </ReorderItem>
     );
   });
 
@@ -116,7 +117,7 @@ export const ReorderList: React.FC<P> = (props) => {
       ref={props.cursorRootRef}
       className={props.className}
       data-component={dataComponent}
-      {...toNavigationRootProps(props.cursorNavigation)}
+      {...toNavigationRootProps(props.cursorKeydown)}
       {...props.cursorRootFocusHandlers}
     >
       {props.cursorArrival && <CursorArrivalStyles />}

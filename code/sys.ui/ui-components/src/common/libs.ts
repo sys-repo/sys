@@ -1,5 +1,5 @@
 import { motion as Motion } from 'motion/react';
-export { AnimatePresence, Reorder } from 'motion/react';
+export { AnimatePresence, Reorder, useDragControls } from 'motion/react';
 export { Motion, Motion as M };
 
 // System.

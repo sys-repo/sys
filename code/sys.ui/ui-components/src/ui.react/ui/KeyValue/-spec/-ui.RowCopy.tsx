@@ -1,44 +1,58 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
-import { Buttons, Color, css, D, Signal, type t, Text } from './common.ts';
+import { Buttons, Color, css, D, Signal, Str, type t, Text } from './common.ts';
 
 const sampleUrl = 'https://example.com/sample/documents/sample-001';
 const sampleReference = 'sample-reference-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789';
 const rows: t.KeyValue.Item.Row[] = [
-  { id: 'state', k: 'State', v: 'Published' },
+  { id: 'selection-only', k: 'Selection only', v: 'Sample text', userSelect: 'text' },
   { id: 'document', k: 'Document', v: 'SAMPLE-001', href: sampleUrl },
   { id: 'reference', k: 'Reference', v: sampleReference, mono: true, userSelect: 'text' },
 ];
-const densities = ['Default', 'Compact'] as const;
-type Density = (typeof densities)[number];
-type Props = { debug: DebugSignals };
 
-/** Compare the same Copy actions at the default and tightest row densities. */
+type Props = { debug: DebugSignals };
+type ExampleProps = Props & DebugSignals['rowCopy']['examples'][number] & {
+  write: (name: string, text: string) => Promise<void>;
+};
+
+/** Compare the same Copy actions at all three sizes. */
 export function RowCopy({ debug }: Props) {
+  const [result, setResult] = useState({ count: 0, message: 'No copy yet' });
+  const [paste, setPaste] = useState('');
   const theme = Color.theme(debug.props.theme.value);
   const style = css({ display: 'grid', gap: 22, color: theme.fg, fontSize: 12 });
   return (
     <section aria-label='Row Copy sample' className={style.class}>
-      {densities.map((density) => <Example key={density} density={density} debug={debug} />)}
-      <RowCopyFooter debug={debug} />
+      {debug.rowCopy.examples.map((example) => (
+        <Example key={example.label} debug={debug} write={write} {...example} />
+      ))}
+      <RowCopyFooter debug={debug} message={result.message} paste={paste} setPaste={setPaste} />
     </section>
   );
+
+  async function write(name: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      setResult((prev) => ({ ...prev, message: `${name}: copy failed` }));
+      throw error;
+    }
+    setPaste('');
+    setResult((prev) => {
+      const count = prev.count + 1;
+      return { count, message: `${name} copied (${count})` };
+    });
+  }
 }
 
-function Example({ debug, density }: Props & { density: Density }) {
+function Example(props: ExampleProps) {
+  const { debug, label, size, state } = props;
   const v = Signal.toObject(debug.props);
-  const { showCopy, narrow, rtl, result, examples } = debug.rowCopy;
-  const state = examples[density];
+  const { showCopy, narrow, rtl } = debug.rowCopy;
   const [order, setOrder] = useState(rows);
-  const { activate, status } = Buttons.Copy.useAction(() =>
-    writeClipboard(sampleUrl, 'Document URL')
-  );
-  const copyDocument = { 'aria-label': 'Copy document URL', onCopy: activate, status };
-  const copyReference = {
-    'aria-label': 'Copy sample reference',
-    onCopy: () => writeClipboard(sampleReference, 'Sample reference').catch(() => undefined),
-  };
+  const copyDocument = useSampleCopy(props, 'document URL', sampleUrl);
+  const copyReference = useSampleCopy(props, 'sample reference', sampleReference);
   const items = order.map(withCopy);
   const reorder: t.KeyValue.Reorder | undefined = v.reorder
     ? {
@@ -54,10 +68,8 @@ function Example({ debug, density }: Props & { density: Density }) {
       onChange: (e) => state.value = { ...state.value, model: e.next },
     }
     : undefined;
-  const compact = density === 'Compact';
-  const size = compact ? 'xs' : undefined;
   const baseLayout = debug.layout ?? D.layout[D.layout.default];
-  const layout = { ...baseLayout, rowGap: compact ? 0 : undefined };
+  const layout = { ...baseLayout, rowGap: size === 'xs' ? 0 : undefined };
   const styles = {
     example: css({ display: 'grid', gap: 8, minWidth: 0 }),
     heading: css({ margin: 0, fontSize: 12, fontWeight: 600 }),
@@ -67,12 +79,8 @@ function Example({ debug, density }: Props & { density: Density }) {
 
   return (
     <section aria-labelledby={heading} className={styles.example.class}>
-      <h3 id={heading} className={styles.heading.class}>{density} ({size ?? D.size})</h3>
-      <div
-        data-row-copy-stage={density}
-        className={styles.stage.class}
-        dir={rtl.value ? 'rtl' : 'ltr'}
-      >
+      <h3 id={heading} className={styles.heading.class}>{label} ({size ?? D.size})</h3>
+      <div className={styles.stage.class} dir={rtl.value ? 'rtl' : 'ltr'}>
         <KeyValue.UI
           theme={v.theme}
           size={size}
@@ -94,57 +102,76 @@ function Example({ debug, density }: Props & { density: Density }) {
     if (item.id === 'reference') return { ...item, copy: copyReference };
     return item;
   }
-
-  async function writeClipboard(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      result.value = `${density} · ${label} copied`;
-    } catch (error) {
-      result.value = `${density} · ${label}: copy failed`;
-      throw error;
-    }
-  }
 }
 
-/** Clipboard proof belongs to the host, outside both KeyValue examples. */
-function RowCopyFooter({ debug }: Props) {
-  const { result, examples } = debug.rowCopy;
+function useSampleCopy(
+  { label, write }: ExampleProps,
+  item: string,
+  text: string,
+): t.KeyValue.Item.Copy {
+  const name = `${label} · ${Str.capitalize(item)}`;
+  const { activate, status } = Buttons.Copy.useAction(() => write(name, text));
+  return { 'aria-label': `Copy ${item}`, onCopy: activate, status };
+}
+
+type FooterProps = Props & {
+  message: string;
+  paste: string;
+  setPaste: (value: string) => void;
+};
+
+/** Clipboard proof belongs to the host, outside the KeyValue examples. */
+function RowCopyFooter({ debug, message, paste, setPaste }: FooterProps) {
+  const { examples } = debug.rowCopy;
   const cursorEnabled = debug.props.cursor.value;
   const theme = Color.theme(debug.props.theme.value);
-  const [paste, setPaste] = useState('');
   const inputId = useId();
   const styles = {
     base: css({
       display: 'grid',
       gap: 8,
       minWidth: 0,
+      marginTop: 30,
       paddingTop: 14,
       borderTop: `6px solid ${theme.alpha(0.12).fg}`,
-      color: theme.fg,
-      fontSize: 12,
+      userSelect: 'none',
+      WebkitUserSelect: 'none',
     }),
     label: css({ fontWeight: 600 }),
-    detail: css({ color: theme.alpha(0.65).fg, fontSize: 11 }),
+    detail: css({
+      display: 'grid',
+      gridTemplateColumns: 'repeat(3, auto)',
+      justifyContent: 'start',
+      columnGap: 6,
+      color: theme.alpha(theme.is.light ? 0.67 : 0.55).fg,
+    }),
   };
-  const summaries = densities.map((density) => {
-    const { model, drags } = examples[density].value;
+  const summaries = examples.map(({ label, state }) => {
+    const { model, drags } = state.value;
     const path = model.current?.path.join('/') ?? 'none';
     const current = cursorEnabled ? path : 'off';
-    return <div key={density}>{density} · Current: {current} · Drags: {drags}</div>;
+    return (
+      <Fragment key={label}>
+        <span>{label}</span>
+        <span>· current: {current}</span>
+        <span>· drags: {drags}</span>
+      </Fragment>
+    );
   });
 
   return (
-    <footer aria-label='Clipboard verification' className={styles.base.class}>
-      <label htmlFor={inputId} className={styles.label.class}>Paste to verify</label>
+    <footer aria-label='Clipboard verification' style={styles.base.style}>
+      <label htmlFor={inputId} className={styles.label.class}>Verification</label>
       <Text.Input.UI
         value={paste}
         onChange={(e) => setPaste(e.value)}
         onReady={({ input }) => input.id = inputId}
         theme={theme.name}
         border={{ mode: 'outline' }}
+        borderRadius={4}
         placeholder='Paste the copied text here'
       />
-      <div>{result.value}</div>
+      <div>{message}</div>
       <div className={styles.detail.class}>{summaries}</div>
     </footer>
   );

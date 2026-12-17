@@ -1,4 +1,12 @@
-import { act, DomMock } from '../../../-test.ts';
+import { act, DomMock, UserAgent } from '../../../-test.ts';
+
+export function commandKey(): KeyboardEventInit {
+  return UserAgent.current.is.apple ? { metaKey: true } : { ctrlKey: true };
+}
+
+export function nonCommandKey(): KeyboardEventInit {
+  return UserAgent.current.is.apple ? { ctrlKey: true } : { metaKey: true };
+}
 
 export function keydown(el: EventTarget, key: string, init: KeyboardEventInit = {}) {
   const event = DomMock.Keyboard.keydownEvent(key, { bubbles: true, cancelable: true, ...init });

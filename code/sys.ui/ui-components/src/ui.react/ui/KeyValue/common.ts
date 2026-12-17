@@ -21,6 +21,7 @@ export const DataAttr = {
   arrivalKey: 'data-keyvalue-cursor-arrival-key',
   arrivalKind: 'data-keyvalue-cursor-arrival-kind',
   projection: 'data-keyvalue-projection',
+  selectableCell: 'data-keyvalue-selectable-cell',
 } as const;
 
 const focusPrefix = '--sys-keyvalue-focus';
@@ -53,6 +54,7 @@ export const D = {
   truncate: true satisfies NonNullable<P['truncate']>,
   enabled: true satisfies NonNullable<P['enabled']>,
   defaults: { disabledOpacity: 0.5 } satisfies NonNullable<t.KeyValue.Defaults>,
+  copy: { gutter: 20, glyphSize: { xs: 10, sm: 12, md: 14 } },
   divider: { thickness: 1, opacity: 0.14 },
   spacer: { kind: 'spacer', size: 8 } satisfies NonNullable<t.KeyValue.Item.Spacer>,
   animation: { projection: { duration: 180 as t.Msecs, ease: 'easeOut' } },
