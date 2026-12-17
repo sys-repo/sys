@@ -1,4 +1,8 @@
-import { verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
+import {
+  SimpleWebAuthnError,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server';
 import {
   convertCOSEtoPKCS,
   cose,
@@ -106,6 +110,9 @@ function noneAttestation(encoded: string, policy: t.Policy): boolean {
   try {
     data = decodeAttestationObject(isoBase64URL.toBuffer(encoded));
   } catch (error) {
+    if (error instanceof SimpleWebAuthnError && error.code === 'INVALID_ATTESTATION_OBJECT') {
+      return false;
+    }
     if (decoderRejection(error)) return false;
     throw error;
   }
@@ -240,13 +247,15 @@ async function usableKey(encoded: Uint8Array<ArrayBuffer>): Promise<boolean> {
   }
 }
 
-/** Pinned tiny-cbor 0.2.11 / native bounds failures, confined to decoding calls. */
+/** Pinned tiny-cbor 0.2.13 / native bounds failures, confined to decoding calls. */
 function decoderRejection(error: unknown): boolean {
   if (!Is.error(error)) return false;
   if (error.constructor === RangeError) {
     return error.message === 'Offset is outside the bounds of the DataView';
   }
   if (error.constructor !== Error) return false;
+  if (error.message === 'CBOR string extends beyond the input') return true;
+  if (error.message === 'ByteString length is too large') return true;
   return [
     /^(No data|Length not supported or not well formed|Map is not supported or well formed|array is not supported or well formed|Float16 data is unsupported)$/,
     /^CBOR stream ended before (?:tag value|end of Float (?:16|32|64))$/,

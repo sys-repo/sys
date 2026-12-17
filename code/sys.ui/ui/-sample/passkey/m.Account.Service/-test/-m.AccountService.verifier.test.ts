@@ -508,10 +508,14 @@ describe('AccountService verifier boundary', () => {
 
   it('recognized malformed CBOR and client data → verification refusal', async () => {
     using host = fixture();
+    // CBOR byte string declaring a length of 2^64 − 1.
+    const oversized = new Uint8Array(9).fill(0xff);
+    oversized[0] = 0x5b;
     for (
       const malformed of [
         { attestationObject: 'AA' },
         { attestationObject: 'oQ' },
+        { attestationObject: isoBase64URL.fromBuffer(oversized) },
         { clientDataJSON: 'bnVsbA' },
         { clientDataJSON: 'A' },
       ]

@@ -198,11 +198,11 @@ describe('passkey specimen ownership', () => {
       expect(pending).to.include('Waiting for authenticator');
       const signal = native.signals.at(-1);
 
-      await activate(button(container, 'Status'));
+      await activateDebug(container, 'Status');
       expect(element(container, subjectSelector)).to.equal(subject);
       expect(subject.querySelector(actionsSelector)).to.eql(null);
       expect(valueCell(subject, 'Operation').textContent).to.eql(pending);
-      await activate(button(container, '(reset)'));
+      await activateDebug(container, '(reset)');
       expect(element(container, subjectSelector)).to.equal(subject);
       element(subject, actionsSelector);
       expect(valueCell(subject, 'Operation').textContent).to.eql(pending);
@@ -315,7 +315,7 @@ describe('passkey specimen ownership', () => {
     });
     const selector = '[role="note"][id]';
     expect(container.querySelector(selector)).to.eql(null);
-    await activate(button(container, 'Signed out • registration hint'));
+    await activateDebug(container, 'Signed out • registration hint');
     const note = element(container, selector);
     const create = actionButton(container, 'create-account');
     expect(create.getAttribute('aria-describedby')).to.eql(note.id);
@@ -326,13 +326,22 @@ describe('passkey specimen ownership', () => {
       await activate(actionButton(container, 'sign-in'));
       expect(count()).to.eql(total);
     }
-    await activate(button(container, 'Status'));
+    await activateDebug(container, 'Status');
     expect(count()).to.eql('2');
     expect(valueCell(container, 'last intent: ⚡️').textContent).to.eql('sign-in');
     expect(valueCell(container, 'Authentication').textContent).to.eql('Signed out');
     expect(server.fetchCount).to.eql(0);
   });
 });
+
+/** Narrow harnesses keep DEBUG mounted but inert until the user opens it. */
+async function activateDebug(container: HTMLElement, label: string) {
+  const grip = container.querySelector<HTMLButtonElement>('button[aria-label="DEBUG panel"]');
+  if (grip?.getAttribute('aria-expanded') === 'false') React.act(() => grip.click());
+  const control = button(container, label);
+  expect(control.closest('[inert]')).to.equal(null);
+  await activate(control);
+}
 
 /** Exercise the registered subject and sidebar independently on the real harness context. */
 function host() {
