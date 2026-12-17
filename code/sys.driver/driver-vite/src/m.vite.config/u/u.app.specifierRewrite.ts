@@ -1,6 +1,7 @@
 import { Perf } from '../../common/u.perf.ts';
-import { DenoFile, Fs, Is, Json, Path, type t } from '../common.ts';
+import { DenoFile, Fs, Is, Path, type t } from '../common.ts';
 import { isBarePackageId } from '../../m.vite.transport/u/u.npm.ts';
+import { isDenoSpecifier, unwrapViteId } from '../../m.vite.transport/u/u.specifier.ts';
 
 type LoadImports = (configPath: t.StringPath) => Promise<Record<string, string>>;
 type WarmNpm = (specifier: string, cwd: string) => Promise<void>;
@@ -199,8 +200,7 @@ const wrangle = {
   },
 
   isDenoImporter(importer?: string) {
-    if (!importer) return false;
-    return importer.startsWith('\0deno::') || importer.startsWith('/@id/__x00__deno::');
+    return Is.str(importer) && isDenoSpecifier(unwrapViteId(importer));
   },
   parseRegistrySpecifier(source: string): string | undefined {
     const scoped = source.startsWith('@');

@@ -2,7 +2,12 @@ import { DenoFile, Fs, Is, Path, type t } from '../common.ts';
 import type { PluginContext } from 'rollup';
 import { loadDenoModule } from '../u/u.load.ts';
 import { isBarePackageId } from '../u/u.npm.ts';
-import { isDenoSpecifier, parseDenoSpecifier, unwrapViteId } from '../u/u.specifier.ts';
+import {
+  isDenoSpecifier,
+  parseDenoSpecifier,
+  toBrowserSafeDenoSpecifier,
+  unwrapViteId,
+} from '../u/u.specifier.ts';
 import { DenoLoaderResolver, type DenoLoaderResolverInstance } from './u.loader.ts';
 import { resolveNpmPath } from './u.npmPath.ts';
 import { resolveViteSpecifier } from './u.vite.ts';
@@ -108,7 +113,7 @@ export function createResolvePlugin(
           await (deps.resolveNpmPath?.(resolved, root) ?? resolveNpmPath(resolved, root));
         return fallback ?? null;
       }
-      return resolved;
+      return browserIds && Is.str(resolved) ? toBrowserSafeDenoSpecifier(resolved) : resolved;
     },
     async load(id: string) {
       const resolvedId = unwrapViteId(id);

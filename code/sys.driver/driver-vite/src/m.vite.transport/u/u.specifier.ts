@@ -1,5 +1,8 @@
 import { Path, type t } from '../common.ts';
 
+const DENO = '\0deno';
+const DENO_RELATIVE = '\0deno-relative';
+const RELATIVE_REQUEST = /^\.{1,2}\//;
 const LOCAL_LOADERS: readonly t.DenoLoader[] = ['JSX', 'JavaScript', 'Json', 'TSX', 'TypeScript'];
 
 /**
@@ -9,10 +12,11 @@ const LOCAL_LOADERS: readonly t.DenoLoader[] = ['JSX', 'JavaScript', 'Json', 'TS
  */
 export function localPathFromDenoSpecifier(value: string): string | undefined {
   const spec = unwrapViteId(value);
-  if (!spec.startsWith('\0deno::')) return;
+  if (!isDenoSpecifier(spec)) return;
   const fields = spec.split('::');
   if (fields.length !== 4) return;
-  const [, loader, request, resolved] = fields;
+  const [kind, loader, id, resolved] = fields;
+  const request = decodeRequest(kind, id);
   if (!LOCAL_LOADERS.some((item) => item === loader)) return;
   if (!request || !resolved || /[?#\0]/.test(request + resolved)) return;
   if (!Path.Is.absolute(resolved)) return;
@@ -24,15 +28,28 @@ export function localPathFromDenoSpecifier(value: string): string | undefined {
 }
 
 export function isDenoSpecifier(str: string) {
-  return str.startsWith('\0deno');
+  return str.startsWith(`${DENO}::`) || str.startsWith(`${DENO_RELATIVE}::`);
 }
 
 export function toDenoSpecifier(loader: string, id: string, resolved: string) {
-  return `\0deno::${loader}::${repairConcreteRemoteAuthorityDelimiter(id)}::${resolved}`;
+  return `${DENO}::${loader}::${repairConcreteRemoteAuthorityDelimiter(id)}::${resolved}`;
+}
+
+/** Keep relative request segments opaque when Vite wraps the ID in a browser URL. */
+export function toBrowserSafeDenoSpecifier(spec: string) {
+  if (!spec.startsWith(`${DENO}::`)) return spec;
+  const fields = spec.split('::');
+  if (fields.length !== 4) return spec;
+  const [, loader, request, resolved] = fields;
+  if (!RELATIVE_REQUEST.test(request)) return spec;
+  const encoded = new TextEncoder().encode(request).toHex();
+  return `${DENO_RELATIVE}::${loader}::${encoded}::${resolved}`;
 }
 
 export function parseDenoSpecifier(spec: string) {
-  const [_, loader, id, resolvedPath] = spec.split('::');
+  const [kind, loader, request, resolvedPath] = spec.split('::');
+  const id = decodeRequest(kind, request);
+  if (id === undefined) throw new TypeError('Invalid relative Deno module request.');
   const resolved = isConcreteRemoteSpecifier(resolvedPath)
     ? canonicalRemoteSpecifier(resolvedPath)
     : Path.normalize(resolvedPath);
@@ -63,6 +80,13 @@ export function canonicalRemoteSpecifier(value: string) {
     url.pathname = url.pathname.slice(0, -1);
   }
   return url.toString();
+}
+
+function decodeRequest(kind: string, request: string) {
+  if (kind !== DENO_RELATIVE) return request;
+  if (!/^(?:[0-9a-f]{2})+$/.test(request)) return;
+  const decoded = new TextDecoder().decode(Uint8Array.fromHex(request));
+  return RELATIVE_REQUEST.test(decoded) ? decoded : undefined;
 }
 
 function isConcreteRemoteSpecifier(value: string) {
