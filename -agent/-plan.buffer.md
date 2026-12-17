@@ -1,3 +1,4 @@
+
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -10,9 +11,10 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 @sys.ui-components
 keyvalue-row-copy.plan.md
-- [ ] refactor(ui-components)!: make Buttons.Copy feedback opt-in and composable
-- [ ] feat(KeyValue): offer an opt-in Copy action on a row
-- [ ] feat(KeyValue): activate the current row's Copy action with the platform shortcut
+- [x] 3c0adadc4 refactor(ui-components)!: make Buttons.Copy feedback opt-in and composable
+- [x] 6a21e01fc feat(ui-components): expose Buttons.Copy.Glyph for composed controls
+- [x] 54a043f77 feat(KeyValue): offer an opt-in Copy action on a row
+- [x] 6339b5530 feat(KeyValue): activate row Copy by keyboard and preserve value alignment
 
 
 
