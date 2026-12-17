@@ -28,6 +28,9 @@ export function listen(options: t.UseDevKeyboardOptions = {}) {
    * Nav: DevHarness.
    */
   keyboard.on('CMD + Enter', (e) => {
+    const { is, keypress } = e.event;
+    // Releasing Shift while Enter is held can match this chord without a fresh press.
+    if (!is.down || !is.enter || !is.meta || is.shift || keypress.repeat) return;
     e.consume();
     nav.openIndex();
   });
@@ -35,9 +38,9 @@ export function listen(options: t.UseDevKeyboardOptions = {}) {
   /**
    * Nav: move one level up through DevHarness routes.
    */
-  keyboard.on('CMD + Escape', (e) => {
+  keyboard.on('CMD + Shift + Enter', (e) => {
     const { is, keypress } = e.event;
-    if (!is.down || !is.escape || !is.meta || keypress.repeat) return;
+    if (!is.down || !is.enter || !is.meta || !is.shift || keypress.repeat) return;
     if (nav.up()) e.consume();
   });
 

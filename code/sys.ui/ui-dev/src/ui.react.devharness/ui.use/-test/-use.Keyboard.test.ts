@@ -5,85 +5,125 @@ describe('useKeyboard', () => {
   DomMock.init({ beforeAll, afterAll });
 
   it('CMD+Enter opens the DevHarness index from root', async () => {
-    window.location.href = 'https://example.com/';
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/';
     using _keyboard = listen();
 
     fireCommandEnter();
     await Time.wait(0);
 
-    expect(window.location.href).to.equal('https://example.com/?dev=true');
+    expect(location.href).to.equal('https://example.com/?dev=true');
   });
 
-  it('consumes CMD+Escape before the target and moves one level per press', async () => {
-    window.location.href = 'https://example.com/?dev=KeyValue';
+  it('consumes CMD+Shift+Enter before the target and moves one level per press', async () => {
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/demo?tab=one&dev=KeyValue#row';
     using _keyboard = listen();
     using target = keyboardTarget();
-    const cmd = { metaKey: true };
 
-    const initial = target.down('Escape', cmd);
+    const initial = target.down('Enter', upChord);
     await Time.wait(0);
-    expect(window.location.href).to.equal('https://example.com/?dev=true');
+    expect(location.href).to.equal('https://example.com/demo?tab=one&dev=true#row');
     expect(initial.defaultPrevented).to.eql(true);
     expect(target.received).to.eql([]);
 
-    const repeat = target.down('Escape', { ...cmd, repeat: true });
-    const other = target.down('x', cmd);
+    const repeat = target.down('Enter', { ...upChord, repeat: true });
+    const other = target.down('x', upChord);
     await Time.wait(0);
-    expect(window.location.href).to.equal('https://example.com/?dev=true');
-    expect(target.received).to.eql(['Escape', 'x']);
+    expect(location.href).to.equal('https://example.com/demo?tab=one&dev=true#row');
+    expect(target.received).to.eql(['Enter', 'x']);
     expect(repeat.defaultPrevented).to.eql(false);
     expect(other.defaultPrevented).to.eql(false);
 
-    target.up('x', cmd);
-    target.up('Escape', cmd);
-    const next = target.down('Escape', cmd);
+    target.up('x', upChord);
+    target.up('Enter', upChord);
+    const next = target.down('Enter', upChord);
     await Time.wait(0);
-    expect(window.location.href).to.equal('https://example.com/');
+    expect(location.href).to.equal('https://example.com/demo?tab=one#row');
     expect(next.defaultPrevented).to.eql(true);
-    expect(target.received).to.eql(['Escape', 'x']);
+    expect(target.received).to.eql(['Enter', 'x']);
   });
 
-  it('CMD+Escape treats ?d as the DevHarness index alias', async () => {
-    window.location.href = 'https://example.com/?d';
+  it('CMD+Shift+Enter recognizes the ?d alias for both a spec and the index', async () => {
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/?d=KeyValue';
     using _keyboard = listen();
 
-    pressKey('Escape', { metaKey: true });
+    pressKey('Enter', upChord);
     await Time.wait(0);
+    expect(location.href).to.equal('https://example.com/?dev=true');
 
-    expect(window.location.href).to.equal('https://example.com/');
+    location.href = 'https://example.com/?d';
+    pressKey('Enter', upChord);
+    await Time.wait(0);
+    expect(location.href).to.equal('https://example.com/');
   });
 
-  it('passes CMD+Escape at root to the target control', async () => {
-    window.location.href = 'https://example.com/';
+  it('passes CMD+Shift+Enter at root to the target control', async () => {
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/';
     using _keyboard = listen();
     using target = keyboardTarget();
-    const event = target.down('Escape', { metaKey: true });
+    const event = target.down('Enter', upChord);
     await Time.wait(0);
 
-    expect(target.received).to.eql(['Escape']);
+    expect(target.received).to.eql(['Enter']);
     expect(event.defaultPrevented).to.eql(false);
-    expect(window.location.href).to.equal('https://example.com/');
+    expect(location.href).to.equal('https://example.com/');
   });
 
-  it('passes plain Escape and CMD+Shift+Enter inside a spec to the target control', async () => {
-    window.location.href = 'https://example.com/?dev=KeyValue';
+  it('passes plain Escape and CMD+Escape inside a spec to the target control', async () => {
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/?dev=KeyValue';
     using _keyboard = listen();
     using target = keyboardTarget();
     const escape = target.down('Escape');
     target.up('Escape');
-    const enter = target.down('Enter', { metaKey: true, shiftKey: true });
+    const cmdEscape = target.down('Escape', { metaKey: true });
     await Time.wait(0);
 
-    expect(target.received).to.eql(['Escape', 'Enter']);
+    expect(target.received).to.eql(['Escape', 'Escape']);
     expect(escape.defaultPrevented).to.eql(false);
-    expect(enter.defaultPrevented).to.eql(false);
-    expect(window.location.href).to.equal('https://example.com/?dev=KeyValue');
+    expect(cmdEscape.defaultPrevented).to.eql(false);
+    expect(location.href).to.equal('https://example.com/?dev=KeyValue');
+  });
+
+  it('does not reopen the index when Shift releases before Enter', async () => {
+    const { location } = document.defaultView!;
+    location.href = 'https://example.com/?dev';
+    using _keyboard = listen();
+    using target = keyboardTarget();
+    const cmd = { metaKey: true };
+    target.down('Meta', { ...cmd, code: 'MetaLeft' });
+    target.down('Shift', { ...upChord, code: 'ShiftLeft' });
+    target.down('Enter', upChord);
+    await Time.wait(0);
+    expect(location.href).to.equal('https://example.com/');
+
+    target.up('Shift', { ...cmd, code: 'ShiftLeft' });
+    const other = target.down('x', cmd);
+    const repeat = target.down('Enter', { ...cmd, repeat: true });
+    await Time.wait(0);
+    expect(location.href).to.equal('https://example.com/');
+    expect(other.defaultPrevented).to.eql(false);
+    expect(repeat.defaultPrevented).to.eql(false);
+
+    target.up('x', cmd);
+    target.up('Enter', cmd);
+    const fresh = target.down('Enter', cmd);
+    await Time.wait(0);
+    expect(location.href).to.equal('https://example.com/?dev=true');
+    expect(fresh.defaultPrevented).to.eql(true);
+    target.up('Enter', cmd);
+    target.up('Meta', { code: 'MetaLeft' });
   });
 });
 
 /**
  * Helpers:
  */
+const upChord = { metaKey: true, shiftKey: true } as const;
+
 function fireKeydown(key: string, init?: KeyboardEventInit) {
   DomMock.Keyboard.fire(DomMock.Keyboard.keydownEvent(key, init));
 }
@@ -111,6 +151,7 @@ function keyboardTarget() {
   const held = new Set<string>();
   control.addEventListener('keydown', (e) => received.push(e.key));
   document.body.appendChild(control);
+  control.focus();
 
   function up(key: string, init?: KeyboardEventInit) {
     control.dispatchEvent(DomMock.Keyboard.keyupEvent(key, { ...init, bubbles: true }));
