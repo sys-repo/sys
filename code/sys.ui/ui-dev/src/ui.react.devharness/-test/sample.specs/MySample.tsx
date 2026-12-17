@@ -1,6 +1,6 @@
-import React from 'react';
+import type React from 'react';
 import { useKeyboard } from '../../ui.use/mod.ts';
-import { type t, Color, css, pkg } from '../common.ts';
+import { Color, css, pkg, type t } from '../common.ts';
 
 export type MySampleProps = {
   text?: string;
@@ -35,7 +35,7 @@ export const MySample: React.FC<MySampleProps> = (props) => {
       border: `dashed 1px ${Color.toGrayAlpha(-0.4)}`,
       boxSizing: 'border-box',
       padding: 15,
-      minWidth: 320,
+      minWidth: 300,
       minHeight: 200,
       borderRadius: 8,
     }),
@@ -52,9 +52,9 @@ export const MySample: React.FC<MySampleProps> = (props) => {
       <div className={styles.body.class}>
         <div>🐷 {props.text ?? pkg.name}</div>
         <div className={styles.data.class}>
-          <pre>state: {props.data ? JSON.stringify(props.data, null, '  ') : 'undefined'} </pre>
+          <pre>state: {props.data ? JSON.stringify(props.data, null, '  ') : 'undefined'}</pre>
         </div>
-        <a href={'?dev'} className={styles.link.class}>
+        <a href='?dev' className={styles.link.class}>
           ?dev
         </a>
         {elRender}

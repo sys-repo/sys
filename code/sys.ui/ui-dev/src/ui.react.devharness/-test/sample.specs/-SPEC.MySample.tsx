@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 import { Keyboard } from '@sys/ui-dom';
 
@@ -79,14 +79,14 @@ export default Spec.describe('MySample', (e) => {
     const state = await ctx.state<T>(initial);
     const events = DevBus.events(ctx);
 
-    debug.header.padding(0).render(<ComponentSample title={'header'} />);
-    debug.footer.border(-0.15).render(<ComponentSample title={'footer'} />);
+    debug.header.padding(0).render(<ComponentSample title='header' />);
+    debug.footer.border(-0.15).render(<ComponentSample title='footer' />);
 
-    debug.row(<ComponentSample title={'row: simple element'} />);
-    debug.row(() => <ComponentSample title={'row: via function'} />);
+    debug.row(<ComponentSample title='row: simple element' />);
+    debug.row(() => <ComponentSample title='row: via function' />);
     debug.row(async () => {
       await Time.wait(1500);
-      return <ComponentSample title={'row: after delay'} />;
+      return <ComponentSample title='row: after delay' />;
     });
     dev.hr();
 
@@ -147,7 +147,7 @@ export default Spec.describe('MySample', (e) => {
         btn.label('debug.width: <null> (no render)').onClick((e) => e.ctx.debug.width(null))
       )
       .hr()
-      .button((btn) => btn.label('size: 300, 200').onClick((e) => e.ctx.subject.size([300, 140])))
+      .button((btn) => btn.label('size: 300, 200').onClick((e) => e.ctx.subject.size([300, 200])))
       .button((btn) => btn.label('size: fill').onClick((e) => e.ctx.subject.size('fill')))
       .button((btn) => btn.label('size: fill-x').onClick((e) => e.ctx.subject.size('fill-x')))
       .button((btn) => btn.label('size: fill-y').onClick((e) => e.ctx.subject.size('fill-y')))
