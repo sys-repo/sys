@@ -15,5 +15,5 @@ export { ModuleList } from './ui/ModuleList/mod.ts';
 
 /** Shared visual constants and sample text helpers for DevHarness specs. */
 export { Badges, COLORS, Lorem } from './common.ts';
-/** DevHarness utility modules for specs, routing, predicates, and dynamic values. */
-export { DevArgs, Is, Spec, ValueHandler } from './u/mod.ts';
+/** DevHarness utility modules for specs, routing, and predicates. */
+export { DevArgs, Is, Spec } from './u/mod.ts';

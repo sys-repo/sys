@@ -49,7 +49,7 @@ export type DevRenderedSize = {
  * Main Component ("Subject")
  */
 export type DevRenderPropsSubject = {
-  renderer?: t.DevRendererRef<any>;
+  renderer?: t.DevRendererRef;
   size?: DevRenderSize;
   display?: t.DevPropDisplay;
   backgroundColor?: Color;
@@ -78,7 +78,7 @@ export type DevRenderPropsDebug = {
   header: DevRenderPropsEdge;
   footer: DevRenderPropsEdge;
   body: {
-    renderers: t.DevRendererRef<any>[];
+    renderers: t.DevRendererRef[];
     padding: t.CssPaddingArray;
     scroll: boolean;
   };
@@ -88,7 +88,7 @@ export type DevRenderPropsDebug = {
  * Render properties representing the edge of an element.
  */
 export type DevRenderPropsEdge = {
-  renderer?: t.DevRendererRef<any>;
+  renderer?: t.DevRendererRef;
   border: { color?: Color };
   padding: t.CssPaddingArray;
 };
@@ -103,7 +103,7 @@ export type DevRenderPropsLayers = { [key: string]: DevRenderPropsLayer };
  */
 export type DevRenderPropsLayer = {
   index: number;
-  renderer?: t.DevRendererRef<any>;
+  renderer?: t.DevRendererRef;
 };
 
 /**

@@ -355,7 +355,7 @@ function host() {
   async function render<T>(renderer?: DevRendererRef) {
     if (!renderer) throw new Error('Missing specimen renderer');
     const { size } = (await events.info.get()).render.props!;
-    const el = await renderer.fn({ id: renderer.id, state: {}, size });
+    const el = await renderer.fn({ id: renderer.id, size });
     if (!React.isValidElement<T>(el)) throw new Error('Expected a registered React element');
     return el;
   }

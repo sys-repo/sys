@@ -1,7 +1,6 @@
 import type { t } from './common.ts';
 
 type Id = string;
-type O = Record<string, unknown>;
 
 /**
  * State of the loaded spec.
@@ -18,20 +17,14 @@ export type DevInfo = {
  * Info used to render a spec.
  */
 export type DevInfoRender = {
-  revision: { props: number; state: number };
+  revision: { props: number };
   props?: t.DevRenderProps;
-  state?: O;
 };
 
 /**
  * Mutates an immutable DevInfo object.
  */
 export type DevInfoMutater = (draft: t.DevInfo) => t.IgnoredResult;
-
-/**
- * Info state mutator.
- */
-export type DevInfoStateMutater<T extends O> = (draft: T) => t.IgnoredResult;
 
 /**
  * Info props mutator.
@@ -42,7 +35,6 @@ export type DevInfoPropsMutater = (draft: t.DevRenderProps) => t.IgnoredResult;
  * Info change message kinds.
  */
 export type DevInfoChangeMessage =
-  | 'state:write'
   | 'props:write'
   | 'context:init'
   | 'spec:load'

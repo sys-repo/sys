@@ -1,6 +1,5 @@
 import type { t } from './common.ts';
 
-type O = Record<string, unknown>;
 type Id = string;
 type SpecId = Id;
 type Color = string | number;
@@ -42,7 +41,6 @@ export type DevCtx = {
   readonly env?: t.DevEnvVars;
   run(options?: { reset?: boolean; only?: SpecId | SpecId[] }): Promise<t.DevInfo>;
   redraw(target?: DevRedrawTarget): Promise<void>;
-  state<T extends O>(initial: T): Promise<DevCtxState<T>>;
   toObject(): t.DevCtxObject;
 };
 
@@ -59,15 +57,6 @@ export type DevCtxIs = {
    * This is not a reservation, reset success, cancellation, or permission to mutate context state.
    */
   readonly attachable: boolean;
-};
-
-/** Mutates a draft of specimen state. */
-export type DevCtxStateMutator<T extends O> = (draft: T) => t.IgnoredResult;
-
-/** Specimen state handle; update through `change`. */
-export type DevCtxState<T extends O> = {
-  current: T;
-  change(fn: DevCtxStateMutator<T>): Promise<T>;
 };
 
 /**
@@ -89,48 +78,48 @@ export type DevCtxSubject = {
   backgroundColor(value?: Color | null): DevCtxSubject;
   size(value: DevSubjectSize): DevCtxSubject;
   size(mode?: DevFillMode, margin?: t.CssMarginInput): DevCtxSubject;
-  render<T extends O = O>(fn: t.DevRenderer<T>): DevCtxSubject;
+  render(fn: t.DevRenderer): DevCtxSubject;
 };
 
 /**
  * The host surface around the subject.
  */
-export type DevCtxHost<S extends O = O> = {
+export type DevCtxHost = {
   /** Content and border above the subject area. */
-  readonly header: DevCtxEdge<S>;
+  readonly header: DevCtxEdge;
   /** Content and border below the subject area. */
-  readonly footer: DevCtxEdge<S>;
+  readonly footer: DevCtxEdge;
   /** Set the host foreground; null restores the default. */
-  color(value: Color | null): DevCtxHost<S>;
+  color(value: Color | null): DevCtxHost;
   /** Set the host background color; null restores the default. */
-  backgroundColor(value: Color | null): DevCtxHost<S>;
+  backgroundColor(value: Color | null): DevCtxHost;
   /** Set the host background image; null removes it. */
-  backgroundImage(value: t.DevBackgroundImageInput | t.StringUrl | null): DevCtxHost<S>;
+  backgroundImage(value: t.DevBackgroundImageInput | t.StringUrl | null): DevCtxHost;
   /** Set the subject guide color; zero hides the guides. */
-  tracelineColor(value: Color | null): DevCtxHost<S>;
+  tracelineColor(value: Color | null): DevCtxHost;
   /** Set the resolved CSS color inherited by host edges without an explicit border. */
-  dividerColor(value: string): DevCtxHost<S>;
+  dividerColor(value: string): DevCtxHost;
   /** Select a layer behind (negative) or in front of (positive) the subject; zero is reserved. */
-  layer(index: number): DevCtxLayer<S>;
+  layer(index: number): DevCtxLayer;
 };
 
 /**
  * Debug Panel
  */
-export type DevCtxDebug<S extends O = O> = {
-  row<T extends O = S>(input: t.DevRenderer<T> | t.JSXElement): t.DevRenderRef;
+export type DevCtxDebug = {
+  row(input: t.DevRenderer | t.JSXElement): t.DevRenderRef;
   scroll(value: boolean): DevCtxDebug;
   padding(value: t.CssMarginInput | undefined | null): DevCtxDebug;
   width(value: number | null): DevCtxDebug;
-  header: DevCtxEdge<S>;
-  footer: DevCtxEdge<S>;
+  header: DevCtxEdge;
+  footer: DevCtxEdge;
 };
 
 /**
  * Within a panel, properties representing the renderer for an edge.
  */
-export type DevCtxEdge<S extends O = O> = {
-  render<T extends O = S>(input: t.DevRenderer<T> | t.JSXElement): DevCtxEdge<S>;
+export type DevCtxEdge = {
+  render(input: t.DevRenderer | t.JSXElement): DevCtxEdge;
   border(color: Color | null): DevCtxEdge;
   padding(value: t.CssMarginInput | undefined | null): DevCtxEdge;
 };
@@ -138,7 +127,7 @@ export type DevCtxEdge<S extends O = O> = {
 /**
  * A renderer targeting a specific layer.
  */
-export type DevCtxLayer<S extends O = O> = {
+export type DevCtxLayer = {
   readonly index: number;
-  render<T extends O = S>(input: t.DevRenderer<T> | t.JSXElement): DevCtxLayer<S>;
+  render(input: t.DevRenderer | t.JSXElement): DevCtxLayer;
 };

@@ -1,24 +1,22 @@
 import { useEffect, useState } from 'react';
 import { DevBus } from '../u/m.Bus/mod.ts';
 import { RxBus } from '../u/m.RxBus/mod.ts';
-import { type t, Rx } from './common.ts';
+import { Rx, type t } from './common.ts';
 
 type C = t.DevInfoChanged;
 type Unchanged = (prev: C, next: C) => boolean;
-type Filter = (e: C) => boolean;
 
 /**
  * HOOK: monitors change in the current state.
  */
 export function useCurrentState(
   instance: t.DevInstance,
-  options: { distinctUntil?: Unchanged; filter?: Filter } = {},
+  options: { distinctUntil?: Unchanged } = {},
 ) {
   const { distinctUntil } = options;
   const busid = RxBus.instance(instance.bus);
 
   const [info, setInfo] = useState<t.DevInfo>();
-  const [count, setCount] = useState(0);
 
   /**
    * [Lifecycle]
@@ -27,14 +25,8 @@ export function useCurrentState(
     const events = DevBus.Events({ instance });
 
     events.info.changed$
-      .pipe(
-        Rx.filter((e) => (options.filter ? options.filter(e) : true)),
-        Rx.distinctUntilChanged((p, n) => (distinctUntil ? distinctUntil(p, n) : false)),
-      )
-      .subscribe((e) => {
-        setInfo(e.info);
-        setCount((prev: number) => prev + 1);
-      });
+      .pipe(Rx.distinctUntilChanged((p, n) => (distinctUntil ? distinctUntil(p, n) : false)))
+      .subscribe((e) => setInfo(e.info));
 
     return () => events.dispose();
   }, [busid, instance.id]);
@@ -42,5 +34,5 @@ export function useCurrentState(
   /**
    * [API]
    */
-  return { count, info };
+  return { info };
 }

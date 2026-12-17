@@ -4,4 +4,3 @@ export { Context } from './m.Ctx/mod.ts';
 export { Is } from './m.Is/mod.ts';
 export { Spec } from './m.Spec/mod.ts';
 export { Theme } from './m.Theme/mod.ts';
-export { ValueHandler } from './m.Tools/mod.ts';

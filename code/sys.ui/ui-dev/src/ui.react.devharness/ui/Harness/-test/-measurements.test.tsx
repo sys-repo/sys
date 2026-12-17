@@ -7,6 +7,7 @@ import {
   expect,
   it,
   Rx,
+  Spec,
   type t,
   TestSample,
 } from '../../../-test.ts';
@@ -21,13 +22,14 @@ describe('DevHarness measured boxes', () => {
   it('a resize between a DEBUG edit and its flush preserves both commits', async () => {
     const controller = startController({ instance: TestSample.instance() });
     using events = controller.events;
+    await events.load.fire(Spec.describe('no props', (e) => e.it('pass', () => {})));
     const ctx = await events.ctx.get();
     await events.props.change.fire((draft) => void (draft.debug.width = 400));
     const { session } = (await events.info.get()).instance;
     const flushed = () => Rx.firstValueFrom(events.props.changed$.pipe(Rx.timeout(1000)));
 
-    // Exercise both a fresh props tree after a state commit and consecutive edits.
-    await events.state.change.fire({}, {});
+    // A run publishes a fresh snapshot without a props write; then exercise consecutive edits.
+    expect((await events.run.fire()).info?.run.results?.ok).to.eql(true);
     await resizeDuringEdit(400, 250, 949);
     await resizeDuringEdit(250, 400, 320);
 
@@ -56,12 +58,14 @@ describe('DevHarness measured boxes', () => {
     using _connection = RxBus.connect([instance.bus, bus]);
     using peer = DevBus.events({ id: instance.id, bus });
     const widths: number[] = [];
-    peer.props.changed$.subscribe(({ info }) => widths.push(info.render.props!.size.harness.width));
-    const delivered = Rx.firstValueFrom(peer.state.changed$.pipe(Rx.timeout(1000)));
+    const delivered = Rx.lastValueFrom(peer.props.changed$.pipe(
+      Rx.timeout(1000),
+      Rx.tap(({ info }) => widths.push(info.render.props!.size.harness.width)),
+      Rx.take(2),
+    ));
     for (const width of [949, 320]) {
       controller.measure(session, { ...DEFAULTS.size, harness: { width, height: 320 } });
     }
-    await events.state.change.fire({}, {});
     await delivered;
     expect(widths).to.eql([949, 320]);
   });
@@ -85,52 +89,49 @@ describe('DevHarness measured boxes', () => {
     expect(ctx.toObject().props).to.eql(DEFAULTS.props);
   });
 
-  for (const kind of ['state', 'props'] as const) {
-    it(`measurement → pending ${kind} write → reset retires both writers before redraw`, async () => {
-      const controller = startController({ instance: TestSample.instance() });
-      using events = controller.events;
-      await events.ctx.get();
-      const init = () => events.props.change.fire((draft) => void (draft.debug.width = 400));
-      await init();
-      const { session } = (await events.info.get()).instance;
-      const size = { ...DEFAULTS.size, harness: { width: 949, height: 320 } };
-      const redraws: t.DevRedraw['target'][] = [];
-      const commits: string[] = [];
-      events.redraw.$.subscribe(({ target }) => redraws.push(target));
-      events.info.changed$.subscribe(({ message }) => commits.push(message));
+  it('measurement → pending props write → reset retires both writers before redraw', async () => {
+    const controller = startController({ instance: TestSample.instance() });
+    using events = controller.events;
+    await events.ctx.get();
+    const init = () => events.props.change.fire((draft) => void (draft.debug.width = 400));
+    await init();
+    const { session } = (await events.info.get()).instance;
+    const size = { ...DEFAULTS.size, harness: { width: 949, height: 320 } };
+    const redraws: t.DevRedraw['target'][] = [];
+    const commits: string[] = [];
+    events.redraw.$.subscribe(({ target }) => redraws.push(target));
+    events.info.changed$.subscribe(({ message }) => commits.push(message));
 
-      const gate = Promise.withResolvers<void>();
-      let write: Promise<t.DevStateChangeRes>;
-      let reset: Promise<t.DevResetRes>;
-      events.props.changed$.pipe(Rx.take(1)).subscribe(() => {
-        write = kind === 'state'
-          ? events.state.change.fire({}, () => gate.promise)
-          : events.props.change.fire(() => gate.promise);
-        reset = events.reset.fire();
+    const gate = Promise.withResolvers<void>();
+    let write: Promise<t.DevPropsChangeRes>;
+    let reset: Promise<t.DevResetRes>;
+    events.props.changed$.pipe(Rx.take(1)).subscribe(() => {
+      write = events.props.change.fire(async (draft) => {
+        await gate.promise;
+        draft.debug.width = 250;
       });
-      controller.measure(session, size);
-      const replacement = (await reset!).info!.instance.session;
-      expect(replacement).not.to.equal(session);
-      // Props acknowledges the request immediately; state responds after the mutator returns.
-      if (kind === 'props') expect((await write!).info?.instance.session).to.equal(session);
-      gate.resolve();
-      if (kind === 'state') expect((await write!).info?.instance.session).to.equal(replacement);
-      await Schedule.frames(2);
-      expect(commits).to.eql(['props:write', 'reset']);
-      const next = await events.info.get();
-      expect(next.instance.session).to.equal(replacement);
-      expect(next.render.props).to.eql(undefined);
-      expect(redraws).to.eql([]);
-
-      await init();
-      controller.measure(session, size);
-      expect((await events.info.get()).render.props?.size).to.eql(DEFAULTS.size);
-      controller.measure(replacement, size);
-      await Schedule.frames(2);
-      expect((await events.info.get()).render.props?.size).to.eql(size);
-      expect(redraws).to.eql(['subject']);
+      reset = events.reset.fire();
     });
-  }
+    controller.measure(session, size);
+    expect((await write!).info?.instance.session).to.equal(session);
+    const replacement = (await reset!).info!.instance.session;
+    expect(replacement).not.to.equal(session);
+    gate.resolve();
+    await Schedule.frames(2);
+    expect(commits).to.eql(['props:write', 'reset']);
+    const next = await events.info.get();
+    expect(next.instance.session).to.equal(replacement);
+    expect(next.render.props).to.eql(undefined);
+    expect(redraws).to.eql([]);
+
+    await init();
+    controller.measure(session, size);
+    expect((await events.info.get()).render.props?.size).to.eql(DEFAULTS.size);
+    controller.measure(replacement, size);
+    await Schedule.frames(2);
+    expect((await events.info.get()).render.props?.size).to.eql(size);
+    expect(redraws).to.eql(['subject']);
+  });
 
   it('follows replacements, coalesces resize batches and redraws only for subject-affecting sizes', async () => {
     const controller = startController({ instance: TestSample.instance() });
@@ -198,18 +199,44 @@ describe('DevHarness measured boxes', () => {
       sizes.length = 0;
       redraws = 0;
 
-      // The delayed write itself must retain the measured size, without a repair write.
+      // The delayed props write itself must retain the measured size, without a repair write.
+      const snapshot = (info: t.DevInfo) => {
+        const { props, revision } = info.render;
+        return { width: props?.debug.width, size: props?.size, rev: revision.props };
+      };
+      const settled = await events.info.get();
+      const r = settled.render.revision.props;
+      const oldWidth = 400;
+      const newWidth = 300;
+      expect(settled.render.props?.debug.width).to.eql(oldWidth);
+      const publications: t.DevInfo[] = [];
+      const sub = events.props.changed$.subscribe(({ info }) => publications.push(info));
       const pending = Promise.withResolvers<void>();
-      const write = events.state.change.fire({}, () => pending.promise);
-      await change(() => {
+      await events.props.change.fire(async (draft) => {
+        await pending.promise;
+        draft.debug.width = newWidth;
+      });
+      const measured = await change(() => {
         debug.box.width = 250;
         debug.notify();
       });
+      expect(measured?.debug).to.eql(debug.box);
+      expect(publications.map(snapshot)).to.eql([{ width: oldWidth, size: measured, rev: r + 1 }]);
+
+      const committed = Rx.firstValueFrom(events.props.changed$.pipe(
+        Rx.filter(({ info }) => info.render.props?.debug.width === newWidth),
+        Rx.timeout(1000),
+      ));
       pending.resolve();
-      const result = await write;
+      const expected = { width: newWidth, size: measured, rev: r + 2 };
+      expect(snapshot((await committed).info)).to.eql(expected);
       await Schedule.frames(2);
-      expect(result.info?.render.props?.size.debug).to.eql(debug.box);
-      expect(sizes.map((e) => e.debug.width)).to.eql([250]);
+      sub.unsubscribe();
+      expect(publications.map(snapshot)).to.eql([
+        { width: oldWidth, size: measured, rev: r + 1 },
+        expected,
+      ]);
+      expect(redraws).to.eql(0);
 
       const hidden = await change(() => {
         debug.box.width = debug.box.height = 0;

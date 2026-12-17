@@ -1,4 +1,4 @@
-import type { t } from '../common.ts';
+import { Is as LangIs, type t } from '../common.ts';
 import type { DevIsLib } from './t.ts';
 
 import { Is as Base } from '@sys/testing/spec';
@@ -14,9 +14,9 @@ export const Is: DevIsLib = {
     if (input === null || typeof input !== 'object') return false;
     const obj = input as t.DevCtx;
     return (
-      typeof obj['toObject'] === 'function' &&
-      typeof obj['run'] === 'function' &&
-      typeof obj['state'] === 'function' &&
+      LangIs.func(obj.toObject) &&
+      LangIs.func(obj.run) &&
+      LangIs.func(obj.redraw) &&
       typeof obj['subject'] === 'object' &&
       typeof obj['host'] === 'object' &&
       typeof obj['debug'] === 'object'

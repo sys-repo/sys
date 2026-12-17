@@ -82,7 +82,7 @@ describe('Schema Sample', () => {
       const { subject, size } = ctx.toObject().props;
       const renderer = subject.renderer;
       if (Is.nil(renderer)) throw new Error('Expected the registered Sample renderer');
-      const el = await renderer.fn({ id: renderer.id, state: {}, size });
+      const el = await renderer.fn({ id: renderer.id, size });
       if (!React.isValidElement<SampleProps>(el)) throw new Error('Expected a Sample element');
       return el;
     }

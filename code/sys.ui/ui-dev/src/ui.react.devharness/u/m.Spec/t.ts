@@ -1,8 +1,6 @@
 import type { t } from '../common.ts';
 import type { WrangleLib } from './u.Wrangle.ts';
 
-type O = Record<string, unknown>;
-
 /**
  * Root API to the UI Spec Runner system.
  */
@@ -39,12 +37,12 @@ export type SpecAttachments = {
    * Retirement does not cancel running callbacks or async work. Later reactive errors do not
    * retire the attachment; dependency cleanup for a failed effect run remains Signal's responsibility.
    */
-  attach<T extends O = O>(ctx: t.DevCtx, args: SpecAttachmentArgs<T>): t.Lifecycle;
+  attach(ctx: t.DevCtx, args: SpecAttachmentArgs): t.Lifecycle;
 };
 
 /** Subject configuration precedes ordered initial effect registration, not later reruns or paint. */
-export type SpecAttachmentArgs<T extends O = O> = {
-  readonly subject?: SpecAttachmentSubject<T>;
+export type SpecAttachmentArgs = {
+  readonly subject?: SpecAttachmentSubject;
   /** Cleanup must be synchronous; the existing void-return type cannot enforce this. */
   readonly effects?: readonly t.SignalEffectFn[];
 };
@@ -53,10 +51,10 @@ export type SpecAttachmentArgs<T extends O = O> = {
  * Existing subject operations, with retirement checked between setters and no layout defaults.
  * Absent size performs no write; explicit undefined uses the existing size setter's clear.
  */
-export type SpecAttachmentSubject<T extends O = O> =
+export type SpecAttachmentSubject =
   & {
     /** Register without invoking/awaiting the renderer. Undefined is not a renderer-clear operation. */
-    readonly render: t.DevRenderer<T>;
+    readonly render: t.DevRenderer;
     /** Absence leaves display unchanged; explicit undefined uses the existing setter's clear. */
     readonly display?: t.DevPropDisplay;
   }

@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { DevBus } from '../u/m.Bus/mod.ts';
 import { DEFAULTS, Is, type t } from './common.ts';
-import { useCurrentState } from './use.CurrentState.ts';
 import { useRedrawEvent } from './use.RedrawEvent.ts';
 
 export function useRenderer(instance: t.DevInstance, renderer?: t.DevRendererRef) {
   const id = renderer?.id ?? '';
 
   const [element, setElement] = useState<t.RenderedResult>(null);
-  const current = useCurrentState(instance, { filter: (e) => e.message === 'state:write' });
   const redraw = useRedrawEvent(instance, [renderer]);
 
   /**
@@ -28,7 +26,7 @@ export function useRenderer(instance: t.DevInstance, renderer?: t.DevRendererRef
     });
 
     return events.dispose;
-  }, [id, current.count, redraw.count, !!renderer]);
+  }, [id, redraw.count, !!renderer]);
 
   /**
    * API
@@ -41,9 +39,6 @@ export function useRenderer(instance: t.DevInstance, renderer?: t.DevRendererRef
  */
 
 function render(info: t.DevInfo, renderer: t.DevRendererRef) {
-  const state = info.render.state ?? {};
   const size = info.render.props?.size ?? DEFAULTS.size;
-  const id = renderer.id;
-  const res = renderer.fn({ id, state, size });
-  return res;
+  return renderer.fn({ id: renderer.id, size });
 }

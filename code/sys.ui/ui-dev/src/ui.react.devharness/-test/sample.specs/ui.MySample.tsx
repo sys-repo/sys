@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useKeyboard } from '../../ui.use/mod.ts';
-import { Color, css, pkg, type t } from '../common.ts';
+import { Color, css, Is, Json, pkg, type t } from '../common.ts';
 
 export type MySampleProps = {
   text?: string;
@@ -9,8 +9,6 @@ export type MySampleProps = {
   style?: t.CssInput;
   onClick?: () => void;
 };
-
-let _count = 0;
 
 export const MySample: React.FC<MySampleProps> = (props) => {
   if (props.throwError) {
@@ -39,25 +37,22 @@ export const MySample: React.FC<MySampleProps> = (props) => {
       minHeight: 200,
       borderRadius: 8,
     }),
-    render: css({ Absolute: [4, 5, null, null], fontSize: 11, opacity: 0.6 }),
     link: css({ Absolute: [null, 10, 10, null] }),
     data: css({ fontSize: 12 }),
   };
 
-  _count++;
-  const elRender = <div className={styles.render.class}>{`render-${_count}`}</div>;
+  const elData = !Is.nil(props.data) && (
+    <pre className={styles.data.class}>{Json.stringify(props.data, 2)}</pre>
+  );
 
   return (
     <div className={css(styles.base, props.style).class} onClick={props.onClick}>
       <div className={styles.body.class}>
         <div>🐷 {props.text ?? pkg.name}</div>
-        <div className={styles.data.class}>
-          <pre>state: {props.data ? JSON.stringify(props.data, null, '  ') : 'undefined'}</pre>
-        </div>
+        {elData}
         <a href='?dev' className={styles.link.class}>
           ?dev
         </a>
-        {elRender}
       </div>
     </div>
   );

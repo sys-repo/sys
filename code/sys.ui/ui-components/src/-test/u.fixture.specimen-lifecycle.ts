@@ -129,7 +129,7 @@ export async function hostFixture(suite?: TestSuiteModel) {
       const props = ctx.toObject().props;
       const row = props.debug.body.renderers.at(-1);
       if (Is.nil(row)) throw new Error('Missing specimen debug row');
-      const element = await row.fn({ id: row.id, state: {}, size: props.size });
+      const element = await row.fn({ id: row.id, size: props.size });
       if (!React.isValidElement<{ debug: T }>(element)) throw new Error('Invalid debug element');
       return element.props.debug;
     },
@@ -137,7 +137,7 @@ export async function hostFixture(suite?: TestSuiteModel) {
       const props = ctx.toObject().props;
       const renderer = props.subject.renderer;
       if (Is.nil(renderer)) throw new Error('Missing specimen subject');
-      const element = await renderer.fn({ id: renderer.id, state: {}, size: props.size });
+      const element = await renderer.fn({ id: renderer.id, size: props.size });
       if (!React.isValidElement(element)) throw new Error('Invalid specimen subject');
       return element;
     },

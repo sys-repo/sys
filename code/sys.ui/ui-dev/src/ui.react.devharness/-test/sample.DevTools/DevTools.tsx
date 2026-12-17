@@ -12,7 +12,7 @@ type ButtonHandlerArgs = {
 };
 
 /**
- * Sample [DevTools].
+ * Sample [DevTools]. Callers own when their controls are registered.
  *
  * NOTES:
  *    THIS A "THROW_AWAY" SAMPLE IMPLEMENTSTION.
@@ -28,7 +28,6 @@ type ButtonHandlerArgs = {
  *    the 'common' lib to prevent low-level ciruclar dependencies
  *    where the `sys.ui.dev` module becomes impossible not to bundle
  *    with all other components.
- *
  */
 export const DevTools = {
   init(input: t.DevCtxInput) {
@@ -56,8 +55,6 @@ export const DevTools = {
    */
   button(input: t.DevCtxInput, fn?: ButtonHandler) {
     const ctx = Spec.ctx(input);
-    if (!ctx.is.initial) return;
-
     const clickHandlers: ButtonClickHandler[] = [];
     const props = { label: '' };
 
@@ -74,7 +71,7 @@ export const DevTools = {
       },
     };
 
-    const ref = ctx.debug.row((e) => {
+    const ref = ctx.debug.row(() => {
       return (
         <ButtonSample
           ctx={ctx}
@@ -92,6 +89,6 @@ export const DevTools = {
    */
   hr(input: t.DevCtxInput) {
     const ctx = Spec.ctx(input);
-    if (ctx.is.initial) ctx.debug.row(<Hr />);
+    ctx.debug.row(<Hr />);
   },
 };

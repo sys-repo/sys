@@ -43,7 +43,7 @@ export const DEFAULTS = {
   get info(): t.DevInfo {
     return {
       instance: { kind: 'dev:harness', session: '', bus: '' },
-      render: { revision: { props: 0, state: 0 } },
+      render: { revision: { props: 0 } },
       run: { count: 0 },
     };
   },

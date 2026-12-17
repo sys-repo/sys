@@ -162,7 +162,7 @@ export async function hostFixture(suite: TestSuiteModel) {
       const info = await controller.info.get();
       const row = info.render.props?.debug.body.renderers.at(-1);
       if (!row) throw new Error('Missing specimen Debug renderer');
-      const el = await row.fn({ id: row.id, state: {}, size: info.render.props!.size });
+      const el = await row.fn({ id: row.id, size: info.render.props!.size });
       if (!React.isValidElement<{ debug: Debug }>(el)) throw new Error('Missing Debug element');
       return el.props.debug;
     },

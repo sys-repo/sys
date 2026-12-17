@@ -468,86 +468,6 @@ describe('DevBus', () => {
       });
     });
 
-    describe('context:state (read/write)', () => {
-      type T = { msg?: string; count: number };
-
-      it('write state (fn)', async () => {
-        const { events } = await TestSample.preloaded();
-        const info1 = await events.info.get();
-        expect(info1.render.state).to.eql(undefined);
-        expect(info1.render.revision.state).to.eql(0);
-
-        let _initial: T | undefined;
-
-        await events.state.change.fire<T>({ count: 0 }, (draft) => {
-          _initial = { ...draft };
-          draft.msg = 'hello';
-          draft.count++;
-        });
-
-        const info2 = await events.info.get();
-        expect(_initial).to.eql({ count: 0 });
-        expect(info2.render.state).to.eql({ count: 1, msg: 'hello' });
-        expect(info2.render.revision.state).to.eql(1);
-
-        events.dispose();
-      });
-
-      it('write {object} (replace)', async () => {
-        const { events } = await TestSample.preloaded();
-        const info1 = await events.info.get();
-        expect(info1.render.state).to.eql(undefined);
-        expect(info1.render.revision.state).to.eql(0);
-
-        const initial: T = { count: 0 };
-        const replace: T = { count: 1234 };
-        await events.state.change.fire<T>(initial, replace);
-
-        const info2 = await events.info.get();
-        expect(info2.render.state).to.eql(replace);
-        expect(info2.render.state).to.not.equal(replace); // NB: Immutable replacement.
-        expect(info2.render.revision.state).to.eql(1);
-
-        events.dispose();
-      });
-
-      it('reset state', async () => {
-        const { events } = await TestSample.preloaded();
-
-        const initial: T = { count: 0 };
-        await events.state.change.fire<T>(initial, (draft) => draft.count++);
-        const info1 = await events.info.get();
-        expect(info1.render.state).to.eql({ count: 1 });
-
-        await events.reset.fire();
-
-        const info2 = await events.info.get();
-        expect(info2.render.state).to.eql(undefined);
-
-        events.dispose();
-      });
-
-      it('state object (API)', async () => {
-        type T = { count: number };
-        const { events } = await TestSample.preloaded();
-
-        const initial: T = { count: 0 };
-        const state = events.state.object(initial);
-
-        const info1 = await events.info.get();
-        expect(state.current.count).to.eql(0);
-        expect(info1.render.state).to.eql(undefined);
-
-        await state.change((draft) => draft.count++);
-
-        const info2 = await events.info.get();
-        expect(state.current.count).to.eql(1);
-        expect(info2.render.state).to.eql({ count: 1 });
-
-        events.dispose();
-      });
-    });
-
     describe('context:props (read/write)', () => {
       it('write props', async () => {
         const { events } = await TestSample.preloaded();
@@ -567,14 +487,17 @@ describe('DevBus', () => {
       });
 
       it('props.changed$', async () => {
-        const { events } = await TestSample.preloaded();
+        using events = DevBus.Controller({ instance: TestSample.instance() });
+        const empty = Spec.describe('no props', (e) => e.it('pass', () => {}));
+        await events.load.fire(empty);
 
         const fired: t.DevInfoChanged[] = [];
         events.props.changed$.subscribe((e) => fired.push(e));
 
-        type T = { count: number };
-        events.state.change.fire<T>({ count: 0 }, (draft) => draft.count++);
-        expect(fired).to.eql([]); // NB: State changes does not trigger the props.
+        const run = await events.run.fire();
+        expect(run.info?.run.results?.ok).to.eql(true);
+        expect(run.info?.run.count).to.eql(1);
+        expect(fired).to.eql([]);
 
         await events.props.change.fire((draft) => (draft.host.backgroundColor = -1));
         expect(fired.length).to.eql(1);

@@ -57,8 +57,7 @@ export function startController(args: ControllerArgs) {
     },
     resetInfo(draft: t.DevInfo) {
       draft.render.props = undefined;
-      draft.render.state = undefined;
-      draft.render.revision = { props: 0, state: 0 };
+      draft.render.revision = { props: 0 };
       draft.run = { count: 0 };
     },
   };
@@ -198,34 +197,6 @@ export function startController(args: ControllerArgs) {
 
     bus.fire({
       type: 'sys.dev/run:res',
-      payload: { tx, instance, info: state.current, error },
-    });
-  });
-
-  /**
-   * State: Write.
-   */
-  events.state.change.req$.subscribe(async (e) => {
-    const { tx } = e;
-    let error: string | undefined;
-
-    await state.change('state:write', async (draft) => {
-      const state = draft.render.state || (draft.render.state = { ...e.initial });
-
-      if (typeof e.mutate === 'function') {
-        const res = e.mutate(state);
-        if (Is.promise(res)) await res;
-      }
-
-      if (typeof e.mutate === 'object') {
-        draft.render.state = Obj.clone(e.mutate); // 🐷 TEMP | SLOW (potentially too slow). Not needed when using immutability plugin.
-      }
-
-      draft.render.revision.state += 1;
-    });
-
-    bus.fire({
-      type: 'sys.dev/state/change:res',
       payload: { tx, instance, info: state.current, error },
     });
   });

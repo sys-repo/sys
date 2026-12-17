@@ -847,9 +847,9 @@ describe('Spec.attachments', () => {
   it('subject declaration → presence-based writes, existing sizing, and untouched renderer identity', async () => {
     using host = await fixture();
     const owner = Spec.attachments();
-    const received: t.DevRendererArgs<{ count: number }>[] = [];
+    const received: t.DevRendererArgs[] = [];
     const result = Promise.resolve(null);
-    const render: t.DevRenderer<{ count: number }> = (args) => {
+    const render: t.DevRenderer = (args) => {
       received.push(args);
       return result;
     };
@@ -859,14 +859,11 @@ describe('Spec.attachments', () => {
     const props = () => host.ctx.toObject().props.subject;
     expect(props().size).to.eql({ mode: 'center', width: 360, height: undefined });
     expect(props().display).to.eql('grid');
-    expect(props().renderer?.fn).to.equal(render);
+    const renderer = props().renderer!;
+    expect(renderer.fn).to.equal(render);
     expect(received).to.eql([]); // Registration does not execute or await a renderer.
-    const args: t.DevRendererArgs<{ count: number }> = {
-      id: 'render',
-      state: { count: 7 },
-      size: host.ctx.toObject().props.size,
-    };
-    expect(props().renderer?.fn(args)).to.equal(result);
+    const args: t.DevRendererArgs = { id: renderer.id, size: host.ctx.toObject().props.size };
+    expect(renderer.fn(args)).to.equal(result);
     expect(received[0]).to.equal(args);
     using _absent = owner.attach(host.ctx, { subject: { render } });
     expect(props().size?.mode).to.eql('center');

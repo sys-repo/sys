@@ -1,7 +1,6 @@
 import type { t } from './common.ts';
 
 type SpecId = t.StringId;
-type O = Record<string, unknown>;
 
 /**
  * Represents a single instance of the DevHarness.
@@ -61,28 +60,16 @@ export type DevEvents = t.Lifecycle & {
     res$: t.Observable<t.DevResetRes>;
     fire(options?: { timeout?: t.Msecs }): Promise<DevResetRes>;
   };
-  state: {
-    changed$: t.Observable<t.DevInfoChanged>;
-    change: {
-      req$: t.Observable<t.DevStateChangeReq>;
-      res$: t.Observable<t.DevStateChangeRes>;
-      fire<T extends O>(
-        initial: T,
-        mutate: t.DevInfoStateMutater<T> | T,
-        options?: { timeout?: t.Msecs },
-      ): Promise<DevStateChangeRes>;
-    };
-    object<T extends O>(initial: T): t.DevCtxState<T>;
-  };
   props: {
     changed$: t.Observable<t.DevInfoChanged>;
     change: {
       req$: t.Observable<t.DevPropsChangeReq>;
       res$: t.Observable<t.DevPropsChangeRes>;
+      /** Acknowledges the request; use `props.changed$` to observe the commit. */
       fire(
         mutate: t.DevInfoPropsMutater,
         options?: { timeout?: t.Msecs },
-      ): Promise<DevStateChangeRes>;
+      ): Promise<t.DevPropsChangeRes>;
     };
     flush: {
       pending$: t.Observable<t.DevPropsFlushPending>;
@@ -114,8 +101,6 @@ export type DevEvent =
   | DevResetReqEvent
   | DevResetBeforeEvent
   | DevResetResEvent
-  | DevStateChangeReqEvent
-  | DevStateChangeResEvent
   | DevPropsChangeReqEvent
   | DevPropsChangeResEvent
   | DevPropsFlushPendingEvent
@@ -254,7 +239,7 @@ export type DevPropsChangeResEvent = {
   type: 'sys.dev/props/change:res';
   payload: DevPropsChangeRes;
 };
-/** Response payload containing module info after a render-props mutation. */
+/** Request acknowledgement with the current info snapshot, not proof of a commit. */
 export type DevPropsChangeRes = {
   tx: string;
   instance: t.StringId;
@@ -269,34 +254,6 @@ export type DevPropsFlushPendingEvent = {
 };
 /** Pending render-props revision for a harness instance. */
 export type DevPropsFlushPending = { instance: t.StringId; revision: number };
-
-/**
- * State mutation.
- */
-export type DevStateChangeReqEvent = {
-  type: 'sys.dev/state/change:req';
-  payload: DevStateChangeReq;
-};
-/** Request payload for mutating spec-owned state. */
-export type DevStateChangeReq = {
-  tx: string;
-  instance: t.StringId;
-  mutate: t.DevInfoStateMutater<O> | O;
-  initial: O;
-};
-
-/** Event carrying a spec-state mutation response. */
-export type DevStateChangeResEvent = {
-  type: 'sys.dev/state/change:res';
-  payload: DevStateChangeRes;
-};
-/** Response payload containing module info after a state mutation. */
-export type DevStateChangeRes = {
-  tx: string;
-  instance: t.StringId;
-  info?: t.DevInfo;
-  error?: string;
-};
 
 /**
  * Redraw

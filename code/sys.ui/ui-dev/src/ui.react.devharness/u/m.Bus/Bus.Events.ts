@@ -1,9 +1,7 @@
-import { ContextState } from '../m.Ctx/Context.State.ts';
 import { measurementStatus } from './Bus.MemoryState.ts';
 import { asArray, Rx, RxBus, slug, type t } from './common.ts';
 
 const DEFAULT = { TIMEOUT: 500 };
-type O = Record<string, unknown>;
 
 /**
  * Event API.
@@ -181,43 +179,6 @@ export function BusEvents(args: {
   };
 
   /**
-   * State (immutable).
-   */
-  const state: t.DevEvents['state'] = {
-    changed$: info.changed$.pipe(
-      Rx.filter((e) => {
-        const match: t.DevInfoChangeMessage[] = ['state:write', 'context:init'];
-        return match.includes(e.message);
-      }),
-    ),
-    change: {
-      req$: RxBus.payload<t.DevStateChangeReqEvent>($, 'sys.dev/state/change:req'),
-      res$: RxBus.payload<t.DevStateChangeResEvent>($, 'sys.dev/state/change:res'),
-      async fire(initial, change, options = {}) {
-        const { timeout = DEFAULT.TIMEOUT } = options;
-        const tx = slug();
-        const op = 'state.change';
-        const res$ = state.change.res$.pipe(Rx.filter((e) => e.tx === tx));
-        const first = RxBus.asPromise.first(res$, { op, timeout });
-
-        bus.fire({
-          type: 'sys.dev/state/change:req',
-          payload: { tx, instance, mutate: change as any, initial },
-        });
-
-        const res = await first;
-        if (res.payload) return res.payload;
-
-        const error = res.error?.message ?? 'Failed';
-        return { tx, instance, error };
-      },
-    },
-    object<T extends O = O>(initial: T) {
-      return ContextState({ events, initial });
-    },
-  };
-
-  /**
    * Props (display/harness configuration state).
    * Modified by specs (within "it" statements) using the {ctx} object methods.
    */
@@ -337,7 +298,6 @@ export function BusEvents(args: {
     load,
     run,
     reset,
-    state,
     props,
     redraw,
   };

@@ -1,7 +1,14 @@
 # DevHarness (Primitives)
+
 Development harness for visual specs: render layout, spec execution, and runtime context.
 
+## Spec-owned state
+
+Renderers receive `{ id, size }`. Keep state in the spec or component. If the subject renderer reads
+spec-owned state directly, call `ctx.redraw('subject')` when that state changes.
+
 ## `/react/devharness/spec`
+
 Typed entry point for spec loading and materialization:
 
 ```ts

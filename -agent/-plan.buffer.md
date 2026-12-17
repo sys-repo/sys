@@ -9,6 +9,7 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 @sys.ui-dev.harness
 remove-specimen-state.plan.md
 - [ ] refactor(ui-dev)!: remove harness-owned specimen state
+- [ ] fix(driver-vite): preserve relative imports in virtual module URLs
 
 
 

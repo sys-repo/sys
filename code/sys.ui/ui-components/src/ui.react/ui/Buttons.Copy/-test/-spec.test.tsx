@@ -46,7 +46,7 @@ describe('Buttons.Copy specimen', () => {
     const { host: { footer: edge }, size } = host.ctx.toObject().props;
     const renderer = edge.renderer;
     if (Is.nil(renderer)) throw new Error('Missing Copy specimen footer');
-    const element = await renderer.fn({ id: renderer.id, state: {}, size });
+    const element = await renderer.fn({ id: renderer.id, size });
     if (!isValidElement(element)) throw new Error('Invalid Copy specimen footer');
     using feedback = await TestReact.render(element);
     const footer = () => feedback.container.textContent;

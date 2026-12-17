@@ -1,10 +1,7 @@
 import type { t } from './common.ts';
 
 import { BusEvents } from '../m.Bus/Bus.Events.ts';
-import { ContextState } from './Context.State.ts';
 import { CtxProps } from './Ctx.Props.ts';
-
-type O = Record<string, unknown>;
 
 /**
  * Create a standalone harness context. Specimen attachment admission remains closed.
@@ -20,7 +17,6 @@ export async function initContext(
   const events = BusEvents({ instance, until: options?.until });
   const props = await CtxProps(events);
 
-  let _state: t.DevCtxState<O> | undefined;
   const Session = { id: '', count: 0 };
 
   const toObject = (): t.DevCtxObject => {
@@ -58,20 +54,6 @@ export async function initContext(
       if (target === 'subject') await events.redraw.subject();
       if (target === 'harness') await events.redraw.harness();
       if (target === 'debug') await events.redraw.debug();
-    },
-
-    async state<T extends O>(initial: T) {
-      type S = t.DevCtxState<T>;
-      if (_state) return _state as S;
-
-      const info = await events.info.get();
-
-      if (info.render.state === undefined) {
-        await events.state.change.fire(initial, initial);
-      }
-
-      _state = ContextState<T>({ initial: (info.render.state ?? initial) as T, events });
-      return _state as S;
     },
   };
 

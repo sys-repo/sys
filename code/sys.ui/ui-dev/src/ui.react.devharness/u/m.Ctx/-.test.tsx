@@ -386,7 +386,7 @@ describe('Context', () => {
       expect(debug.body.renderers.length).to.eql(1);
       expect(debug.body.renderers[0].id).to.eql(res.id);
       expect(fn).to.be.a('function');
-      expect(fn({} as any)).to.equal(el);
+      expect(fn({ id: res.id, size: info.render.props!.size })).to.equal(el);
       dispose();
     });
 
@@ -483,8 +483,9 @@ describe('Context', () => {
         await context.flush();
 
         const info3 = await getHeader();
-        expectRendererId(info3?.renderer?.id);
-        expect(info3?.renderer?.fn({} as any)).to.equal(el);
+        const renderer = info3!.renderer!;
+        expectRendererId(renderer.id);
+        expect(renderer.fn({ id: renderer.id, size: ctx.toObject().props.size })).to.equal(el);
         expect(info3?.border.color).to.eql(HEADER.border.color);
 
         dispose();
@@ -542,8 +543,9 @@ describe('Context', () => {
         await context.flush();
 
         const info3 = await getFooter();
-        expectRendererId(info3?.renderer?.id);
-        expect(info3?.renderer?.fn({} as any)).to.equal(el);
+        const renderer = info3!.renderer!;
+        expectRendererId(renderer.id);
+        expect(renderer.fn({ id: renderer.id, size: ctx.toObject().props.size })).to.equal(el);
         expect(info3?.border.color).to.eql(FOOTER.border.color);
 
         dispose();
@@ -573,71 +575,6 @@ describe('Context', () => {
 
         dispose();
       });
-    });
-  });
-
-  describe('state', () => {
-    type T = { count: number; msg?: string };
-    const initial: T = { count: 0 };
-
-    it('read state', async () => {
-      const { events, context, dispose } = await TestSample.context();
-      const ctx = context.ctx;
-
-      const state1 = await ctx.state<T>(initial);
-      const state2 = await ctx.state<T>(initial);
-      const info = await events.info.get();
-
-      expect(info.render.state).to.eql(initial);
-      expect(state1.current).to.eql(initial);
-      expect(state1).to.equal(state2); // NB: Same instance (on repeat calls).
-
-      dispose();
-    });
-
-    it('write state (via mutator function)', async () => {
-      const { context, dispose } = await TestSample.context();
-      const ctx = context.ctx;
-      const state = await ctx.state<T>(initial);
-      expect(state.current).to.eql(initial);
-
-      const res = await state.change((draft) => draft.count++);
-      expect(res).to.eql({ count: 1 });
-      expect(state.current).to.eql({ count: 1 });
-
-      dispose();
-    });
-
-    it('causes [events.state.changed$] to fire', async () => {
-      const { events, context, dispose } = await TestSample.context();
-      const ctx = context.ctx;
-      const state = await ctx.state<T>({ count: 0 });
-
-      const fired: t.DevInfoChanged[] = [];
-      events.state.changed$.subscribe((e) => fired.push(e));
-
-      await state.change((draft) => draft.count++);
-
-      expect(fired.length).to.eql(1);
-      expect(fired[0].message).to.eql('state:write');
-      expect(fired[0].info.render.state).to.eql({ count: 1 });
-
-      dispose();
-    });
-
-    it('live updates (via event listeners)', async () => {
-      const { context, dispose } = await TestSample.context();
-      const ctx = context.ctx;
-      const state1 = await ctx.state<T>(initial);
-      const state2 = await ctx.state<T>(initial);
-
-      await state1.change((draft) => (draft.msg = 'hello'));
-      expect(state2.current).to.eql({ count: 0, msg: 'hello' });
-
-      await state2.change((draft) => (draft.count = 1234));
-      expect(state1.current).to.eql({ count: 1234, msg: 'hello' });
-
-      dispose();
     });
   });
 });

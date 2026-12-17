@@ -1,11 +1,12 @@
 import React from 'react';
-import { type t, css, Spec } from '../common.ts';
+import { css, Spec, type t } from '../common.ts';
 import { DevTools } from '../sample.DevTools/mod.ts';
 
 type TOutput = t.JSXElement | null | undefined;
 
 export default Spec.describe('Size/Empty', (e) => {
   let el: TOutput = null;
+  const debugSessions = new WeakMap<t.DevCtx, string>();
 
   e.it('init', (e) => {
     const ctx = Spec.ctx(e);
@@ -19,7 +20,11 @@ export default Spec.describe('Size/Empty', (e) => {
 
   e.it('ui:debug', (e) => {
     const ctx = Spec.ctx(e);
-    const dev = DevTools.init(e);
+    const session = ctx.toObject().id;
+    if (debugSessions.get(ctx) === session) return;
+    debugSessions.set(ctx, session);
+
+    const dev = DevTools.init(ctx);
 
     dev.button((btn) => btn.label('redraw').onClick(() => ctx.redraw()));
     dev.hr();

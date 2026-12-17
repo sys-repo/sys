@@ -4,6 +4,7 @@ export { Test } from '@sys/testing/spec';
 
 export { Dispose } from '@sys/std/dispose';
 
+export { Json } from '@sys/std/json';
 export { Obj } from '@sys/std/obj';
 export { Path } from '@sys/std/path';
 export { Pkg } from '@sys/std/pkg';
