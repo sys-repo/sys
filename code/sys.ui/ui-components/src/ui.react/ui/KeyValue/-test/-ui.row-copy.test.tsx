@@ -60,6 +60,7 @@ describe('KeyValue row layout and Copy', () => {
       const link = ui.getByRole('link', { name: 'Sample document' });
       expect(link.getAttribute('href')).to.eql(url);
       expect(link.contains(copy)).to.be.false;
+      expect(copy.tabIndex).to.eql(-1);
 
       const win = copy.ownerDocument.defaultView!;
       const gutter = win.getComputedStyle(copy);
@@ -173,7 +174,7 @@ describe('KeyValue row layout and Copy', () => {
     }
   });
 
-  it('an ID-less row can copy, but a disabled KeyValue has no Copy tab stop or activation', async () => {
+  it('Tab skips ID-less row Copy, but only disabling KeyValue blocks activation', async () => {
     let writes = 0;
     function onCopy() {
       writes++;
@@ -184,7 +185,7 @@ describe('KeyValue row layout and Copy', () => {
     using off = await TestReact.render(<KeyValue.UI items={items} enabled={false} />);
     const available = within(on.container).getByRole<HTMLElement>('button');
     const disabled = within(off.container).getByRole<HTMLElement>('button');
-    expect([available.tabIndex, disabled.tabIndex]).to.eql([0, -1]);
+    expect([available.tabIndex, disabled.tabIndex]).to.eql([-1, -1]);
     await act(() => available.click());
     expect(writes).to.eql(1);
     await act(() => disabled.click());

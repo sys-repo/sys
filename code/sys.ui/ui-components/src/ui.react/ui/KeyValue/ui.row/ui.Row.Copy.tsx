@@ -32,6 +32,7 @@ export function RowCopy({ copy, enabled, theme, size = D.size }: Props) {
     <div className={styles.slot.class} {...{ [DataAttr.copySlot]: settled ? 'settled' : '' }}>
       <Buttons.Copy.UI
         {...copy}
+        tabIndex={-1}
         enabled={enabled}
         theme={theme}
         size={D.copy.glyphSize[size]}

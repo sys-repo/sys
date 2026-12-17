@@ -92,7 +92,7 @@ export const Button: FC<P> = (props) => {
     <div
       role='button'
       ref={ref}
-      tabIndex={enabled && active ? 0 : -1}
+      tabIndex={enabled && active ? props.tabIndex ?? 0 : -1}
       aria-disabled={!enabled || !active ? true : undefined}
       aria-label={props['aria-label']}
       aria-pressed={props['aria-pressed']}

@@ -27,6 +27,7 @@ export const CopyButton: t.FC<t.CopyButton.Props> = (props) => {
       <Button
         aria-label={name}
         tooltip={props.tooltip}
+        tabIndex={props.tabIndex}
         enabled={onCopy ? props.enabled : false}
         theme={props.theme}
         focusBounds='control'

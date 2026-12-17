@@ -22,7 +22,10 @@ export declare namespace CopyButton {
 
   /** A Copy control with caller-owned writes and a live region only when status is supplied. */
   export type Props =
-    & Pick<t.Button.Props, 'aria-label' | 'tooltip' | 'enabled' | 'debug' | 'theme' | 'style'>
+    & Pick<
+      t.Button.Props,
+      'aria-label' | 'tooltip' | 'tabIndex' | 'enabled' | 'debug' | 'theme' | 'style'
+    >
     & GlyphProps
     & {
       /** Without a handler, the control is disabled. Plain callers own failure handling. */

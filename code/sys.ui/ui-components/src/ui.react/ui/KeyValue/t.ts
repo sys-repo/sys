@@ -70,7 +70,7 @@ export declare namespace KeyValue {
       readonly y?: Spacing; // spacing: [top, bottom]
       /** Marks a row edge without starting a new cursor block. Declare a shared edge on one row only. */
       readonly divider?: Divider;
-      /** Row action. Leave 20px clear beyond the inline end of KeyValue for the button. */
+      /** Outside the Tab order. Leave 20px clear beyond the inline end for the Copy button. */
       readonly copy?: Copy;
       /**
        * Row-level opacity overrides.

@@ -1,4 +1,3 @@
-
 # DOCS/WRITING 
 Review this documentation against canon with Tuftean restraint and Pirsig’s standard of Quality: durable usefulness, not surface polish.
 Are the claims accurate and earned? Does it convey purpose, boundaries, choices, and consequences—not merely narrate implementation? Can humans and agents quickly understand what matters and act correctly?
@@ -6,10 +5,23 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+
+canon-architecture
+progressive-disclosure.plan.md
+- [ ] docs(canon): capture behavioral cases for progressive disclosure
+- [ ] docs(skills): clarify specialist workflows and portable bootstrap
+- [ ] docs(canon): separate enduring principles from operating detail
+- [ ] docs(canon): map mandatory protocols to decision points
+- [ ] docs(canon): replace exhaustive traversal with verified decision routing
+- [ ] docs(canon): separate plan reconciliation from Git and commit guidance
+- [ ] docs(canon): retire redundant guidance and simplify the startup receipt
+
+
+
 @sys.ui-dev.harness
 remove-specimen-state.plan.md
-- [ ] refactor(ui-dev)!: remove harness-owned specimen state
-- [ ] fix(driver-vite): preserve relative imports in virtual module URLs
+- [x] 17777b792 refactor(ui-dev)!: remove harness-owned specimen state
+- [x] 24b5aec5c fix(driver-vite): preserve relative imports in virtual module URLs
 
 
 
