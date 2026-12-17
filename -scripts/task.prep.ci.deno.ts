@@ -1,17 +1,16 @@
-import { Fs, Str, c } from './common.ts';
+import { c, Fs, Str } from './common.ts';
 
-const TARGET = './code/sys/workspace/src/m.ci/u.deno.ts';
+const TARGET = 'code/sys/workspace/src/m.ci/u.deno.ts';
 
-export async function main() {
+export async function main(cwd = Fs.cwd()) {
+  const target = Fs.resolve(cwd, TARGET);
   const next = text();
-  const existing = (await Fs.readText(TARGET)).data;
+  const existing = (await Fs.readText(target)).data;
   const changed = existing !== next;
-  if (changed) {
-    await Fs.write(TARGET, next, { force: true });
-  }
+  if (changed) await Fs.write(target, next, { throw: true });
 
   const label = changed ? c.brightCyan('Updated file:') : c.gray('Unchanged file:');
-  console.info(label, c.gray(Fs.trimCwd(TARGET)), c.white(`(Deno ${Deno.version.deno})`));
+  console.info(label, c.gray(TARGET), c.white(`(Deno ${Deno.version.deno})`));
 }
 
 function text(version = Deno.version.deno) {

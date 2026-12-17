@@ -1,4 +1,4 @@
-import { Cli, describe, expect, Fs, it, Testing } from '../-test.ts';
+import { Cli, describe, expect, expectError, Fs, it, Testing } from '../-test.ts';
 import { WorkspacePrep } from '../m.prep/mod.ts';
 import { WorkspaceCi } from './mod.ts';
 import { syncWith } from './u/u.sync.ts';
@@ -124,6 +124,24 @@ describe(`@sys/workspace/ci`, () => {
       'chore(workspace): refreshed 2 workspace packages (1 jsr:publish module)',
     );
   });
+
+  for (
+    const [lane, { write }] of [
+      ['JSR', WorkspaceCi.Jsr],
+      ['build', WorkspaceCi.Build],
+      ['Linux', WorkspaceCi.Test.Linux],
+      ['Windows', WorkspaceCi.Test.Windows],
+    ] as const
+  ) {
+    it(`${lane} workflow target is a directory → write rejects`, async () => {
+      await Testing.withTmpDir(async (cwd) => {
+        const target = Fs.join(cwd, 'workflow.yaml');
+        await Fs.ensureDir(target);
+        const error = await expectError(() => write({ cwd, paths: [], target }));
+        expect(error.message).to.include('workflow.yaml');
+      });
+    });
+  }
 
   it('filters build/test sources independently of publishing, including no matches', async () => {
     const fs = await Testing.dir('WorkspaceCi.sync.build-test-sources');

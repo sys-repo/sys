@@ -41,7 +41,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -224,7 +224,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -416,7 +416,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -599,7 +599,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -773,7 +773,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -947,7 +947,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -1121,7 +1121,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -1307,7 +1307,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -1490,7 +1490,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -1673,7 +1673,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -1859,7 +1859,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -2036,7 +2036,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -2232,7 +2232,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
@@ -2415,7 +2415,7 @@ jobs:
       - name: 'Install ESM Runtime: Deno 2.x'
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.8
+          deno-version: v2.9.9
       - name: Install Dependencies
         run: |
           max_attempts=3
