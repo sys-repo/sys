@@ -1,6 +1,6 @@
 import React from 'react';
 import { css, type t } from '../common.ts';
-import { HostLayer } from './Host.Layer.tsx';
+import { HostLayer } from './ui.Host.Layer.tsx';
 
 export type HostLayersProps = {
   instance: t.DevInstance;

@@ -2,4 +2,4 @@
  * @module
  * Spinners
  */
-export * from './BarSpinner.tsx';
+export * from './ui.BarSpinner.tsx';

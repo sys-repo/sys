@@ -3,10 +3,10 @@ import type React from 'react';
 import { Color, css, DEFAULTS, Is, Obj, type t, useCurrentState } from '../common.ts';
 import { PanelFooter, PanelHeader } from '../Harness.Panel.Edge/mod.ts';
 import { BarSpinner } from '../Spinners/mod.ts';
-import { HostBackground } from './Host.Background.tsx';
-import { HostComponent } from './Host.Component.tsx';
-import { HostGrid } from './Host.Grid.tsx';
-import { HostLayers } from './Host.Layers.tsx';
+import { HostBackground } from './ui.Host.Background.tsx';
+import { HostComponent } from './ui.Host.Component.tsx';
+import { HostGrid } from './ui.Host.Grid.tsx';
+import { HostLayers } from './ui.Host.Layers.tsx';
 import { Wrangle } from './u.ts';
 
 const DEFAULT = DEFAULTS.props.host;

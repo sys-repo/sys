@@ -1,1 +1,1 @@
-export * from './RenderCount.tsx';
+export * from './ui.RenderCount.tsx';

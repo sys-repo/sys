@@ -4,7 +4,7 @@ import { MdChevronLeft } from 'react-icons/md';
 
 import { Color, css, D, Is, Obj, Style, type t, useCurrentState } from './common.ts';
 import { PanelFooter, PanelHeader } from '../Harness.Panel.Edge/mod.ts';
-import { DebugPanelBody as Body } from './Panel.Body.tsx';
+import { DebugPanelBody as Body } from './ui.Panel.Body.tsx';
 import { useReveal } from './use.Reveal.ts';
 
 export type DebugPanelProps = {

@@ -5,7 +5,7 @@ import { Keyboard } from '@sys/ui-dom';
 import { DevBus } from '../../u/m.Bus/mod.ts';
 import { Color, COLORS, css, expect, Spec, Time } from '../common.ts';
 import { DevTools } from '../sample.DevTools/mod.ts';
-import { MySample } from './MySample.tsx';
+import { MySample } from './ui.MySample.tsx';
 
 let _renderCount = 0;
 

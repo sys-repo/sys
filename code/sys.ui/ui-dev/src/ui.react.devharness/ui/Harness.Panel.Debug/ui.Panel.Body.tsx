@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { css, type t } from '../common.ts';
-import { DebugPanelBodyRow as Row } from './Panel.Body.Row.tsx';
+import { DebugPanelBodyRow as Row } from './ui.Panel.Body.Row.tsx';
 
 export type DebugPanelBodyProps = {
   instance: t.DevInstance;

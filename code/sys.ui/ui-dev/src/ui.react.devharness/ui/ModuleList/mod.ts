@@ -1,1 +1,1 @@
-export * from './Root.tsx';
+export * from './ui.Root.tsx';

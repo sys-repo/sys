@@ -1,1 +1,1 @@
-export * from './Panel.Edge.tsx';
+export * from './ui.Panel.Edge.tsx';

@@ -12,7 +12,7 @@ import {
   useBusController,
   useRubberband,
 } from './common.ts';
-import { ErrorFallback } from './ErrorFallback.tsx';
+import { ErrorFallback } from './ui.ErrorFallback.tsx';
 import { useMeasurements } from './use.Measurements.ts';
 
 export const Harness: FC<t.HarnessProps> = (props: t.HarnessProps) => {

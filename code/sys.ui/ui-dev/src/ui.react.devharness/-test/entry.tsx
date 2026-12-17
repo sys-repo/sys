@@ -50,7 +50,7 @@ export async function main() {
       </StrictMode>,
     );
   } else {
-    const { MySample } = await import('./sample.specs/MySample.tsx');
+    const { MySample } = await import('./sample.specs/ui.MySample.tsx');
     const el = <MySample style={{ Absolute: 0 }} />;
     root.render(<StrictMode>{el}</StrictMode>);
   }
