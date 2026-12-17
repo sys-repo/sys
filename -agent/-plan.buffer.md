@@ -9,6 +9,15 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 
 
+@sys.ui-dev.harness
+dev-harness-maintenance.plan.md
+- [x] 88b65e5be feat(ui-dev): reveal the narrow harness debug panel from the right edge
+- [ ] fix(ui-dev): replace CMD+Escape with CMD+Shift+Enter for DevHarness up-navigation
+- [ ] fix(ui-dev): preserve natural debug row heights
+- [ ] refactor(ui-dev): align DevHarness UI filenames with @sys/tmpl
+
+
+
 @sys.ui-components
 keyvalue-row-copy.plan.md
 - [x] 3c0adadc4 refactor(ui-components)!: make Buttons.Copy feedback opt-in and composable
