@@ -74,6 +74,8 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
       display: 'grid',
       gridTemplateColumns: 'minmax(0, 1fr)',
       gridTemplateRows: 'minmax(0, 1fr)',
+      // Keep the pointer inside the stationary edge through travel and overshoot.
+      pointerEvents: revealed ? 'auto' : undefined,
       // Keep the right edge opaque for the few pixels the drawer travels past open.
       boxShadow: detached ? `inset -${EDGE.overshoot}px 0 ${theme.bg}` : undefined,
     }),
@@ -82,7 +84,6 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
       display: 'grid',
       gridTemplateColumns: detached ? `minmax(0, 1fr) min(100%, ${EDGE.grip}px)` : 'minmax(0, 1fr)',
       backgroundColor: detached ? theme.bg : undefined,
-      pointerEvents: revealed ? 'auto' : undefined,
     }),
     base: css({
       overflow: 'hidden',
@@ -101,8 +102,8 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
       border: 0,
       backgroundColor: 'transparent',
       color: theme.fg,
-      pointerEvents: 'auto',
-      cursor: 'pointer',
+      pointerEvents: revealed ? 'none' : 'auto',
+      cursor: retracted ? 'pointer' : undefined,
       ':focus-visible': { outline: `2px solid ${theme.fg}`, outlineOffset: -2 },
     }),
     handle: css({
@@ -143,8 +144,10 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
             aria-label='DEBUG panel'
             aria-expanded={revealed}
             aria-controls={panelId}
+            aria-disabled={revealed || undefined}
+            tabIndex={revealed ? -1 : undefined}
             className={styles.grip.class}
-            onClick={reveal.toggle}
+            onClick={retracted ? reveal.onReveal : undefined}
           >
             <motion.span
               aria-hidden='true'

@@ -1,7 +1,7 @@
 import {
   type FocusEvent,
   type MouseEvent,
-  type PointerEvent,
+  type PointerEvent as ReactPointerEvent,
   useEffectEvent,
   useLayoutEffect,
   useRef,
@@ -47,6 +47,19 @@ export function useReveal(harness: HTMLDivElement, placement: Placement) {
       grip.current?.focus({ preventScroll: true });
     }
   }
+
+  // Touch and pen have no reliable mouse roll-off. Leave the outside press unclaimed.
+  const outsidePress = useEffectEvent((event: PointerEvent) => {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    if (region.current && !event.composedPath().includes(region.current)) dismiss();
+  });
+
+  useLayoutEffect(() => {
+    if (!revealed) return;
+    const doc = harness.ownerDocument;
+    doc.addEventListener('pointerdown', outsidePress, true);
+    return () => doc.removeEventListener('pointerdown', outsidePress, true);
+  }, [harness, revealed]);
 
   // Window capture precedes the SPEC's document listener. Finish claimed presses even after close.
   const escape = useEffectEvent((event: KeyboardEvent) => {
@@ -97,18 +110,18 @@ export function useReveal(harness: HTMLDivElement, placement: Placement) {
     revealed,
     region,
     grip,
-    toggle(event: MouseEvent<HTMLButtonElement>) {
-      if (revealed) return dismiss();
+    onReveal(event: MouseEvent<HTMLButtonElement>) {
       keyboard.current = event.detail === 0;
       setOpen(true);
     },
     handlers: {
-      onPointerDownCapture() {
+      onPointerDownCapture(event: ReactPointerEvent<HTMLDivElement>) {
         pressing.current = revealed;
+        if (revealed && event.pointerType === 'mouse') keyboard.current = false;
       },
       onPointerUpCapture: release,
       onPointerCancelCapture: release,
-      onPointerLeave(event: PointerEvent<HTMLDivElement>) {
+      onPointerLeave(event: ReactPointerEvent<HTMLDivElement>) {
         release();
         if (!revealed || event.pointerType !== 'mouse' || keyboard.current) return;
         const active = harness.ownerDocument.activeElement;

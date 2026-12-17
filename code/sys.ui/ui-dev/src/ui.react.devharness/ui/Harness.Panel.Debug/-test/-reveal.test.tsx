@@ -2,7 +2,9 @@ import { TestReact, within } from '@sys/ui-react/testing/server';
 import { frame } from 'motion/react';
 import { useState } from 'react';
 import {
+  afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   DomMock,
@@ -35,6 +37,16 @@ async function sample() {
   return { context, instance, show, width };
 }
 
+function pointerClick(target: Element) {
+  DomMock.Mouse.click(target, { detail: 1 });
+}
+
+function leave(from: Element, relatedTarget: Element, pointerType = 'mouse') {
+  const win = from.ownerDocument.defaultView!;
+  const init = { bubbles: true, pointerType, relatedTarget };
+  from.dispatchEvent(new win.PointerEvent('pointerout', init));
+}
+
 function Fixture({ instance }: { instance: t.DevInstance }) {
   const [root, ref] = useState<HTMLDivElement | null>(null);
   const [narrow, setNarrow] = useState(true);
@@ -48,7 +60,8 @@ function Fixture({ instance }: { instance: t.DevInstance }) {
 }
 
 describe('DevHarness DEBUG edge reveal', () => {
-  DomMock.init({ beforeEach, afterEach });
+  // Keep generated CSS rules and their document together across renders.
+  DomMock.init({ beforeAll, afterAll });
 
   // Exercise immediate endpoints and input routing independently of the animation clock.
   let restoreMedia: () => void;
@@ -90,7 +103,7 @@ describe('DevHarness DEBUG edge reveal', () => {
     expect(presentation()).to.eql({ opacity: '1', elevated: false, divider: true });
   });
 
-  it('reverses a moving drawer without replacing its content', async () => {
+  it('mouse roll-off reverses a moving drawer without replacing its content', async () => {
     restoreMedia();
     const { context, instance, show } = await sample();
     using _context = context;
@@ -100,6 +113,7 @@ describe('DevHarness DEBUG edge reveal', () => {
     const grip = container.querySelector<HTMLButtonElement>(gripSelector)!;
     const panel = container.querySelector<HTMLElement>(panelSelector)!;
     const surface = panel.parentElement!;
+    const outside = within(container).getByText('Resize');
     const original = within(container).getByDisplayValue('original');
     const closed = surface.style.transform;
     let reversed = false;
@@ -109,7 +123,7 @@ describe('DevHarness DEBUG edge reveal', () => {
       const opacity = Number(panel.style.opacity);
       if (!reversed && opacity > 0 && opacity < 1 && surface.style.transform !== closed) {
         reversed = true;
-        TestReact.act(() => grip.click());
+        TestReact.act(() => leave(surface, outside));
       }
       if (reversed && surface.style.transform === closed) return settled.resolve();
       if (performance.now() >= deadline) {
@@ -118,7 +132,7 @@ describe('DevHarness DEBUG edge reveal', () => {
       frame.postRender(inspect);
     };
     frame.postRender(inspect);
-    TestReact.act(() => grip.click());
+    TestReact.act(() => pointerClick(grip));
     await settled.promise;
     expect(grip.getAttribute('aria-expanded')).to.eql('false');
     expect(panel.style.opacity).to.eql('0');
@@ -182,7 +196,13 @@ describe('DevHarness DEBUG edge reveal', () => {
     doc.addEventListener('keydown', spec, true);
     doc.addEventListener('keyup', spec, true);
     try {
-      await TestReact.act(() => grip.click());
+      await TestReact.act(() => {
+        grip.focus();
+        grip.click();
+      });
+      expect(doc.activeElement).to.equal(grip);
+      expect(grip.tabIndex).to.eql(-1);
+      expect(grip.getAttribute('aria-disabled')).to.eql('true');
       await TestReact.act(() => control.focus());
       await TestReact.act(() => key(control, 'keydown', { metaKey: true }));
       expect(grip.getAttribute('aria-expanded')).to.eql('true');
@@ -191,6 +211,8 @@ describe('DevHarness DEBUG edge reveal', () => {
       await TestReact.act(() => key(control, 'keydown'));
       expect(doc.activeElement).to.equal(grip);
       expect(grip.getAttribute('aria-expanded')).to.eql('false');
+      expect(grip.tabIndex).to.eql(0);
+      expect(grip.getAttribute('aria-disabled')).to.eql(null);
       key(grip, 'keydown', { repeat: true });
       key(grip, 'keydown', { repeat: true });
       key(grip, 'keyup');
@@ -277,6 +299,91 @@ describe('DevHarness DEBUG edge reveal', () => {
     expect(doc.activeElement).to.equal(doc.body);
   });
 
+  it('hands the grip area to DEBUG until mouse roll-off', async () => {
+    const { context, instance, show } = await sample();
+    using _context = context;
+    using view = await TestReact.render(<Fixture instance={instance} />);
+    await show();
+    const { container } = view;
+    const win = container.ownerDocument.defaultView!;
+    const grip = container.querySelector<HTMLButtonElement>(gripSelector)!;
+    const edge = container.querySelector<HTMLElement>(`[data-component="${D.displayName}.Edge"]`)!;
+    const outside = within(container).getByText('Resize');
+    const pointerEvents = (el: Element) => win.getComputedStyle(el).pointerEvents;
+
+    expect(pointerEvents(grip)).to.eql('auto');
+    await TestReact.act(() => pointerClick(grip));
+    expect(pointerEvents(grip)).to.eql('none');
+    expect(pointerEvents(edge)).to.eql('auto');
+    await TestReact.act(() => pointerClick(edge));
+    expect(grip.getAttribute('aria-expanded')).to.eql('true');
+    await TestReact.act(() => leave(edge, outside));
+    expect(grip.getAttribute('aria-expanded')).to.eql('false');
+    expect(pointerEvents(grip)).to.eql('auto');
+  });
+
+  it('mouse use after editing restores roll-off dismissal', async () => {
+    const { context, instance, show } = await sample();
+    using _context = context;
+    using view = await TestReact.render(<Fixture instance={instance} />);
+    await show(
+      <div>
+        <input />
+        <button type='button'>Apply</button>
+      </div>,
+    );
+    const { container } = view;
+    const doc = container.ownerDocument;
+    const win = doc.defaultView!;
+    const grip = container.querySelector<HTMLButtonElement>(gripSelector)!;
+    const input = container.querySelector('input')!;
+    const apply = within(container).getByText('Apply');
+    const outside = within(container).getByText('Resize');
+
+    await TestReact.act(() => pointerClick(grip));
+    await TestReact.act(() => {
+      input.focus();
+      input.dispatchEvent(DomMock.Keyboard.keydownEvent('a'));
+    });
+    await TestReact.act(() => leave(input, outside));
+    expect(grip.getAttribute('aria-expanded')).to.eql('true');
+
+    await TestReact.act(() => {
+      const init = { bubbles: true, pointerType: 'mouse' };
+      apply.dispatchEvent(new win.PointerEvent('pointerdown', init));
+      apply.focus();
+      apply.dispatchEvent(new win.PointerEvent('pointerup', init));
+      pointerClick(apply);
+    });
+    expect(doc.activeElement).to.equal(apply);
+    expect(grip.getAttribute('aria-expanded')).to.eql('true');
+    await TestReact.act(() => leave(apply, outside));
+    expect(grip.getAttribute('aria-expanded')).to.eql('false');
+    expect(doc.activeElement).to.equal(grip);
+  });
+
+  it('touch and pen can dismiss outside DEBUG without a hidden close target', async () => {
+    const { context, instance, show } = await sample();
+    using _context = context;
+    using view = await TestReact.render(<Fixture instance={instance} />);
+    await show();
+    const { container } = view;
+    const win = container.ownerDocument.defaultView!;
+    const grip = container.querySelector<HTMLButtonElement>(gripSelector)!;
+    const panel = container.querySelector(panelSelector)!;
+    const outside = within(container).getByText('Resize');
+    for (const pointerType of ['touch', 'pen']) {
+      const press = (el: Element) => {
+        el.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, pointerType }));
+      };
+      await TestReact.act(() => pointerClick(grip));
+      await TestReact.act(() => press(panel));
+      expect(grip.getAttribute('aria-expanded')).to.eql('true');
+      await TestReact.act(() => press(outside));
+      expect(grip.getAttribute('aria-expanded')).to.eql('false');
+    }
+  });
+
   it('dismisses on mouse leave but protects editing and ignores touch leave', async () => {
     const { context, instance, show } = await sample();
     using _context = context;
@@ -286,36 +393,28 @@ describe('DevHarness DEBUG edge reveal', () => {
     const outside = within(container).getByText('Resize');
     const grip = container.querySelector<HTMLButtonElement>(gripSelector)!;
     const input = container.querySelector('input')!;
-    const win = container.ownerDocument.defaultView!;
-    function clickGrip() {
-      grip.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
-    }
-    function leave(from: Element, pointerType: string) {
-      const init = { bubbles: true, pointerType, relatedTarget: outside };
-      from.dispatchEvent(new win.PointerEvent('pointerout', init));
-    }
 
     await TestReact.act(() => {
       grip.focus();
-      clickGrip();
+      pointerClick(grip);
     });
-    await TestReact.act(() => leave(grip, 'touch'));
+    await TestReact.act(() => leave(input, outside, 'touch'));
     expect(grip.getAttribute('aria-expanded')).to.eql('true');
-    await TestReact.act(() => leave(grip, 'mouse'));
+    await TestReact.act(() => leave(input, outside));
     expect(grip.getAttribute('aria-expanded')).to.eql('false');
 
     // A pointer click can leave focus in the subject (e.g. Safari buttons).
     const editor = container.querySelector('textarea')!;
     await TestReact.act(() => editor.focus());
-    await TestReact.act(clickGrip);
-    await TestReact.act(() => leave(grip, 'mouse'));
+    await TestReact.act(() => pointerClick(grip));
+    await TestReact.act(() => leave(input, outside));
     expect(grip.getAttribute('aria-expanded')).to.eql('false');
     expect(container.ownerDocument.activeElement).to.equal(editor);
 
-    await TestReact.act(clickGrip);
+    await TestReact.act(() => pointerClick(grip));
     await TestReact.act(() => input.focus());
     expect(container.ownerDocument.activeElement).to.equal(input);
-    await TestReact.act(() => leave(input, 'mouse'));
+    await TestReact.act(() => leave(input, outside));
     expect(grip.getAttribute('aria-expanded')).to.eql('true');
     await TestReact.act(() => outside.focus());
     expect(grip.getAttribute('aria-expanded')).to.eql('false');
