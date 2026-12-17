@@ -6,15 +6,18 @@ Verify claims against source. Flag misleading promises, missing context, repetit
 Give an honest verdict and prioritized, concrete findings. Review only; no edits. Provide model/thinking-level you want to apply findings.
 
 
+@sys.ui-dev.harness
+remove-specimen-state.plan.md
+- [ ] refactor(ui-dev)!: remove harness-owned specimen state
 
 
 
 @sys.ui-dev.harness
 dev-harness-maintenance.plan.md
 - [x] 88b65e5be feat(ui-dev): reveal the narrow harness debug panel from the right edge
-- [ ] fix(ui-dev): replace CMD+Escape with CMD+Shift+Enter for DevHarness up-navigation
-- [ ] fix(ui-dev): preserve natural debug row heights
-- [ ] refactor(ui-dev): align DevHarness UI filenames with @sys/tmpl
+- [x] be3c6d436 fix(ui-dev): preserve natural debug row heights
+- [x] 33c7ab0b9 fix(ui-dev): replace CMD+Escape with CMD+Shift+Enter for DevHarness up-navigation
+- [x] de5d1ba2d refactor(ui-dev): align DevHarness UI filenames with @sys/tmpl
 
 
 
