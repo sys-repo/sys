@@ -5,21 +5,33 @@ import { A, Anchor } from '../mod.ts';
 describe('Anchor: underline and caller-owned keyboard focus', () => {
   DomMock.init({ beforeAll, afterAll });
 
-  it('links and inline actions emphasize the existing underline on hover and focus', async () => {
-    using res = await TestReact.render(
-      <>
-        <A href='/docs'>Docs</A>
-        <Anchor.Button onClick={() => {}}>Details</Anchor.Button>
-      </>,
-    );
-    for (const el of res.container.children) {
-      expect(declarations(el)?.textDecoration).to.include('underline dashed');
-      expect(declarations(el)?.textUnderlinePosition).to.eql('under');
-      for (const state of [':hover', ':focus-visible']) {
-        expect(declarations(el, state)?.textDecoration).to.eql('underline solid currentColor');
+  for (const truncate of [false, true]) {
+    it(`truncate=${truncate} → dashed at rest, solid on hover and keyboard focus`, async () => {
+      using res = await TestReact.render(
+        <>
+          <A href='/docs' truncate={truncate}>Docs</A>
+          <Anchor.Link href='/guide' truncate={truncate}>Guide</Anchor.Link>
+          <Anchor.Button onClick={() => {}} truncate={truncate}>Details</Anchor.Button>
+        </>,
+      );
+      const controls = res.container.querySelectorAll('a, button');
+      expect(controls.length).to.eql(3);
+      for (const el of controls) {
+        const base = declarations(el);
+        expect(base?.textDecoration).to.include('underline dashed');
+        expect(base?.textUnderlinePosition).to.eql(truncate ? 'auto' : 'under');
+        expect(base?.textUnderlineOffset).to.eql(truncate ? '0.15em' : undefined);
+
+        const focus = declarations(el, ':focus-visible');
+        const solid = 'underline solid currentColor';
+        expect(declarations(el, ':hover')?.textDecoration).to.eql(solid);
+        expect(focus?.textDecoration).to.eql(solid);
+        expect(focus?.outline).to.eql(
+          'var(--sys-anchor-focus-width) solid var(--sys-anchor-focus-rest)',
+        );
       }
-    }
-  });
+    });
+  }
 
   it('an inline action honors a replacement indicator or explicit clear', async () => {
     const custom = { outline: '3px dotted red' };

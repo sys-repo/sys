@@ -19,6 +19,7 @@ const truncation: t.Style.Value = {
 /** Share appearance without imposing one element's activation behavior on the other. */
 export function linkAppearance(props: Props, reset?: t.Style.Value) {
   const enabled = props.enabled ?? D.enabled;
+  const truncate = props.truncate ?? D.truncate;
   const theme = Color.theme(props.theme);
   const underline = Color.alpha(theme.fg, theme.is.dark ? 0.35 : 0.25);
   const opacity = props.disabledOpacity === false
@@ -30,14 +31,16 @@ export function linkAppearance(props: Props, reset?: t.Style.Value) {
     ...(enabled
       ? {
         textDecoration: `underline dashed ${underline}`,
-        textUnderlinePosition: 'under',
+        // WebKit can paint 'under' outside the clipped line box. Offset from the baseline instead.
+        textUnderlinePosition: truncate ? 'auto' : 'under',
+        textUnderlineOffset: truncate ? '0.15em' : undefined,
         transition: 'text-decoration-color 100ms ease',
         ':hover': solidUnderline,
         ':active': { transform: 'translateY(1px)' },
       }
       : { textDecoration: 'none', opacity, cursor: 'default' }),
   });
-  const styles = [reset, base, (props.truncate ?? D.truncate) && truncation];
+  const styles = [reset, base, truncate && truncation];
   return enabled
     ? focus(styles, props.style)
     : { class: css(styles, props.style).class, compact: false };
