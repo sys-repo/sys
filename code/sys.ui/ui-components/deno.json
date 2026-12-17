@@ -1,6 +1,6 @@
 {
   "name": "@sys/ui-components",
-  "version": "0.0.347",
+  "version": "0.0.348",
   "license": "MIT",
   "tasks": {
     "dev": "deno run -A ./-scripts/task.main.ts --cmd=dev --in=./src/index.html --port=1235",
@@ -13,7 +13,11 @@
     "info": "deno run -A ./-scripts/task.main.ts --cmd=info",
     "tmp": "deno run -A ./-scripts/task.tmp.ts"
   },
-  "test": { "exclude": [".tmp"] },
+  "test": {
+    "exclude": [
+      ".tmp"
+    ]
+  },
   "exports": {
     ".": "./src/mod.ts",
     "./t": "./src/types.ts",
@@ -68,8 +72,17 @@
     "./react/vimeo-background": "./src/ui.react/ui/VimeoBackground/mod.ts"
   },
   "permissions": {
-    "clean": { "read": true, "write": true, "env": true },
-    "test": { "read": true, "write": true, "env": true, "net": true },
+    "clean": {
+      "read": true,
+      "write": true,
+      "env": true
+    },
+    "test": {
+      "read": true,
+      "write": true,
+      "env": true,
+      "net": true
+    },
     "dev": {
       "read": true,
       "write": true,
@@ -78,7 +91,15 @@
       "net": true,
       "ffi": true,
       "sys": {
-        "allow": ["cpus", "networkInterfaces", "hostname", "osRelease", "homedir", "uid", "gid"]
+        "allow": [
+          "cpus",
+          "networkInterfaces",
+          "hostname",
+          "osRelease",
+          "homedir",
+          "uid",
+          "gid"
+        ]
       }
     }
   }

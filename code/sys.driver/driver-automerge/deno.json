@@ -1,6 +1,6 @@
 {
   "name": "@sys/driver-automerge",
-  "version": "0.0.344",
+  "version": "0.0.345",
   "license": "MIT",
   "tasks": {
     "dev": "deno run -A   ./-scripts/task.main.ts --cmd=dev    --in=./src/index.html",

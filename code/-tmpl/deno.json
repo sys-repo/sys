@@ -1,6 +1,6 @@
 {
   "name": "@sys/tmpl",
-  "version": "0.0.496",
+  "version": "0.0.497",
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
