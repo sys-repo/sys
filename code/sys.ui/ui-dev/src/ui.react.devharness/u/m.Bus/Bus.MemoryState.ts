@@ -2,6 +2,13 @@ import { DEFAULTS, Id, Is, Obj, RxBus, type t } from './common.ts';
 
 type Revision = { number: number; message: string };
 
+// Private provenance of the exact snapshot carried by props:write. No public event fields,
+// controller references or inference from which configuration values happened to change.
+const measurements = new WeakMap<t.DevInfo, 'publishing' | 'published' | 'retired'>();
+export function measurementStatus(info: t.DevInfo) {
+  return measurements.get(info);
+}
+
 export type ChangedHandler = (e: ChangedHandlerArgs) => void;
 export type ChangedHandlerArgs = { message: t.DevInfoChangeMessage; info: t.DevInfo };
 
@@ -16,19 +23,43 @@ export function BusMemoryState(args: {
   const { env } = args;
   let _revision: Revision = { number: 0, message: 'initial' };
   let _current: t.DevInfo = { ...DEFAULTS.info, env };
+  let measurementRevision = 0;
 
   _current.instance.session = Id.ctx.create();
   _current.instance.bus = RxBus.instance(args.instance.bus);
 
-  /**
-   * API
-   */
+  function commit(message: t.DevInfoChangeMessage, info: t.DevInfo, base: Revision) {
+    // Only reentrant replacement interrupts publication. Completed notifications may
+    // still be in transit over an asynchronous bus connection.
+    if (measurements.get(_current) === 'publishing') measurements.set(_current, 'retired');
+    _current = info;
+    _revision = { number: base.number + 1, message };
+    args.onChanged?.({ message, info });
+  }
+
   const api = {
     get revision() {
       return { ..._revision };
     },
     get current(): t.DevInfo {
       return { ..._current };
+    },
+    /** Session check and size-only commit share one synchronous turn. */
+    measure(session: string, size: t.DevRenderedSize) {
+      const { render, instance } = _current;
+      const { props, revision } = render;
+      if (session !== instance.session || !props || Obj.eql(props.size, size)) return;
+      measurementRevision++;
+      const next = {
+        ...render,
+        props: { ...props, size },
+        revision: { ...revision, props: revision.props + 1 },
+      };
+      const info = { ..._current, render: next };
+      measurements.set(info, 'publishing');
+      commit('props:write', info, _revision);
+      if (_current === info) measurements.set(info, 'published');
+      return props.size;
     },
     async change(message: t.DevInfoChangeMessage, change: t.DevInfoMutater | t.DevInfo) {
       /**
@@ -39,7 +70,9 @@ export function BusMemoryState(args: {
        *
        *   Make these options available as an injected plugin (IoC).
        */
+      const { session } = _current.instance;
       const before = api.revision;
+      const measuredAtStart = measurementRevision;
       const clone = Obj.clone(_current); // TEMP | SLOW (potentially too slow)  🐷
 
       if (typeof change === 'function') {
@@ -47,12 +80,23 @@ export function BusMemoryState(args: {
         if (Is.promise(res)) await res;
       }
 
-      // NB: Merging here is a "poor man's CRDT" strategy (use Automerge or JsonPatch plugin).
+      // A reset may replace the session while the mutator is pending. Never merge across it.
+      if (session !== _current.instance.session) return;
       const changedByAnotherProcess = before.number !== _revision.number;
-      _current = changedByAnotherProcess ? mergeDeepRight(_current, clone) : clone;
-      _revision = { number: before.number + 1, message };
+      const next = changedByAnotherProcess ? mergeDeepRight(_current, clone) : clone;
+      // Merging materializes user-defined getters, which can themselves trigger a reset.
+      if (session !== _current.instance.session) return;
 
-      args.onChanged?.({ message, info: _current });
+      // Rebase only the measurement domain of an overlapping whole-state draft.
+      const resized = measurementRevision !== measuredAtStart;
+      if (
+        resized && next.instance.session === _current.instance.session &&
+        next.render.props && _current.render.props
+      ) {
+        next.render.props.size = _current.render.props.size;
+        next.render.revision.props += measurementRevision - measuredAtStart;
+      }
+      commit(message, next, resized ? _revision : before);
     },
   };
 

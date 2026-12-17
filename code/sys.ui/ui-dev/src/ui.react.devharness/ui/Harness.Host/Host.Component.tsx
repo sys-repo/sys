@@ -1,12 +1,12 @@
-import React from 'react';
-import { Color, css, Is, pkg, useRenderer, type t } from '../common.ts';
+import type React from 'react';
+import { Color, css, Is, pkg, type t, useRenderer } from '../common.ts';
 import { Wrangle } from './u.ts';
 
 export type HostComponentProps = {
   instance: t.DevInstance;
   border?: string;
   renderProps?: t.DevRenderProps;
-  subjectRef?: React.RefObject<HTMLDivElement | null>;
+  subjectRef?: React.Ref<HTMLDivElement>;
   style?: t.CssInput;
 };
 

@@ -9,7 +9,7 @@ export { Path } from '@sys/std/path';
 export { Pkg } from '@sys/std/pkg';
 export { slug } from '@sys/std/random';
 export { Time } from '@sys/std/time';
-export { maybeWait } from '@sys/std/async';
+export { maybeWait, Schedule } from '@sys/std/async';
 export { asArray } from '@sys/std/arr';
 export { Is } from '@sys/std/is';
 export { Rx } from '@sys/std/rx';

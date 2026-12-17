@@ -1,21 +1,19 @@
-import { useEffect, useRef, type FC } from 'react';
+import type { FC } from 'react';
 import { HarnessHost } from '../Harness.Host/mod.ts';
 import { DebugPanel } from '../Harness.Panel.Debug/mod.ts';
 import {
-  COLORS,
   Color,
+  COLORS,
+  css,
+  D,
   ErrorBoundary,
   Is,
-  css,
-  pkg,
+  type t,
   useBusController,
   useRubberband,
-  useSizeObserver,
-  type t,
-} from '../common.ts';
+} from './common.ts';
 import { ErrorFallback } from './ErrorFallback.tsx';
-
-type Size = { width: number; height: number };
+import { useMeasurements } from './use.Measurements.ts';
 
 export const Harness: FC<t.HarnessProps> = (props: t.HarnessProps) => {
   useRubberband(props.allowRubberband ?? false);
@@ -23,13 +21,6 @@ export const Harness: FC<t.HarnessProps> = (props: t.HarnessProps) => {
   /**
    * Hooks:
    */
-  const baseRef = useRef<HTMLDivElement>(null);
-  const hostRef = useRef<HTMLDivElement>(null);
-  const subjectRef = useRef<HTMLDivElement>(null);
-  const debugRef = useRef<HTMLDivElement>(null);
-  const resize = useSizeObserver([baseRef, hostRef, subjectRef]);
-  const size = toSize(baseRef.current);
-
   const controller = useBusController({
     runOnLoad: true,
     bus: props.instance?.bus,
@@ -38,25 +29,10 @@ export const Harness: FC<t.HarnessProps> = (props: t.HarnessProps) => {
     env: props.env,
   });
   const { instance } = controller;
-
-  /**
-   * Effects:
-   */
-  useEffect(() => {
-    const events = controller.events;
-    if (!events) return;
-    if (!(resize.ready && controller.ready)) return;
-
-    // Bubble resize events:
-    events.props.change.fire((d) => {
-      d.size.harness = toSize(baseRef.current);
-      d.size.host = toSize(hostRef.current);
-      d.size.subject = toSize(subjectRef.current);
-      d.size.debug = toSize(debugRef.current);
-    });
-
-    events.redraw.subject();
-  }, [controller.ready, resize.count, baseRef.current, hostRef.current, subjectRef.current]);
+  const { root, rootRef, hostRef, subjectRef, debugRef, narrow } = useMeasurements(
+    controller.ready ? controller.measure : undefined,
+    controller.info.instance.session,
+  );
 
   /**
    * Render:
@@ -69,36 +45,38 @@ export const Harness: FC<t.HarnessProps> = (props: t.HarnessProps) => {
     }),
     base: css({
       position: 'relative',
-      backgroundColor: Is.num(props.background) ? Color.toGrayAlpha(props.background) : props.background,
+      isolation: 'isolate',
+      backgroundColor: Is.num(props.background)
+        ? Color.toGrayAlpha(props.background)
+        : props.background,
       pointerEvents: 'auto',
       display: 'grid',
-      gridTemplateColumns: '1fr auto',
+      gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : '1fr auto',
+      gridTemplateRows: 'minmax(0, 1fr)',
     }),
+    host: css({ zIndex: 0 }),
   };
 
-  const elBody = size.ready && (
+  const elBody = root && Is.bool(narrow) && (
     <ErrorBoundary FallbackComponent={ErrorFallback}>
-      <HarnessHost instance={instance} baseRef={hostRef} subjectRef={subjectRef} />
-      <DebugPanel instance={instance} baseRef={debugRef} hidden={size.width < 950} />
+      <HarnessHost
+        instance={instance}
+        baseRef={hostRef}
+        subjectRef={subjectRef}
+        style={styles.host}
+      />
+      <DebugPanel instance={instance} baseRef={debugRef} harness={root} narrow={narrow} />
     </ErrorBoundary>
   );
 
   return (
     <div
-      ref={baseRef}
-      data-component={`${pkg.name}:Harness`}
+      ref={rootRef}
+      data-component={D.displayName}
+      tabIndex={-1}
       className={css(styles.reset, styles.base, props.style).class}
     >
       {elBody}
     </div>
   );
-};
-
-/**
- * Helpers:
- */
-const toSize = (el?: HTMLDivElement | null): Size & { ready: boolean } => {
-  if (!el) return { ready: false, width: -1, height: -1 };
-  const { width, height } = el.getBoundingClientRect();
-  return { ready: true, width, height };
 };

@@ -6,12 +6,19 @@ import { DEFAULTS, Id, Is, Obj, Rx, RxBus, type t, Test } from './common.ts';
 /**
  * Start the controller and return an event API.
  */
-export function BusController(args: {
+export function BusController(args: ControllerArgs): t.DevEvents {
+  return startController(args).events;
+}
+
+type ControllerArgs = {
   instance: t.DevInstance;
   env?: t.DevEnvVars;
   filter?: (e: t.DevEvent) => boolean;
   until?: t.UntilInput;
-}): t.DevEvents {
+};
+
+/** The mounted harness alone receives the measurement writer, not public event clients. */
+export function startController(args: ControllerArgs) {
   const { env } = args;
   const bus = RxBus.asType<t.DevEvent>(args.instance.bus);
   const instance = args.instance.id;
@@ -252,8 +259,20 @@ export function BusController(args: {
       await (await Ctx.current()).flush();
     });
 
-  /**
-   * API
-   */
-  return events;
+  function measure(session: string, size: t.DevRenderedSize) {
+    if (!isAttachable()) return;
+    const prev = state.measure(session, size);
+    if (!prev) return;
+    const redraw = !Obj.eql(prev.harness, size.harness) || !Obj.eql(prev.host, size.host) ||
+      !Obj.eql(prev.subject, size.subject);
+    if (!redraw) return;
+
+    // A synchronous props observer may already have reset or disposed this controller.
+    const current = state.current;
+    if (!isAttachable() || current.instance.session !== session) return;
+    const id = current.render.props?.subject.renderer?.id;
+    events.redraw.fire({ target: 'subject', renderers: id ? [id] : [] });
+  }
+
+  return { events, measure } as const;
 }

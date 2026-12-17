@@ -1,4 +1,5 @@
 import { ContextState } from '../m.Ctx/Context.State.ts';
+import { measurementStatus } from './Bus.MemoryState.ts';
 import { asArray, Rx, RxBus, slug, type t } from './common.ts';
 
 const DEFAULT = { TIMEOUT: 500 };
@@ -39,7 +40,9 @@ export function BusEvents(args: {
   const info: t.DevEvents['info'] = {
     req$: RxBus.payload<t.DevInfoReqEvent>($, 'sys.dev/info:req'),
     res$: RxBus.payload<t.DevInfoResEvent>($, 'sys.dev/info:res'),
-    changed$: RxBus.payload<t.DevInfoChangedEvent>($, 'sys.dev/info:changed'),
+    changed$: RxBus.payload<t.DevInfoChangedEvent>($, 'sys.dev/info:changed').pipe(
+      Rx.filter((e) => measurementStatus(e.info) !== 'retired'),
+    ),
     async fire(options = {}) {
       const { timeout = DEFAULT.TIMEOUT } = options;
       const tx = slug();

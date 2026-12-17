@@ -11,7 +11,8 @@ export { Harness } from '../mod.ts';
  * Actual specs for the DevHarness modules themselves.
  */
 export const ModuleSpecs = {
-  'sys.ui.dev.Harness': () => import('../ui/Harness/-SPEC.tsx'),
+  'sys.ui.dev.Harness': () => import('../ui/Harness/-spec/-SPEC.tsx'),
+  'sys.ui.dev.Harness.EdgeReveal': () => import('../ui/Harness/-spec/-SPEC.EdgeReveal.tsx'),
   'sys.ui.dev.ModuleList': () => import('../ui/ModuleList/-SPEC.tsx'),
 } as t.SpecImports;
 

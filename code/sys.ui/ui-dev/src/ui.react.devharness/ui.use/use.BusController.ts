@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { DevBus } from '../u/m.Bus/mod.ts';
-import { type t, DEFAULTS, Rx, RxBus, slug, Time } from './common.ts';
+import { startController } from '../u/m.Bus/Bus.Controller.ts';
+import { DEFAULTS, Rx, RxBus, slug, type t, Time } from './common.ts';
 
 type Id = string;
 
@@ -22,14 +22,15 @@ export function useBusController(
   const busid = RxBus.instance(bus);
 
   const [info, setInfo] = useState<t.DevInfo>(DEFAULTS.info);
-  const eventsRef = useRef<t.DevEvents>(undefined);
+  const controller = useRef<ReturnType<typeof startController>>(undefined);
 
   /**
    * Lifecycle
    */
   useEffect(() => {
     const env = args.env;
-    const events = (eventsRef.current = DevBus.Controller({ instance, env }));
+    controller.current = startController({ instance, env });
+    const { events } = controller.current;
     events.info.changed$.pipe(Rx.filter((e) => !!e.info)).subscribe((e) => setInfo(e.info));
 
     /**
@@ -52,7 +53,10 @@ export function useBusController(
     instance,
     info,
     get events() {
-      return eventsRef.current;
+      return controller.current?.events;
+    },
+    get measure() {
+      return controller.current?.measure;
     },
     get ready(): boolean {
       return !!info.render.props;
