@@ -59,6 +59,7 @@ describe('Anchor.Button', () => {
     const disabled = view.getByRole<HTMLButtonElement>('button', { name: 'Unavailable' });
     expect(button.tagName).to.eql('BUTTON');
     expect(button.type).to.eql('button');
+    expect(button.hasAttribute('tabindex')).to.eql(false);
     expect(button.hasAttribute('href')).to.eql(false);
     expect(button.getAttribute('aria-expanded')).to.eql('false');
     expect(button.getAttribute('aria-controls')).to.eql('details');

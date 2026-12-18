@@ -47,14 +47,14 @@ describe('Admonition: owner specimen', () => {
       using preview = await TestReact.render(await host.subject());
       const links = [...preview.container.querySelectorAll('a')];
       expect(links.map((link) => link.getAttribute('tabindex'))).to.eql(['-1', '-1']);
-      expect(about.querySelector('a')?.getAttribute('tabindex')).to.eql(null);
+      expect(about.querySelector('a')?.getAttribute('tabindex')).to.eql('0');
     }
     await press('(reset)');
     expect(buttons().map((el) => el.textContent)).to.include('linksTabbable: true');
     {
       using preview = await TestReact.render(await host.subject());
       const links = [...preview.container.querySelectorAll('a')];
-      expect(links.map((link) => link.getAttribute('tabindex'))).to.eql([null, null]);
+      expect(links.map((link) => link.getAttribute('tabindex'))).to.eql(['0', '0']);
     }
 
     await press('Plain (Note)');

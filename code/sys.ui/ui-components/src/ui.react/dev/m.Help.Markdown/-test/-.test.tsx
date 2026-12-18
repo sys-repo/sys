@@ -116,7 +116,7 @@ describe('@sys/ui-components/react/dev: Dev.Help.Markdown', () => {
       </>,
     );
     const links = [...res.container.querySelectorAll('a')];
-    expect(links.map((link) => link.getAttribute('tabindex'))).to.eql([null, null, '-1', '-1']);
+    expect(links.map((link) => link.getAttribute('tabindex'))).to.eql(['0', '0', '-1', '-1']);
     expect(links.map((link) => link.getAttribute('href'))).to.eql([
       'https://example.com',
       '#details',

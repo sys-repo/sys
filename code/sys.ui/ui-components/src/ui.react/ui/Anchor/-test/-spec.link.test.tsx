@@ -150,8 +150,9 @@ describe('Anchor spec: link grammar', () => {
             expect(focus.rule).to.include('outline:');
           }
           expect(ellipsis.querySelectorAll('a').length).to.eql(1);
-          const extraTargets = ellipsis.querySelectorAll('button, [role="button"], [tabindex="0"]');
-          expect(extraTargets.length).to.eql(0);
+          const targets = ellipsis.querySelectorAll('button, [role="button"], [tabindex="0"]');
+          expect(targets.length).to.eql(enabled ? 1 : 0);
+          if (enabled) expect(targets[0]).to.equal(ellipsisLink);
         } finally {
           act(() => res.dispose());
         }

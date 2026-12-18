@@ -106,6 +106,7 @@ type SharedProps = {
    */
   enabled?: boolean;
   disabledOpacity?: t.Percent | false;
+  /** Enabled links default to 0 for Tab navigation. Buttons keep their native default. */
   tabIndex?: number;
   /** Space-separated IDs of caller-owned descriptions. */
   'aria-describedby'?: string;

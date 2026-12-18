@@ -53,7 +53,7 @@ describe('Prose.Markdown.UI: links', () => {
     expect(links.map((link) => link.getAttribute('href'))).to.eql(['#docs', '#docs', '#docs']);
   });
 
-  it('lets a caller override forward the link tab index to Anchor.UI', async () => {
+  it('leaves Anchor.UI in the Tab order unless the host opts out', async () => {
     const renderers: t.ProseMarkdown.Renderers = {
       link({ href, title, tabIndex, children }) {
         return (
@@ -64,23 +64,21 @@ describe('Prose.Markdown.UI: links', () => {
       },
     };
 
-    const res = await TestReact.render(
-      <ProseMarkdown.UI
-        value='Open [Anchor.UI](https://example.com).'
-        linksTabbable={false}
-        renderers={renderers}
-      />,
-      { strict: false },
+    const props = { value: 'Open [Anchor.UI](https://example.com).', renderers };
+    using res = await TestReact.render(
+      <>
+        <ProseMarkdown.UI {...props} />
+        <ProseMarkdown.UI {...props} linksTabbable />
+        <ProseMarkdown.UI {...props} linksTabbable={false} />
+      </>,
     );
-    try {
-      const link = res.container.querySelector('a')!;
+    const links = [...res.container.querySelectorAll('a')];
+    expect(links.map((link) => link.getAttribute('tabindex'))).to.eql(['0', '0', '-1']);
+    for (const link of links) {
       expect(link.textContent).to.eql('Anchor.UI');
       expect(link.getAttribute('href')).to.eql('https://example.com');
-      expect(link.getAttribute('tabindex')).to.eql('-1');
       expect(link.getAttribute('target')).to.eql('_blank');
       expect(link.getAttribute('rel')).to.eql('noopener noreferrer');
-    } finally {
-      res.dispose();
     }
   });
 

@@ -47,6 +47,26 @@ describe('Anchor.Link', () => {
     expectTypeOf<Props>({ children: 'Label', openIn: 'preview-pane' });
   });
 
+  for (const Control of [A, Link]) {
+    const name = Control === A ? 'A' : 'Anchor.Link';
+    it(`${name} → requests Tab by default and respects caller and availability`, async () => {
+      using res = await TestReact.render(
+        <>
+          <Control href={href}>Default</Control>
+          <Control href={href} tabIndex={-1}>Skip</Control>
+          <Control href={href} tabIndex={3}>Ordered</Control>
+          <Control href={href} tabIndex={0} enabled={false}>Disabled</Control>
+          <Control tabIndex={0}>Missing</Control>
+          <Control href='' tabIndex={0}>Empty</Control>
+        </>,
+      );
+      // The DOM property can read 0 even when the browser sees no explicit request.
+      const links = [...res.container.querySelectorAll('a')];
+      expect(links.map((el) => el.getAttribute('tabindex'))).to.eql(['0', '-1', '3', '-1']);
+      expect(links.map((el) => el.getAttribute('href'))).to.eql([href, href, href, null]);
+    });
+  }
+
   for (const resource of [undefined, 'web'] as const) {
     for (const enabled of [true, false]) {
       for (const openIn of [undefined, 'self', 'new-tab'] as const) {

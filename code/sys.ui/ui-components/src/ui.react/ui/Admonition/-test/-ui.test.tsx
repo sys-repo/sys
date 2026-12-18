@@ -150,9 +150,9 @@ describe('Admonition.UI', () => {
         <UI markdown={markdown} linksTabbable={false} />
       </>,
     );
-    const [native, skipped] = res.container.querySelectorAll('[role="note"]');
+    const [defaults, skipped] = res.container.querySelectorAll('[role="note"]');
     const links = (note: Element) => [...note.querySelectorAll('a')];
-    expect(links(native).map((link) => link.getAttribute('tabindex'))).to.eql([null, null]);
+    expect(links(defaults).map((link) => link.getAttribute('tabindex'))).to.eql(['0', '0']);
     expect(links(skipped).map((link) => link.getAttribute('tabindex'))).to.eql(['-1', '-1']);
     expect(links(skipped).map((link) => link.getAttribute('href'))).to.eql([
       'https://example.com/guide',

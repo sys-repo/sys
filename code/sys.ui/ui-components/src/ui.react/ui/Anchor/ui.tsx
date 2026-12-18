@@ -30,7 +30,7 @@ const AnchorLinkEnabled: t.FC<AnchorLinkProps> = (props) => {
       rel={rel}
       title={title}
       download={download}
-      tabIndex={tabIndex}
+      tabIndex={tabIndex ?? 0}
       aria-disabled={props['aria-disabled']}
       aria-describedby={props['aria-describedby']}
       onClick={props.onClick}
