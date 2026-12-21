@@ -6,23 +6,17 @@ import type { DividerInk, DividerSlot } from './u.dividers.ts';
 const { arrivalTint: tint, arrivalFill: fill } = CssVar;
 const animation = 'keyvalue-cursor-arrival-cue';
 const arrivalGradient = `linear-gradient(var(${tint}, transparent), var(${tint}, transparent))`;
-const lanes = ['atom', 'key', 'value'] as const;
-
-const keyframes = lanes.map((lane) => {
-  return Str.dedent(`
-    @keyframes ${animation}-${lane} {
-      from { ${tint}: var(${fill}); }
-      to { ${tint}: transparent; }
-    }
-  `);
-});
 const arrivalRules = Str.dedent(`
   @property ${tint} {
     syntax: '<color>';
     inherits: false;
     initial-value: transparent;
   }
-`) + `\n${keyframes.join('\n')}`;
+  @keyframes ${animation} {
+    from { ${tint}: var(${fill}); }
+    to { ${tint}: transparent; }
+  }
+`);
 
 /** Share the paint rules across tables without putting a paint element in the subgrid. */
 export const CursorArrivalStyles = () => (
@@ -38,9 +32,7 @@ export function itemPaintProps(
 ) {
   if (!cursor?.current && !divider) return;
   const backgroundColor = cursor?.current ? currentFill : undefined;
-  const lane = cursor?.currentPart ?? 'atom';
-  const key = `${cursor?.encodedPath ?? ''}:${lane}`;
-  const arrival = cursor?.current && cue?.key === key ? cue : undefined;
+  const arrival = cursor?.current && cue?.key === cursor.encodedPath ? cue : undefined;
   const layers = divider ? dividerLayers(divider.ink, divider.fg) : [];
   const hasInk = layers.length > 0;
   if (!hasInk && !arrival) return cursor?.current ? { style: { backgroundColor } } : undefined;
@@ -61,13 +53,12 @@ export function itemPaintProps(
   const duration = arrival.kind === 'target-change' ? 220 : 650;
   return {
     [DataAttr.arrivalCue]: 'true',
-    [DataAttr.arrivalKey]: key,
+    [DataAttr.arrivalKey]: arrival.key,
     [DataAttr.arrivalKind]: arrival.kind,
     style: css({
       ...background,
       [fill]: arrival.fill,
-      // Distinct names restart the flash when the target changes lanes within the same row.
-      animation: `${duration}ms ease-out ${animation}-${lane}`,
+      animation: `${duration}ms ease-out ${animation}`,
     }).style,
   };
 }

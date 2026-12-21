@@ -81,5 +81,5 @@ function toCursorCurrentKey(
   if (!current) return undefined;
   const resolved = Cursor.set({}, items, current).current;
   if (!resolved) return undefined;
-  return `${Obj.Path.encode(resolved.path)}:${resolved.part ?? 'atom'}`;
+  return Obj.Path.encode(resolved.path);
 }

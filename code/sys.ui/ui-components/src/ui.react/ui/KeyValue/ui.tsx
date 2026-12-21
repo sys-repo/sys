@@ -67,9 +67,8 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     layout,
     rootItems: items,
     cursor,
-    cursorCurrentFill: rootFocus.fill.current,
+    cursorCurrentFill: rootFocus.fill,
     cursorArrival,
-    cursorPartFill: rootFocus.fill.part,
     size,
     debug,
   };
@@ -93,7 +92,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         onEnd={reorder.onEnd}
         cursorKeydown={cursorKeydown}
         cursorRootRef={cursorRootRef}
-        cursorCurrentFill={rootFocus.fill.current}
+        cursorCurrentFill={rootFocus.fill}
         cursorArrival={cursorArrival}
         cursorBoundary={cursorBoundary}
         cursorRootFocusHandlers={rootFocus.handlers}

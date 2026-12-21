@@ -26,7 +26,6 @@ import {
 import { keydown } from './u.fixture.keyboard.ts';
 
 const arrival = `[${DataAttr.arrivalCue}="true"]`;
-const cell = `[${DataAttr.cellCurrent}="true"]`;
 const alpha = target('alpha');
 const bravo = target('bravo');
 
@@ -51,18 +50,15 @@ function Table(props: {
 describe('KeyValue.UI: cursor affordance', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  for (const mode of ['static', 'reorder', 'value lane'] as const) {
+  for (const mode of ['static', 'reorder'] as const) {
     it(`${mode}: root focus strengthens the current fill → blur restores it`, async () => {
-      const lane = mode === 'value lane';
+      const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
       using res = await TestReact.render(
-        <Table
-          initial={lane ? KeyValue.Cursor.target(['alpha'], 'value') : bravo}
-          reorder={mode === 'reorder' ? { onChange: () => undefined } : undefined}
-        />,
+        <Table initial={bravo} reorder={reorder} />,
         { strict: false },
       );
       const root = cursorRoot(res.container);
-      const current = selectElement(root, lane ? cell : currentSelector);
+      const current = currentBoundary(root);
       const blurred = backgroundAlpha(current);
       expect(blurred).to.be.greaterThan(0);
       act(() => root.focus());
@@ -244,7 +240,7 @@ describe('KeyValue.UI: cursor affordance', () => {
       using res = await TestReact.render(<Table theme={theme} initial={alpha} />, {
         strict: false,
       });
-      const cue = expectCue(res.container, '/alpha:atom', 'first-adoption');
+      const cue = expectCue(res.container, '/alpha', 'first-adoption');
       const settled = backgroundAlpha(cue);
       expect(settled).to.be.greaterThan(0);
       expect(arrivalAlpha(cue)).to.be.greaterThan(settled);
@@ -266,7 +262,7 @@ describe('KeyValue.UI: cursor affordance', () => {
     expect(res.container.querySelector(currentSelector)).to.equal(null);
     expect(res.container.querySelector(arrival)).to.equal(null);
     act(() => DomMock.Mouse.click(selectElement(res.container, 'button')));
-    expectCue(res.container, '/alpha:atom', 'first-adoption');
+    expectCue(res.container, '/alpha', 'first-adoption');
   });
 
   it('first entry → strong cue; redraw → no replay; move or re-entry → softer cue', async () => {
@@ -284,18 +280,18 @@ describe('KeyValue.UI: cursor affordance', () => {
     const enter = () => act(() => DomMock.Mouse.click(firstBoundary(root), { altKey: true }));
     expect(root.querySelector(arrival)).to.equal(null);
     enter();
-    const strong = arrivalAlpha(expectCue(root, '/alpha:atom', 'first-adoption'));
+    const strong = arrivalAlpha(expectCue(root, '/alpha', 'first-adoption'));
     act(() => DomMock.Mouse.click(selectElement(res.container, 'button')));
     expect(currentBoundary(root).getAttribute(DataAttr.cursorPath)).to.equal('/alpha');
     expect(root.querySelector(arrival)).to.equal(null);
 
     keydown(root, 'ArrowDown');
-    const soft = arrivalAlpha(expectCue(root, '/bravo:atom', 'target-change'));
+    const soft = arrivalAlpha(expectCue(root, '/bravo', 'target-change'));
     expect(soft).to.be.greaterThan(0).and.lessThan(strong);
     keydown(root, 'Escape');
     expect(root.querySelector(currentSelector)).to.equal(null);
     enter();
-    const readopted = arrivalAlpha(expectCue(root, '/alpha:atom', 'target-change'));
+    const readopted = arrivalAlpha(expectCue(root, '/alpha', 'target-change'));
     expect(readopted).to.be.greaterThan(0).and.lessThan(strong);
   });
 
@@ -316,21 +312,16 @@ describe('KeyValue.UI: cursor affordance', () => {
       <Table initial={bravo} reorder={{ onChange: () => undefined }} />,
       { strict: false },
     );
-    expectCue(res.container, '/bravo:atom', 'first-adoption');
+    expectCue(res.container, '/bravo', 'first-adoption');
   });
 
-  it('value → key on the same row changes the arrival animation without remounting', async () => {
-    using res = await TestReact.render(<Table initial={alpha} />, { strict: false });
+  it('a saved cell target cannot highlight a row or trigger arrival', async () => {
+    const stale = { path: ['alpha'], part: 'key' };
+    using res = await TestReact.render(<Table initial={stale} />);
     const root = cursorRoot(res.container);
-    const current = expectCue(root, '/alpha:atom', 'first-adoption');
-    keydown(root, 'ArrowRight', { altKey: true });
-    const valueCue = expectCue(root, '/alpha:value', 'target-change');
-    expect(valueCue).to.equal(current);
-    expect(valueCue.style.animation).to.match(/\bkeyvalue-cursor-arrival-cue-value\b/);
-    keydown(root, 'ArrowLeft', { altKey: true });
-    const keyCue = expectCue(root, '/alpha:key', 'target-change');
-    expect(keyCue).to.equal(current);
-    expect(keyCue.style.animation).to.match(/\bkeyvalue-cursor-arrival-cue-key\b/);
+    act(() => root.focus());
+    expect(root.querySelector(currentSelector)).to.be.null;
+    expect(root.querySelector(arrival)).to.be.null;
   });
 });
 
@@ -342,9 +333,7 @@ function expectCue(root: HTMLElement, key: string, kind: 'first-adoption' | 'tar
   const cue = currentBoundary(root);
   expect([...root.querySelectorAll(currentSelector)]).to.eql([cue]);
   expect([...root.querySelectorAll(arrival)]).to.eql([cue]);
-  const path = cue.getAttribute(DataAttr.cursorPath);
-  const lane = cue.getAttribute(DataAttr.currentPart) ?? 'atom';
-  expect(`${path}:${lane}`).to.equal(key);
+  expect(cue.getAttribute(DataAttr.cursorPath)).to.equal(key);
   expect(cue.getAttribute(DataAttr.arrivalKey)).to.equal(key);
   expect(cue.getAttribute(DataAttr.arrivalKind)).to.equal(kind);
   return cue;

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Keyboard, Rx, type t } from '../../common.ts';
-import { setTarget } from '../m/m.Cursor.u.ts';
+import { toEntryChange } from '../m/m.Cursor.u.ts';
 import { cursorRoot, focusCursorRoot, shouldLetKeyValueHandle } from './u.dom.ts';
-import { eql, target as toTarget, toScope } from './u.resolve.ts';
+import { toScope } from './u.resolve.ts';
 
 /**
  * Hook: host-owned keyboard entry into a rendered KeyValue cursor root.
@@ -57,32 +57,9 @@ function enterFirstCursorItem(args: {
   const target = toScope(items, []).items[0]?.target;
   if (!target) return false;
 
-  const change = toEntryChange({ model, items, target });
+  const change = toEntryChange({ entry: 'option-enter', model, items, target });
   if (!change) return false;
 
   cursor.onChange?.(change);
   return true;
-}
-
-function toEntryChange(args: {
-  readonly model: t.KeyValue.Cursor.Model;
-  readonly items: readonly t.KeyValue.Item[];
-  readonly target: t.KeyValue.Cursor.Target;
-}): t.KeyValue.Cursor.EntryChange | undefined {
-  const nextTarget = toTarget(args.target.path, args.target.part);
-  const command: t.KeyValue.Cursor.Command<'cursor:set'> = {
-    name: 'cursor:set',
-    payload: { target: nextTarget },
-  };
-  const previous = args.model;
-  const next = setTarget(previous, args.items, nextTarget);
-  if (!eql(next.current, nextTarget)) return undefined;
-  return {
-    reason: 'cursor:entry',
-    entry: 'option-enter',
-    previous,
-    next,
-    target: nextTarget,
-    command,
-  };
 }

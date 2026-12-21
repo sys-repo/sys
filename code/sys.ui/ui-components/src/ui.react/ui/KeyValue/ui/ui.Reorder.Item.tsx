@@ -1,6 +1,6 @@
 import type React from 'react';
-import { DataAttr, Dom, Reorder as ReorderBase, useDragControls } from '../common.ts';
-import { toElement } from '../m.Cursor/u/u.dom.ts';
+import { DataAttr, Reorder as ReorderBase, useDragControls } from '../common.ts';
+import { toRowGestureTarget } from '../m.Cursor/u/u.dom.ts';
 
 type ItemProps = React.ComponentProps<typeof ReorderBase.Item<string, 'div'>>;
 
@@ -8,10 +8,9 @@ type ItemProps = React.ComponentProps<typeof ReorderBase.Item<string, 'div'>>;
 export function ReorderItem(props: ItemProps) {
   const controls = useDragControls();
   const onPointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
-    const target = toElement(event.target);
-    if (!target || !event.currentTarget.contains(target) || event.defaultPrevented) return;
-    if (event.button !== 0 || event.isPrimary === false) return;
-    if (Dom.Interactive.Is.within(target, event.currentTarget)) return;
+    if (event.defaultPrevented || event.button !== 0 || event.isPrimary === false) return;
+    const target = toRowGestureTarget(event);
+    if (!target) return;
     if ('isContentEditable' in target && target.isContentEditable) return;
     if (event.pointerType === 'mouse') {
       const cell = target.closest(`[${DataAttr.selectableCell}]`);

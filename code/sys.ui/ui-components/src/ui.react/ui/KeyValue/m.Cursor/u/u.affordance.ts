@@ -1,15 +1,8 @@
 import type React from 'react';
-import { Color, D, DataAttr, Is, type t } from '../../common.ts';
-
-const keyValueRoot = `[data-component="${D.displayName}"]`;
-
-type CursorFill = {
-  readonly current: t.Color.Rgba;
-  readonly part: t.Color.Rgba;
-};
+import { Color, DataAttr, Is, keyValueRootSelector, type t } from '../../common.ts';
 
 /** True when the actual KeyValue cursor root, not a descendant, owns DOM focus. */
-export function isCursorRootFocused(root: HTMLElement | null | undefined) {
+export function isCursorRootFocused(root: Element | null | undefined) {
   if (Is.nil(root)) return false;
   // The document reports the shadow host rather than the focused root within it.
   const scope = root.getRootNode();
@@ -22,14 +15,8 @@ export function toCursorAffordance(
   rootFocused: boolean,
   canCueReturn: boolean,
 ) {
-  const focused: CursorFill = {
-    current: Color.alpha(Color.BLUE, theme.is.light ? 0.12 : 0.17),
-    part: Color.ruby(0.24),
-  };
-  const blurred: CursorFill = {
-    current: Color.alpha(theme.fg, theme.is.light ? 0.04 : 0.08),
-    part: Color.ruby(0.12),
-  };
+  const focused = Color.alpha(Color.BLUE, theme.is.light ? 0.12 : 0.17);
+  const blurred = Color.alpha(theme.fg, theme.is.light ? 0.04 : 0.08);
 
   const onBlur = toFocusHandler(blurred, (root) => root.removeAttribute(DataAttr.focusReturn));
   const onFocus = toFocusHandler(
@@ -43,22 +30,15 @@ export function toCursorAffordance(
 }
 
 function toFocusHandler(
-  fill: CursorFill,
+  fill: t.Color.Rgba,
   onRoot: (root: HTMLElement) => void,
 ): React.FocusEventHandler<HTMLElement> {
   return ({ currentTarget, target }) => {
     if (currentTarget !== target) return;
-    applyCursorFill(currentTarget, fill);
+    const selector = `[${DataAttr.current}="true"]`;
+    for (const el of currentTarget.querySelectorAll<HTMLElement>(selector)) {
+      if (el.closest(keyValueRootSelector) === currentTarget) el.style.backgroundColor = fill;
+    }
     onRoot(currentTarget);
   };
-}
-
-function applyCursorFill(root: HTMLElement, fill: CursorFill) {
-  const paint = (attr: string, color: t.Color.Rgba) => {
-    for (const el of root.querySelectorAll<HTMLElement>(`[${attr}="true"]`)) {
-      if (el.closest(keyValueRoot) === root) el.style.backgroundColor = color;
-    }
-  };
-  paint(DataAttr.current, fill.current);
-  paint(DataAttr.cellCurrent, fill.part);
 }

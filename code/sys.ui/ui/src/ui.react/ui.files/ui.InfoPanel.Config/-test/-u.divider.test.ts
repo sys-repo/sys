@@ -77,6 +77,8 @@ describe('Files.InfoPanel.Config: divider insertion', () => {
   it('does not insert for missing, hidden, or empty cursor targets', () => {
     const items: ConfigItem[] = ['events'];
 
+    const stale = { path: ['events'], part: 'key' as const };
+    expect(insertDividerAfterCursor({ items, current: stale })).to.eql(undefined);
     expect(insertDividerAfterCursor({ items })).to.eql(undefined);
     expect(insertDividerAfterCursor({ items, current: target('status') })).to.eql(undefined);
     expect(insertDividerAfterCursor({ items, current: target('group:title') })).to.eql(undefined);

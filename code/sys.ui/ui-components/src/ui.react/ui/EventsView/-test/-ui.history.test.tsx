@@ -171,8 +171,11 @@ describe('EventsView history', () => {
     expect(requests).to.eql([false]);
     expect(current(root)?.textContent).to.include(older.key);
     expect(document.activeElement).to.equal(root);
-    // Option+Left can enter a KeyValue lane, so exercise it last.
-    for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'isComposing', 'altKey'] as const) {
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      expect(keydown(root, key, { altKey: true })).to.eql(false);
+    }
+    expect(requests).to.eql([false]);
+    for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'isComposing'] as const) {
       keydown(root, 'ArrowLeft', { [flag]: true });
       expect(requests, flag).to.eql([false]);
     }

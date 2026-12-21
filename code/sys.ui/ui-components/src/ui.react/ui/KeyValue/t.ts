@@ -2,8 +2,7 @@ import type React from 'react';
 import type { t } from '../common.ts';
 
 /**
- * Types for the KeyValue primitive.
- * A minimal table for rendering key/value data with optional titles and dividers.
+ * Key/value rows and groups.
  */
 export declare namespace KeyValue {
   /**
@@ -202,59 +201,59 @@ export declare namespace KeyValue {
   }
 
   /**
-   * Cursor model for command-addressable KeyValue item projections.
-   * This is controlled interaction/navigation state, intentionally separate from
-   * a complete ARIA/grid accessibility contract. Consumers and future
-   * accessibility adapters own semantic roles, announcements, and domain
-   * workflow accessibility.
+   * The cursor identifies one item independently of focus and text selection.
+   * It does not provide ARIA grid semantics. Hosts own roles and announcements.
    */
   export namespace Cursor {
-    /** Public runtime surface for the KeyValue cursor model. */
+    /** Resolve items and request moves without changing the supplied model. */
     export type Lib = {
       /** Host-owned keyboard cursor adapters. */
       readonly Keyboard: Keyboard.Lib;
-      target(path: t.ObjectPath, part?: Part): Target;
+      /** Create a target from an ID path without checking that the item exists. */
+      target(path: t.ObjectPath): Target;
+      /** True only when both targets exist and have the same path. */
       eql(a?: Target, b?: Target): boolean;
+      /** List navigable children of a group, or top-level items if the path is omitted. */
       scope(items: KeyValue.Item[], path?: t.ObjectPath): Scope;
-      /** Insert a KeyValue item after the current cursor target in its sibling scope. */
+      /** Insert a sibling immediately after the current item. */
       insertAfter: Insert.After;
-      /** Convenience helper for routing a `cursor:set` command. */
+      /** Set a navigable target, ignore an unknown one, or omit it to clear the cursor. */
       set(model: Model, items: KeyValue.Item[], target?: Target): Model;
-      /** Move to the next cursor-addressable sibling in the current scope. */
+      /** Move to the next navigable sibling. Start at the first if none is current. */
       next(model: Model, items: KeyValue.Item[]): Model;
-      /** Move to the previous cursor-addressable sibling in the current scope. */
+      /** Move to the previous navigable sibling. Start at the last if none is current. */
       previous(model: Model, items: KeyValue.Item[]): Model;
-      /** Move to the next cursor target at `hr`-delimited block granularity. */
+      /** Move to the end of this block, then to the start of the next. */
       nextBlock(model: Model, items: KeyValue.Item[]): Model;
-      /** Move to the previous cursor target at `hr`-delimited block granularity. */
+      /** Move to the start of this block, then to the end of the previous one. */
       previousBlock(model: Model, items: KeyValue.Item[]): Model;
-      /** Move to the first cursor-addressable sibling in the current scope. */
+      /** Move to the first navigable sibling. */
       first(model: Model, items: KeyValue.Item[]): Model;
-      /** Move to the last cursor-addressable sibling in the current scope. */
+      /** Move to the last navigable sibling. */
       last(model: Model, items: KeyValue.Item[]): Model;
-      left(model: Model, items: KeyValue.Item[]): Model;
-      right(model: Model, items: KeyValue.Item[]): Model;
+      /** Move to the first navigable child of the current group. */
       enter(model: Model, items: KeyValue.Item[]): Model;
+      /** Return to the parent group, or clear a top-level target. */
       exit(model: Model): Model;
-      /** Route a data-only cursor command through the cursor reducer. */
+      /** Return the model resulting from a cursor command. */
       cmd(model: Model, items: KeyValue.Item[], command: Command): Model;
     };
 
-    /** Host-owned keyboard cursor adapters. */
+    /**
+     * Optional host shortcuts for Option+Enter.
+     */
     export namespace Keyboard {
-      /** Public host-owned keyboard cursor adapter surface. */
+      /** Bind entry and insertion to a table. */
       export type Lib = {
-        /** Host-owned keyboard entry into a rendered KeyValue cursor root. */
+        /** Focus the table from outside it. */
         readonly useEntry: UseEntry;
-        /** Host-owned keyboard item insertion after the current rendered KeyValue cursor target. */
+        /** Request an insertion after the current item. */
         readonly useInsertAfter: UseInsertAfter;
       };
 
       /**
-       * Hook factory for host-owned keyboard entry into a rendered KeyValue cursor root.
-       *
-       * Handles host/global `Option+Enter` only. Focused-root keyboard cursor grammar remains owned
-       * by `KeyValue.UI`.
+       * Option+Enter focuses the table and requests its first navigable item if none is current.
+       * The shortcut yields to the table and other focused controls.
        *
        * ```tsx
        * const keyboard = KeyValue.Cursor.Keyboard.useEntry({ enabled: hostOwnsEntry, items, cursor });
@@ -265,58 +264,44 @@ export declare namespace KeyValue {
         args?: EntryArgs<T>,
       ) => EntryHook<T>;
 
-      /** Input for host-owned KeyValue cursor keyboard entry. */
+      /** Use the same items and cursor as `KeyValue.UI`. */
       export type EntryArgs<T extends HTMLElement = HTMLDivElement> = {
-        /** Host element containing the rendered KeyValue cursor root. Generated when omitted. */
+        /** Supply an existing host ref or use the one returned by `useEntry`. */
         ref?: React.RefObject<T | null>;
-        /**
-         * Whether this host currently owns the global `Option+Enter` entry shortcut.
-         *
-         * Defaults to true. In multi-host compositions, gate this so only one command-scope owner is
-         * enabled at a time.
-         */
+        /** Defaults to true. Enable global entry for only one table at a time. */
         enabled?: boolean;
-        /** KeyValue item projection used to resolve the first cursor-addressable target. */
         items?: KeyValue.Item[];
-        /** Controlled cursor props for emitting entry changes; keep coherent with `KeyValue.UI`. */
         cursor?: Pick<Props, 'enabled' | 'entry' | 'model' | 'onChange'>;
       };
 
-      /** Result of host-owned KeyValue cursor keyboard entry wiring. */
+      /** Attach `ref` to the element containing the table. */
       export type EntryHook<T extends HTMLElement = HTMLDivElement> = {
-        /** Ref to place on the host element containing the rendered KeyValue cursor root. */
         readonly ref: React.RefObject<T | null>;
       };
 
       /**
-       * Hook factory for host-owned item insertion after the current KeyValue cursor target.
-       *
-       * Handles host/global `Option+Enter` only while a rendered cursor root is focused and a
-       * current cursor target exists. Hosts provide the item factory and own item-state mutation.
+       * With the table focused, Option+Enter requests a sibling after the current item.
+       * Supply `createItem` and adopt `e.next` in `onChange` to keep the insertion.
        */
       export type UseInsertAfter = <T extends HTMLElement = HTMLDivElement>(
         args?: InsertAfterArgs<T>,
       ) => InsertAfterHook<T>;
 
-      /** Input for host-owned KeyValue cursor item insertion after the current target. */
+      /** Use the same items and cursor as `KeyValue.UI`. */
       export type InsertAfterArgs<T extends HTMLElement = HTMLDivElement> = {
-        /** Host element containing the rendered KeyValue cursor root. Generated when omitted. */
+        /** Share the host ref with `useEntry` when using both shortcuts. */
         ref?: React.RefObject<T | null>;
-        /** Whether this host currently owns the global `Option+Enter` insertion shortcut. */
+        /** Enable insertion with Option+Enter. Defaults to true. */
         enabled?: boolean;
-        /** KeyValue item projection to mutate. */
         items?: readonly KeyValue.Item[];
-        /** Controlled cursor model used to resolve the insertion point. */
         cursor?: Pick<Props, 'enabled' | 'model'>;
-        /** Item or item factory inserted after the current cursor target. */
+        /** Return `undefined` from the factory to decline insertion. */
         createItem?: Insert.CreateItem | KeyValue.Item;
-        /** Receives the insertion change; hosts own item-state persistence. */
         onChange?: (e: Insert.Change) => void;
       };
 
-      /** Result of host-owned KeyValue cursor item insertion wiring. */
+      /** Attach `ref` to the element containing the table. */
       export type InsertAfterHook<T extends HTMLElement = HTMLDivElement> = {
-        /** Ref to place on the host element containing the rendered KeyValue cursor root. */
         readonly ref: React.RefObject<T | null>;
       };
     }
@@ -343,30 +328,18 @@ export declare namespace KeyValue {
     };
 
     /**
-     * Configured cursor-entry behavior.
-     * Default pointer entry is Option-click. With entry and keyboard navigation enabled,
-     * if the root has focus and the model has no current item, Enter or ArrowDown requests
-     * the first addressable item; ArrowUp requests the last. A match emits `cursor:navigation`;
-     * with no target, the key is not consumed.
-     * Enter on a current group requests its first addressable child. Option+Enter with no
-     * current item requests the first item as `cursor:entry`.
+     * Choose how to start browsing: Option-click (default), click, or `false` to disable entry.
+     * With the table focused and no current item, Enter or ↓ requests the first navigable item;
+     * ↑ requests the last. These emit `cursor:navigation`. Option+Enter requests the first as
+     * `cursor:entry`. With no destination, the table leaves the key to the browser.
      */
     export type Entry = false | EntryMode;
 
     /** Enabled pointer cursor-entry mode. */
     export type EntryMode = 'option-click' | 'click';
 
-    /**
-     * Cursor-entry input that emitted a controlled entry change.
-     * - `option-enter` enters the first cursor-addressable item.
-     * - `option-arrow-left` enters the first key lane.
-     * - `option-arrow-right` enters the first value lane.
-     */
-    export type EntryInput =
-      | EntryMode
-      | 'option-enter'
-      | 'option-arrow-left'
-      | 'option-arrow-right';
+    /** Pointer entry or Option+Enter on the first addressable item. */
+    export type EntryInput = EntryMode | 'option-enter';
 
     /** Configured cursor-navigation behavior. */
     export type Navigation = false | NavigationMode;
@@ -381,15 +354,7 @@ export declare namespace KeyValue {
     export type ArrivalMode = 'flash';
 
     /** Keyboard input that maps to a cursor-navigation command. */
-    export type NavigationKey =
-      | 'ArrowUp'
-      | 'ArrowDown'
-      | 'ArrowLeft'
-      | 'ArrowRight'
-      | 'Home'
-      | 'End'
-      | 'Enter'
-      | 'Escape';
+    export type NavigationKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End' | 'Enter' | 'Escape';
 
     /** Cursor change emitted by rendered KeyValue cursor inputs. */
     export type Change = EntryChange | NavigationChange;
@@ -417,16 +382,10 @@ export declare namespace KeyValue {
     /** Receives controlled KeyValue cursor changes. */
     export type ChangeHandler = (e: Change) => void;
 
-    /** Supported row projection lanes for a cursor target. */
-    export type Part = 'key' | 'value';
+    /** Stable IDs from the outermost group to the item, e.g. `['files', 'document']`. */
+    export type Target = { readonly path: t.ObjectPath };
 
-    /** Stable cursor target for one projected item or item lane in a KeyValue item tree. */
-    export type Target = {
-      readonly path: t.ObjectPath;
-      readonly part?: Part;
-    };
-
-    /** Single-cursor model; future multi-target semantics are intentionally outside this model. */
+    /** Start with `{}` to leave the cursor unset. */
     export type Model = { readonly current?: Target };
 
     /** One cursor-addressable item in a resolved cursor scope. */
@@ -434,7 +393,6 @@ export declare namespace KeyValue {
       readonly target: Target;
       readonly id: string;
       readonly item: KeyValue.Item;
-      readonly parts: readonly Part[];
       readonly enterable: boolean;
     };
 
@@ -497,8 +455,6 @@ export declare namespace KeyValue {
       | 'cursor:previous-block'
       | 'cursor:first'
       | 'cursor:last'
-      | 'cursor:left'
-      | 'cursor:right'
       | 'cursor:enter'
       | 'cursor:exit';
 
@@ -511,8 +467,6 @@ export declare namespace KeyValue {
       readonly 'cursor:previous-block': Record<string, never>;
       readonly 'cursor:first': Record<string, never>;
       readonly 'cursor:last': Record<string, never>;
-      readonly 'cursor:left': Record<string, never>;
-      readonly 'cursor:right': Record<string, never>;
       readonly 'cursor:enter': Record<string, never>;
       readonly 'cursor:exit': Record<string, never>;
     };
@@ -592,14 +546,9 @@ export declare namespace KeyValue {
   }
 
   /**
-   * Props for the whole `KeyValue.UI` instance. Set its width, margins, and surrounding padding
-   * on a caller-owned host. Use `layout.rowGap` and `layout.columnGap` for spacing inside KeyValue
-   * (for example, replace `style={{ gap: '9px 17px' }}` with
-   * `layout={{ kind: 'table', rowGap: 9, columnGap: 17 }}`).
-   *
-   * KeyValue owns its grid, rows, dividers, and keyboard focus indicators. Do not use host CSS
-   * to target those internals or override their focus states. Controls you render in cells can
-   * still be styled through their own public APIs.
+   * Set width, margins and padding on the host. Use `layout.rowGap` and `layout.columnGap`
+   * inside the table. Style cell controls through their own APIs, not CSS overrides of
+   * KeyValue’s grid or focus indicators.
    */
   export type Props = {
     items?: Item[];

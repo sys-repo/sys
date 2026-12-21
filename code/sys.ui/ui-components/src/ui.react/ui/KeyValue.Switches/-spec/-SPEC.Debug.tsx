@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, STORAGE_KEY, type t } from './common.ts';
 import { CursorDebug } from '../../KeyValue/-spec/mod.ts';
@@ -34,12 +34,12 @@ export type DebugProps = { debug: DebugSignals; style?: t.Style.Input };
 /**
  * Debug signal bundle.
  */
-export type DebugSignals = Awaited<ReturnType<typeof createDebugSignals>>;
+export type DebugSignals = ReturnType<typeof createDebugSignals>;
 
 /**
  * Create the debug harness signals.
  */
-export async function createDebugSignals() {
+export function createDebugSignals() {
   const s = Signal.create;
   const store = LocalStorage.immutable<Storage>(STORAGE_KEY.DEV, defaults);
   const snap = store.current;
@@ -147,12 +147,15 @@ export const Debug: React.FC<DebugProps> = (props) => {
       {p.cursor.enabled.value && (
         <>
           <CursorDebug.ArrivalButton arrival={p.cursor.arrival} />
-          <CursorDebug.Help theme={theme.name} />
+          <CursorDebug.Help
+            theme={theme.name}
+            extraSteps={[{ gesture: 'Space', text: 'toggles the current switch if enabled.' }]}
+          />
         </>
       )}
 
       <hr />
-      <div className={Styles.title.class}>{'Samples'}</div>
+      <div className={Styles.title.class}>Samples</div>
       <Dev.Button block label={() => `sample: basic`} onClick={() => selectSample('basic')} />
       <Dev.Button block label={() => `sample: mixed`} onClick={() => selectSample('mixed')} />
       <Dev.Button block label={() => `sample: grouped`} onClick={() => selectSample('grouped')} />
@@ -160,7 +163,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <hr />
       <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
       <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
-      <Dev.ObjectView name={'debug'} data={v} expand={0} style={{ marginTop: 20 }} />
+      <Dev.ObjectView name='debug' data={v} expand={0} style={{ marginTop: 20 }} />
     </div>
   );
 };

@@ -5,8 +5,8 @@ import { Switches } from '../mod.ts';
 import { createDebugSignals, Debug } from './-SPEC.Debug.tsx';
 import { SAMPLE } from './-samples.tsx';
 
-export default Spec.describe(D.displayName, async (e) => {
-  const debug = await createDebugSignals();
+export default Spec.describe(D.displayName, (e) => {
+  const debug = createDebugSignals();
   const p = debug.props;
 
   function Root() {

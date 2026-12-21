@@ -34,7 +34,7 @@ export function toInteraction(
     value,
     enabled: isEnabled,
     toggle(synthetic, next = !value) {
-      if (!isEnabled) return;
+      if (!isEnabled || synthetic.defaultPrevented) return;
       if (isCursorEntryIntent(synthetic, cursor)) return;
       const args = toToggleArgs({
         item,
@@ -76,5 +76,7 @@ export function toToggleArgs(
 
 function isCursorEntryIntent(event: t.ReactMouseEvent, cursor?: CursorOptions): boolean {
   if (!cursor || cursor.enabled === false) return false;
+  // The native button also emits clicks for keyboard and assistive activation.
+  if (event.detail === 0 && event.currentTarget.getAttribute('role') === 'switch') return false;
   return isCursorEntryClick(event, cursor.entry);
 }

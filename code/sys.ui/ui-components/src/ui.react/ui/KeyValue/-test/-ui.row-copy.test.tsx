@@ -138,6 +138,13 @@ describe('KeyValue row layout and Copy', () => {
     );
     expect(mousePress(within(keys.container).getByText('Document')).defaultPrevented).to.be.false;
 
+    // A read-only table is not a drag handle for its enclosing row.
+    const details = <KeyValue.UI items={[{ k: 'Details' }]} />;
+    using outer = await TestReact.render(
+      <KeyValue.UI items={[{ id: 'outer', k: 'Outer', v: details }]} reorder={reorder} />,
+    );
+    expect(mousePress(within(outer.container).getByText('Details')).defaultPrevented).to.be.false;
+
     // A selectable host value must not veto reorder inside a nested KeyValue.
     const inner = <KeyValue.UI items={items} reorder={reorder} />;
     using nested = await TestReact.render(

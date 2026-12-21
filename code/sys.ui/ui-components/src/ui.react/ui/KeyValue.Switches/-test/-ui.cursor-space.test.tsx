@@ -6,199 +6,168 @@ import {
   DomMock,
   expect,
   it,
+  type t,
   TestReact,
+  within,
 } from '../../../-test.ts';
-import type { t } from '../../../-test.ts';
-import { keydown } from '../../KeyValue/-test/u.fixture.keyboard.ts';
+import { focusRoot } from '../../KeyValue/-test/u.fixture.cursor.ts';
+import { keydown, keyup } from '../../KeyValue/-test/u.fixture.keyboard.ts';
 import { KeyValue } from '../../KeyValue/mod.ts';
 import { Switches } from '../mod.ts';
 
-const rootSelector = '[data-keyvalue-cursor-root="true"]';
+const current = { path: ['group', 'bravo'] };
 
 describe('KeyValue.Switches: cursor Space action', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  it('toggles the current row atom with Space from the cursor root', async () => {
-    const toggles: t.KeyValueSwitches.Item.Toggle.Args[] = [];
-    const res = await TestReact.render(
-      <Switches.UI
-        cursor={{ model: { current: { path: ['alpha'] } }, onChange: () => undefined }}
-        items={[{ id: 'alpha', value: false, onToggle: (e) => toggles.push(e) }]}
-      />,
-      { strict: false },
-    );
+  for (const entry of [undefined, 'click'] as const) {
+    it(`${entry ?? 'default'}: row Space and native switch activation each toggle once`, async () => {
+      const toggles: t.KeyValueSwitches.Item.Toggle.Args[] = [];
+      const onToggle: t.KeyValueSwitches.Item.Toggle.Handler = (e) => toggles.push(e);
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      using view = await TestReact.render(
+        <Switches.UI
+          cursor={{ entry, model: { current }, onChange: (e) => changes.push(e) }}
+          items={[
+            { id: 'bravo', value: false, onToggle },
+            {
+              id: 'group',
+              kind: 'group',
+              items: [{ id: 'alpha', onToggle }, { id: 'bravo', value: true, onToggle }],
+            },
+          ]}
+        />,
+      );
+      const root = focusRoot(view.container);
+      expect(keydown(root, ' ').defaultPrevented).to.be.true;
+      expect(toggles.length).to.equal(1);
+      const [row] = toggles;
+      expect(row.item.id).to.equal('bravo');
+      expect([row.current, row.next]).to.eql([true, false]);
+      expect(row.command).to.eql({
+        name: 'keyvalue-switches:toggle',
+        payload: { target: current, next: false },
+      });
+      expect(row.source.kind).to.equal('cursor-keyboard');
+      expect(row.synthetic).to.be.undefined;
 
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    keydown(root, ' ');
+      const button = within(root).getAllByRole('switch')[2];
+      act(() => button.focus());
+      expect(keydown(button, ' ').defaultPrevented).to.be.false;
+      keyup(button, ' ');
+      expect(toggles.length).to.equal(1);
+      // The mock does not synthesize the native click from Space. Deliver it separately.
+      act(() => DomMock.Mouse.click(button, { detail: 0 }));
+      expect(toggles.map((e) => e.command.payload.target)).to.eql([current, current]);
+      const native = toggles[1];
+      expect(native.source.kind).to.equal('pointer');
+      if (native.source.kind === 'pointer') expect(native.source.event).to.equal(native.synthetic);
+      expect(native.synthetic?.detail).to.equal(0);
+      expect(document.activeElement).to.equal(button);
+      expect(changes).to.be.empty;
 
-    expect(toggles.length).to.eql(1);
-    expect(toggles[0].item.id).to.eql('alpha');
-    expect(toggles[0].current).to.eql(false);
-    expect(toggles[0].next).to.eql(true);
-    expect(toggles[0].command.name).to.eql('keyvalue-switches:toggle');
-    expect(toggles[0].command.payload.target).to.eql({ path: ['alpha'] });
-    expect(toggles[0].source.kind).to.eql('cursor-keyboard');
-    expect(toggles[0].synthetic).to.eql(undefined);
+      act(() => DomMock.Mouse.click(button, { detail: 1, altKey: !entry }));
+      expect(toggles.length).to.equal(2);
+    });
+  }
 
-    act(() => res.dispose());
-    await Promise.resolve();
-  });
-
-  it('toggles the current value lane and preserves command target truth', async () => {
-    const toggles: t.KeyValueSwitches.Item.Toggle.Args[] = [];
-    const res = await TestReact.render(
-      <Switches.UI
-        cursor={{
-          model: { current: { path: ['alpha'], part: 'value' } },
-          onChange: () => undefined,
-        }}
-        items={[{ id: 'alpha', value: true, onToggle: (e) => toggles.push(e) }]}
-      />,
-      { strict: false },
-    );
-
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    keydown(root, ' ');
-
-    expect(toggles.length).to.eql(1);
-    expect(toggles[0].next).to.eql(false);
-    expect(toggles[0].command.payload.target).to.eql({ path: ['alpha'], part: 'value' });
-    expect(toggles[0].source.kind).to.eql('cursor-keyboard');
-
-    act(() => res.dispose());
-    await Promise.resolve();
-  });
-
-  it('does not toggle key-lane targets', async () => {
+  it('rejects saved cell targets instead of treating them as row permission', async () => {
     const toggles: string[] = [];
-    const res = await TestReact.render(
+    for (const part of ['key', 'value'] as const) {
+      const stale = { path: ['alpha'], part };
+      using view = await TestReact.render(
+        <Switches.UI
+          cursor={{ model: { current: stale }, onChange() {} }}
+          items={[{ id: 'alpha', onToggle: (e) => toggles.push(e.item.id) }]}
+        />,
+      );
+      const root = focusRoot(view.container);
+      expect(keydown(root, ' ').defaultPrevented).to.be.false;
+    }
+    expect(toggles).to.be.empty;
+  });
+
+  it('cancels owned Space repeats without toggling again', async () => {
+    const targets: t.KeyValue.Cursor.Target[] = [];
+    using view = await TestReact.render(
       <Switches.UI
-        cursor={{ model: { current: { path: ['alpha'], part: 'key' } }, onChange: () => undefined }}
-        items={[{ id: 'alpha', value: false, onToggle: (e) => toggles.push(e.item.id) }]}
+        cursor={{ model: { current: { path: ['alpha'] } }, onChange() {} }}
+        items={[{ id: 'alpha', onToggle: (e) => targets.push(e.command.payload.target) }]}
       />,
-      { strict: false },
     );
+    const root = focusRoot(view.container);
+    expect(keydown(root, ' ').defaultPrevented).to.be.true;
+    expect(keydown(root, ' ', { repeat: true }).defaultPrevented).to.be.true;
+    expect(targets).to.eql([{ path: ['alpha'] }]);
+  });
 
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    const event = keydown(root, ' ');
-
-    expect(event.defaultPrevented).to.eql(true);
-    expect(toggles).to.eql([]);
-
-    act(() => res.dispose());
-    await Promise.resolve();
+  it('ignores handled, composing, modified and nested-root Space', async () => {
+    const toggles: string[] = [];
+    const cursor = { model: { current: { path: ['alpha'] } }, onChange() {} };
+    const child = <KeyValue.UI items={[{ id: 'alpha', k: 'Child' }]} cursor={cursor} />;
+    using view = await TestReact.render(
+      <Switches.UI
+        cursor={cursor}
+        items={[{ id: 'alpha', label: child, onToggle: (e) => toggles.push(e.item.id) }]}
+      />,
+    );
+    const root = focusRoot(view.container);
+    root.addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    keydown(root, ' ');
+    keydown(root, ' ', { isComposing: true });
+    keydown(root, ' ', { altKey: true });
+    const nested = focusRoot(root);
+    expect(keydown(nested, ' ').defaultPrevented).to.be.false;
+    expect(toggles).to.be.empty;
   });
 
   it('does not toggle disabled rows or rows without handlers', async () => {
     const toggles: string[] = [];
-    const res = await TestReact.render(
-      <Switches.UI
-        cursor={{ model: { current: { path: ['alpha'] } }, onChange: () => undefined }}
-        items={[
-          {
-            id: 'alpha',
-            value: false,
-            enabled: false,
-            onToggle: (e) => toggles.push(e.item.id),
-          },
-          { id: 'bravo', value: false },
-        ]}
-      />,
-      { strict: false },
-    );
-
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    const event = keydown(root, ' ');
-
-    expect(event.defaultPrevented).to.eql(true);
-    expect(toggles).to.eql([]);
-
-    act(() => res.dispose());
-    await Promise.resolve();
-  });
-
-  it('resolves nested group cursor paths to the correct switch row', async () => {
-    const toggles: string[] = [];
-    const res = await TestReact.render(
-      <Switches.UI
-        cursor={{
-          model: { current: { path: ['group', 'nested'], part: 'value' } },
-          onChange: () => undefined,
-        }}
-        items={[
-          { id: 'alpha', value: false, onToggle: (e) => toggles.push(e.item.id) },
-          {
-            id: 'group',
-            kind: 'group',
-            items: [
-              { id: 'nested', value: false, onToggle: (e) => toggles.push(e.item.id) },
-              { id: 'other', value: false, onToggle: (e) => toggles.push(e.item.id) },
-            ],
-          },
-        ]}
-      />,
-      { strict: false },
-    );
-
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    keydown(root, ' ');
-
-    expect(toggles).to.eql(['nested']);
-
-    act(() => res.dispose());
-    await Promise.resolve();
+    for (const id of ['alpha', 'bravo']) {
+      using view = await TestReact.render(
+        <Switches.UI
+          cursor={{ model: { current: { path: [id] } }, onChange() {} }}
+          items={[
+            { id: 'alpha', enabled: false, onToggle: (e) => toggles.push(e.item.id) },
+            { id: 'bravo' },
+          ]}
+        />,
+      );
+      expect(keydown(focusRoot(view.container), ' ').defaultPrevented).to.be.true;
+    }
+    expect(toggles).to.be.empty;
   });
 
   it('does not add generic activation behavior to KeyValue.UI', async () => {
     const activations: string[] = [];
-    const res = await TestReact.render(
+    using view = await TestReact.render(
       <KeyValue.UI
-        cursor={{
-          model: { current: { path: ['alpha'], part: 'value' } },
-          onChange: () => undefined,
-        }}
-        items={[
-          {
-            id: 'alpha',
-            k: 'Alpha',
-            v: <button onClick={() => activations.push('button')}>Action</button>,
-          },
-        ]}
+        cursor={{ model: { current: { path: ['alpha'] } }, onChange() {} }}
+        items={[{
+          id: 'alpha',
+          k: 'Alpha',
+          v: <button type='button' onClick={() => activations.push('button')}>Action</button>,
+        }]}
       />,
-      { strict: false },
     );
-
-    const root = res.container.querySelector(rootSelector) as HTMLElement;
-    keydown(root, ' ');
-
-    expect(activations).to.eql([]);
-
-    act(() => res.dispose());
-    await Promise.resolve();
+    expect(keydown(focusRoot(view.container), ' ').defaultPrevented).to.be.false;
+    expect(activations).to.be.empty;
   });
 
   it('keeps pointer toggles command-shaped with pointer provenance', async () => {
     const toggles: t.KeyValueSwitches.Item.Toggle.Args[] = [];
-    const res = await TestReact.render(
+    using view = await TestReact.render(
       <Switches.UI
-        cursor={{ onChange: () => undefined }}
+        cursor={{ onChange() {} }}
         items={[{ id: 'alpha', value: false, onToggle: (e) => toggles.push(e) }]}
       />,
-      { strict: false },
     );
-
-    const label = res.container.querySelector(
-      '[data-component="KeyValue.Switches.Label"]',
-    ) as HTMLElement;
-    act(() => DomMock.Mouse.click(label));
-
-    expect(toggles.length).to.eql(1);
-    expect(toggles[0].command.name).to.eql('keyvalue-switches:toggle');
+    const label = within(view.container).getByText('alpha');
+    act(() => DomMock.Mouse.click(label, { detail: 1 }));
+    expect(toggles.length).to.equal(1);
+    expect(toggles[0].command.name).to.equal('keyvalue-switches:toggle');
     expect(toggles[0].command.payload.target).to.eql({ path: ['alpha'] });
-    expect(toggles[0].source.kind).to.eql('pointer');
-    expect(toggles[0].synthetic).to.not.eql(undefined);
-
-    act(() => res.dispose());
-    await Promise.resolve();
+    expect(toggles[0].source.kind).to.equal('pointer');
+    expect(toggles[0].synthetic).not.to.be.undefined;
   });
 });

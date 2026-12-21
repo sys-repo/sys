@@ -4,7 +4,6 @@ import { isAnchorElement, resolveHref, toDisplayLabel, toEllipsis, toFont } from
 
 type Base = Pick<t.KeyValue.Props, 'theme' | 'debug' | 'mono' | 'truncate' | 'size' | 'enabled'>;
 
-export type CellCursor = { readonly current?: boolean; readonly fill?: t.Color.Rgba };
 type CellProps = Base & {
   style?: t.Style.Input;
   disabledOpacity?: t.Percent;
@@ -15,7 +14,6 @@ type CellProps = Base & {
   opacity?: t.Percent; // Final computed opacity for this cell (including any row-level logic).
   userSelect?: t.Style.Props['userSelect'];
   selectable?: boolean;
-  cursor?: CellCursor;
 };
 
 /**
@@ -48,11 +46,11 @@ export const Cell: React.FC<CellProps> = (props) => {
   const { fontSize, fontFamily } = toFont({ size, mono });
   const compactMono = isValue && isTextChild && mono && size !== 'xs';
   const effectiveOpacity = !enabled && isValue ? (opacity ?? 1) * disabledOpacity : (opacity ?? 1);
-  const { cursorFill, attrs } = toCellInteraction(props);
+  const attrs = toSelectionProps(props);
 
   const styles = {
     base: css({
-      backgroundColor: cursorFill ?? Color.ruby(debug),
+      backgroundColor: Color.ruby(debug),
       color: theme.fg,
       minWidth: 0,
       fontSize: compactMono ? fontSize - 1 : fontSize,
@@ -109,23 +107,19 @@ export const Cell: React.FC<CellProps> = (props) => {
  */
 
 /** Keep the reorder marker in sync with the cell's native selection policy. */
-function toCellInteraction({ role, selectable, userSelect, cursor }: CellProps) {
-  const cursorFill = cursor?.current ? (cursor.fill ?? Color.ruby(0.2)) : undefined;
+function toSelectionProps({ role, selectable, userSelect }: CellProps) {
   const keySelection = Is.bool(selectable) ? (selectable ? 'text' : 'none') : undefined;
   const policy = role === 'val' ? userSelect : keySelection;
   const nativeSelection = policy === 'text' || policy === 'all';
   const selection = nativeSelection ? policy : keySelection;
 
   // React serializes the prefixed property needed for native selection in WebKit.
-  const style = cursorFill || selection
-    ? css({ backgroundColor: cursorFill, userSelect: selection, WebkitUserSelect: selection }).style
-    : undefined;
-  const attrs = {
+  return {
     [DataAttr.selectableCell]: nativeSelection ? role : undefined,
-    [DataAttr.cellCurrent]: cursor?.current ? 'true' : undefined,
-    style,
+    style: selection
+      ? css({ userSelect: selection, WebkitUserSelect: selection }).style
+      : undefined,
   };
-  return { cursorFill, attrs };
 }
 
 /** Install a native title for clipped text without taking ownership of an existing title. */

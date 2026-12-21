@@ -1,9 +1,8 @@
-import React from 'react';
-import { type t } from '../common.ts';
+import type { t } from '../common.ts';
 import { isGroup, type ProjectionAnimationModel } from '../u/mod.ts';
 import { renderLeaf } from './ui.Item.tsx';
 import { ItemFrame } from './ui.ItemFrame.tsx';
-import { type RenderContext } from './u.context.ts';
+import type { RenderContext } from './u.context.ts';
 import { type CursorBoundary, toCursorBoundary } from './u.cursor.ts';
 import { keyOf, toDuplicateIds } from '../u/u.identity.ts';
 import { type DividerSlot, toDividerScope, toLayoutRowGap } from './u.dividers.ts';
@@ -45,7 +44,7 @@ export function renderItemContent(
   context: RenderContext,
   cursor?: CursorBoundary,
 ): t.ReactNode {
-  if (!isGroup(item)) return renderLeaf(item, context, cursor);
+  if (!isGroup(item)) return renderLeaf(item, context);
   const dividers = toDividerScope(item.items, toLayoutRowGap(context.layout));
   return renderItems(item.items, context, {
     path: cursor?.item?.target.path,

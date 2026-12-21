@@ -1,5 +1,5 @@
-import { type t } from '../common.ts';
-import { type CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
+import type { t } from '../common.ts';
+import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 
 export type RenderContext = Omit<t.KeyValue.ItemProps, 'item'> & {
   readonly layout: t.KeyValue.Layout;
@@ -8,7 +8,6 @@ export type RenderContext = Omit<t.KeyValue.ItemProps, 'item'> & {
   readonly cursor?: t.KeyValue.Cursor.Props;
   readonly cursorCurrentFill: t.Color.Rgba;
   readonly cursorArrival?: CursorArrivalCue;
-  readonly cursorPartFill: t.Color.Rgba;
 };
 
 export function toItemContext(ctx: RenderContext): Omit<t.KeyValue.ItemProps, 'item'> {

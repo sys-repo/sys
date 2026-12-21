@@ -1,7 +1,7 @@
 import type { t } from './common.ts';
 
 /**
- * KeyValue-shaped switches for labeled boolean controls.
+ * A table of labeled on/off settings.
  */
 export declare namespace KeyValueSwitches {
   /** Public runtime surface for `KeyValue.Switches`. */
@@ -12,7 +12,10 @@ export declare namespace KeyValueSwitches {
     readonly Is: Is.Lib;
   };
 
-  /** Props for rendering switch rows through `KeyValue.UI`. */
+  /**
+   * With `cursor.entry` set to `'click'`, clicking a label selects the row instead of toggling it.
+   * Use Space on the focused table or activate the switch from the keyboard.
+   */
   export type Props = Omit<t.KeyValue.Props, 'items'> & {
     /** Ordered switch rows rendered through `KeyValue.UI`. */
     items?: Item[];
@@ -41,7 +44,7 @@ export declare namespace KeyValueSwitches {
     label?: t.ReactNode;
     /** Current switch value. */
     value?: boolean;
-    /** Item-level enabled override composed with parent enabled and handler presence. */
+    /** A switch also requires an enabled table and an `onToggle` handler. */
     enabled?: boolean;
     /** Native tooltip for the switch control. */
     tooltip?: string;
@@ -53,7 +56,7 @@ export declare namespace KeyValueSwitches {
     x?: t.KeyValue.Item.Row['x'];
     /** Vertical spacing forwarded to the underlying `KeyValue` row. */
     y?: t.KeyValue.Item.Row['y'];
-    /** Receive the next switch value. */
+    /** Set `value` to `e.next` to accept the change. */
     onToggle?: Item.Toggle.Handler;
   };
 
@@ -97,7 +100,7 @@ export declare namespace KeyValueSwitches {
         };
       };
 
-      /** Input source that produced a switch toggle command. */
+      /** `pointer` includes keyboard and assistive clicks; `cursor-keyboard` is Space on the table. */
       export type Source =
         | { readonly kind: 'pointer'; readonly event: t.ReactMouseEvent }
         | { readonly kind: 'cursor-keyboard'; readonly event: t.ReactKeyboardEvent }
@@ -112,9 +115,9 @@ export declare namespace KeyValueSwitches {
         readonly index: number;
         /** Command-shaped toggle intent, independent of the input source. */
         readonly command: Command;
-        /** Input source that produced the toggle intent. */
+        /** How the toggle was requested, not which device was used. */
         readonly source: Source;
-        /** Pointer-only legacy bridge. Prefer `source` and `command` for new code. */
+        /** The click event when `source.kind` is `pointer`. */
         readonly synthetic?: t.ReactMouseEvent;
       };
     }

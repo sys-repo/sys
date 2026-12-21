@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Color, css, Dev, Str, type t } from './common.ts';
 
 type Step = { readonly gesture: string; readonly text: string };
@@ -10,18 +10,17 @@ export type CursorHelpProps = {
 };
 
 const steps: readonly Step[] = [
-  { gesture: 'Option + ←/→', text: 'enters key/value lanes.' },
-  { gesture: '↑/↓', text: 'moves cursor.' },
-  { gesture: 'Option + ↑/↓', text: 'moves by hr-delimited blocks.' },
+  { gesture: '↑/↓', text: 'moves between siblings.' },
+  { gesture: 'Option + ↑/↓', text: 'moves to the block edge, then across the divider.' },
   { gesture: 'Home/End · Command/Ctrl + ↑/↓', text: 'moves to the first/last sibling.' },
-  { gesture: 'Enter', text: 'enters groups.' },
-  { gesture: 'Esc', text: 'steps out of the lane or group; at the root, clears the cursor.' },
+  { gesture: 'Enter', text: 'moves to the first navigable child.' },
+  { gesture: 'Esc', text: 'returns to the parent group or clears the cursor at the top level.' },
 ];
 
 const toMarkdown = (items: readonly Step[]) => {
   const intro = Str.dedent(`
-    Tab to the table. With no current item, \`Enter\` or \`↓\` starts at the first addressable item; \`↑\` starts at the last.
-    \`Option-click\` picks an item directly; \`Option + Enter\` starts at the first if none is current.
+    Tab to the table or \`Option-click\` an item.
+    With no current item, \`Enter\`, \`↓\` or \`Option + Enter\` starts at the first navigable item; \`↑\` starts at the last.
 
     With a current item:
   `);

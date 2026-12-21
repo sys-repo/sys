@@ -6,8 +6,11 @@ import {
   DomMock,
   expect,
   it,
+  type t,
   TestReact,
+  within,
 } from '../../../-test.ts';
+import { KeyValue } from '../../KeyValue/mod.ts';
 import { Switches } from '../mod.ts';
 
 describe('KeyValue.Switches: label interaction', () => {
@@ -48,6 +51,123 @@ describe('KeyValue.Switches: label interaction', () => {
 
     act(() => res.dispose());
     await Promise.resolve();
+  });
+
+  for (const outer of [undefined, 'click'] as const) {
+    for (const inner of [undefined, 'click'] as const) {
+      it(`${outer ?? 'default'}/${inner ?? 'default'}: only the inner switch owns its click`, async () => {
+        const targets: t.KeyValue.Cursor.Target[] = [];
+        const onToggle: t.KeyValueSwitches.Item.Toggle.Handler = (e) => {
+          targets.push(e.command.payload.target);
+        };
+        const label = (
+          <Switches.UI
+            cursor={{ entry: inner, onChange() {} }}
+            items={[{ id: 'inner', label: 'Inner', onToggle }]}
+          />
+        );
+        using view = await TestReact.render(
+          <Switches.UI
+            cursor={{ entry: outer, onChange() {} }}
+            items={[{ id: 'outer', label, onToggle }]}
+          />,
+        );
+        const [button] = within(view.container).getAllByRole('switch');
+        expect(button.getAttribute('aria-labelledby')).to.include(':inner');
+        const click = (init: MouseEventInit) => {
+          targets.length = 0;
+          act(() => DomMock.Mouse.click(button, init));
+          return targets.slice();
+        };
+        expect(click({ detail: 0 }), 'native activation').to.eql([{ path: ['inner'] }]);
+        expect(click({ detail: 1 }), 'ordinary pointer').to.eql(inner ? [] : [{ path: ['inner'] }]);
+        expect(click({ detail: 1, altKey: !inner }), 'pointer entry gesture').to.eql([]);
+      });
+    }
+  }
+
+  const entryCases = [
+    ['click', undefined],
+    ['option-click', undefined],
+    ['retarget', 'first'],
+    ['refocus', 'outer'],
+  ] as const;
+  for (const [gesture, current] of entryCases) {
+    it(`${gesture}: a nested table without a cursor leaves the enclosing table alone`, async () => {
+      const moves: t.KeyValue.Cursor.Change[] = [];
+      const toggles: string[] = [];
+      const label = (
+        <>
+          <KeyValue.UI items={[{ k: 'Read-only' }]} />
+          <KeyValue.UI
+            cursor={{ enabled: false }}
+            items={[{ id: 'inner', k: 'Disabled cursor' }]}
+          />
+        </>
+      );
+      using view = await TestReact.render(
+        <>
+          <button type='button'>Before</button>
+          <Switches.UI
+            cursor={{
+              entry: gesture === 'click' ? 'click' : undefined,
+              model: current ? { current: { path: [current] } } : {},
+              onChange: (e) => moves.push(e),
+            }}
+            items={[
+              { id: 'first' },
+              { id: 'outer', label, onToggle: (e) => toggles.push(e.item.id) },
+            ]}
+          />
+        </>,
+      );
+      const ui = within(view.container);
+      const before = ui.getByRole('button', { name: 'Before' });
+      act(() => before.focus());
+      for (const text of ['Read-only', 'Disabled cursor']) {
+        const target = ui.getByText(text);
+        act(() => DomMock.Mouse.click(target, { detail: 1, altKey: gesture === 'option-click' }));
+        expect(moves, text).to.be.empty;
+        expect(toggles, text).to.be.empty;
+        expect(document.activeElement, text).to.equal(before);
+      }
+    });
+  }
+
+  it('yields to independent controls and prevented clicks', async () => {
+    const targets: t.KeyValue.Cursor.Target[] = [];
+    const activations: string[] = [];
+    const label = (
+      <>
+        <button type='button' onClick={() => activations.push('button')}>Independent action</button>
+        <button
+          type='button'
+          onClick={(e) => {
+            e.preventDefault();
+            activations.push('prevented button');
+          }}
+        >
+          Prevented action
+        </button>
+        <span onClick={(e) => e.preventDefault()}>Handled text</span>
+        <span>Ordinary label text</span>
+      </>
+    );
+    using view = await TestReact.render(
+      <Switches.UI
+        cursor={{ onChange() {} }}
+        items={[{ id: 'outer', label, onToggle: (e) => targets.push(e.command.payload.target) }]}
+      />,
+    );
+    const content = within(view.container);
+    for (const text of ['Independent action', 'Prevented action', 'Handled text']) {
+      act(() => DomMock.Mouse.click(content.getByText(text), { detail: 1 }));
+      expect(targets, text).to.be.empty;
+    }
+    expect(activations).to.eql(['button', 'prevented button']);
+
+    act(() => DomMock.Mouse.click(content.getByText('Ordinary label text'), { detail: 1 }));
+    expect(targets).to.eql([{ path: ['outer'] }]);
   });
 
   it('scopes label ids to rendered switch rows', async () => {

@@ -79,7 +79,9 @@ function insertionIndex(
   items: readonly ConfigItem[],
   current?: t.KeyValue.Cursor.Target,
 ): number {
-  const root = current?.path[0];
+  // This host resolves its own insertion points. Never promote a saved cell to a row.
+  if (!current || 'part' in current) return -1;
+  const root = current.path[0];
   if (!Is.string(root)) return -1;
   if (root === 'group:title' || isTitleTarget(root)) return titleInsertionIndex(items);
 

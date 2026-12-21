@@ -1,4 +1,6 @@
-import { DataAttr, Is, Obj, type t } from '../common.ts';
+import { DataAttr, Is, type t } from '../common.ts';
+import { isCursorRootFocused } from '../../KeyValue/m.Cursor/u/u.affordance.ts';
+import { isCellTarget, target as toTarget } from '../../KeyValue/m.Cursor/u/u.resolve.ts';
 import { toToggleArgs } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';
 
@@ -15,6 +17,7 @@ export function toggleCursorSpace(args: {
   readonly cursor?: t.KeyValue.Cursor.Props;
 }): boolean {
   const { event, cursor } = args;
+  if (event.defaultPrevented || event.nativeEvent.isComposing) return false;
   if (!isSpace(event)) return false;
   if (isModified(event)) return false;
   if (!isFromCursorRoot(event)) return false;
@@ -24,7 +27,8 @@ export function toggleCursorSpace(args: {
   if (!current) return false;
 
   const match = resolveCursorTarget(args.items ?? [], current);
-  if (!match) return true;
+  if (!match) return false;
+  if (event.repeat) return true; // Keep Space owned without issuing another toggle.
 
   const toggle = toToggleArgs({
     item: match.item,
@@ -41,13 +45,12 @@ export function resolveCursorTarget(
   items: readonly t.KeyValueSwitches.Item[],
   target: t.KeyValue.Cursor.Target,
 ): ResolveResult | undefined {
-  if (target.part === 'key') return undefined;
-  if (target.part && target.part !== 'value') return undefined;
+  if (isCellTarget(target)) return undefined;
   if (target.path.length === 0) return undefined;
 
   const row = resolveRow(items, target.path);
   if (!row) return undefined;
-  return { ...row, target: toTarget(target) };
+  return { ...row, target: toTarget(target.path) };
 }
 
 function resolveRow(
@@ -67,11 +70,6 @@ function resolveRow(
   return tail.length ? undefined : { item, index };
 }
 
-function toTarget(target: t.KeyValue.Cursor.Target): t.KeyValue.Cursor.Target {
-  const path = Obj.Path.slice(target.path, 0);
-  return target.part ? { path, part: target.part } : { path };
-}
-
 function isSpace(event: t.ReactKeyboardEvent<HTMLElement>) {
   return event.key === ' ' || event.key === 'Spacebar';
 }
@@ -81,15 +79,10 @@ function isModified(event: t.ReactKeyboardEvent<HTMLElement>) {
 }
 
 function isFromCursorRoot(event: t.ReactKeyboardEvent<HTMLElement>) {
-  const target = toElement(event.target);
-  return target?.getAttribute(DataAttr.root) === 'true';
-}
-
-function toElement(target: EventTarget | null): Element | undefined {
-  if (!target) return undefined;
-  const node = target as Partial<Node> & Partial<Element>;
-  if (node.nodeType === 1 && node.getAttribute) return node as Element;
-  return node.parentElement ?? undefined;
+  // The wrapper owns only its direct KeyValue, never another root inside a label.
+  const root = event.currentTarget.firstElementChild;
+  if (!root || root !== event.target) return false;
+  return root.getAttribute(DataAttr.root) === 'true' && isCursorRootFocused(root);
 }
 
 function duplicateIds(items: readonly t.KeyValueSwitches.Item[]): ReadonlySet<string> {

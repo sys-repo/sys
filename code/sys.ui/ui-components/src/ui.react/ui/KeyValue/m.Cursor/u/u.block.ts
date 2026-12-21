@@ -1,5 +1,5 @@
-import { type t } from '../../common.ts';
-import { eqlPath } from './u.resolve.ts';
+import type { t } from '../../common.ts';
+import { eql } from './u.resolve.ts';
 
 export type Direction = 1 | -1;
 export type Block = {
@@ -17,7 +17,7 @@ export type TargetArgs = {
 
 /** Resolve the next cursor target at hr-delimited block granularity. */
 export function blockTarget(args: TargetArgs): t.KeyValue.Cursor.Item | undefined {
-  const current = args.cursorItems.find((item) => eqlPath(item.target, args.current.target));
+  const current = args.cursorItems.find((item) => eql(item.target, args.current.target));
   if (!current) return undefined;
 
   const currentIndex = args.items.findIndex((item) => item === current.item);
@@ -81,7 +81,7 @@ function blockEdgeTarget(
   direction: Direction,
 ): t.KeyValue.Cursor.Item | undefined {
   const targets = block.targets;
-  const currentIndex = targets.findIndex((item) => eqlPath(item.target, current.target));
+  const currentIndex = targets.findIndex((item) => eql(item.target, current.target));
   if (currentIndex < 0) return undefined;
 
   if (direction > 0 && currentIndex < targets.length - 1) return targets[targets.length - 1];

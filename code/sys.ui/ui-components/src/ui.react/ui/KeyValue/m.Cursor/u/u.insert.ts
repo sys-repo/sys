@@ -1,6 +1,6 @@
 import { Is, Obj, type t } from '../../common.ts';
 import { isGroup } from '../../u/u.is.ts';
-import { findItem, target as toTarget } from './u.resolve.ts';
+import { findItem } from './u.resolve.ts';
 
 type InsertResult = {
   readonly items: t.KeyValue.Item[];
@@ -14,9 +14,8 @@ type InsertResult = {
 export function insertAfter(
   args: t.KeyValue.Cursor.Insert.Args,
 ): t.KeyValue.Cursor.Insert.Change | undefined {
-  const current = toCurrentTarget(args.current);
+  const current = args.current && findItem(args.items, args.current)?.target;
   if (!current) return undefined;
-  if (!findItem(args.items, current)) return undefined;
 
   const result = insertIntoScope({
     root: args.items,
@@ -101,13 +100,6 @@ function insertIntoScope(args: {
       ...args.siblings.slice(itemIndex + 1),
     ],
   };
-}
-
-function toCurrentTarget(
-  current: t.KeyValue.Cursor.Target | undefined,
-): t.KeyValue.Cursor.Target | undefined {
-  if (!current) return undefined;
-  return toTarget(current.path, current.part);
 }
 
 function toInsertItem(

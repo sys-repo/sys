@@ -1,5 +1,5 @@
 /**
  * @module
- * A minimal primitive for rendering key/value data in a table.
+ * Display labels and values side by side, with optional groups and keyboard navigation.
  */
 export { KeyValue } from './m.KeyValue.ts';

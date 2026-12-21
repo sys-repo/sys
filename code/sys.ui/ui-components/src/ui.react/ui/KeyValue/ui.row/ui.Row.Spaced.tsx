@@ -2,18 +2,15 @@ import type React from 'react';
 import { Color, css, D, type t } from '../common.ts';
 import { toFont, toRowOpacity, toSpacing } from '../u/mod.ts';
 import { Cell } from '../ui/ui.Cell.tsx';
-import { type CursorRender, toCellCursor } from './u.cursor.ts';
 
 type P = Omit<t.KeyValue.ItemProps, 'layout' | 'item'> & {
   layout: t.KeyValue.Layout.Spaced;
   item: t.KeyValue.Item.Row;
-  cursor?: CursorRender;
 };
 
 export const RowSpaced: React.FC<P> = (props) => {
   const { debug = false, item, mono, truncate, layout } = props;
   const opacity = toRowOpacity(item.opacity, { k: D.keyOpacity, v: 1 });
-  const cursorPart = props.cursor?.part;
 
   /**
    * Render:
@@ -60,7 +57,6 @@ export const RowSpaced: React.FC<P> = (props) => {
         selectable={props.keySelectable}
         style={styles.key}
         opacity={opacity.k}
-        cursor={toCellCursor(cursorPart, 'key')}
       >
         {item.k}
       </Cell>
@@ -70,7 +66,6 @@ export const RowSpaced: React.FC<P> = (props) => {
         style={styles.val}
         userSelect={item.userSelect}
         opacity={opacity.v}
-        cursor={toCellCursor(cursorPart, 'value')}
       >
         {item.v}
       </Cell>

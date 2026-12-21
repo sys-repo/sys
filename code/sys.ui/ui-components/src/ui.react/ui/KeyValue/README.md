@@ -1,12 +1,26 @@
-# KeyValue row Copy
+# KeyValue
 
-You choose what Copy writes. Here the link shows a short ID, but both the button and the keyboard
-shortcut copy the full URL.
+`KeyValue.UI` renders the rows and groups in `items`. Each row pairs a label (`k`) with an optional
+value (`v`).
 
-- **Pointer:** Hover the row and click Copy. On a touch screen, tap Copy.
-- **Keyboard:** Tab to KeyValue, press ↓ to reach Document, then press Command+C on Apple devices or
-  Ctrl+C elsewhere. Focus stays on KeyValue. Tab and Shift+Tab skip the row’s Copy button.
-- **Selected text:** The browser copies the selection instead, even if it’s outside the row.
+## Navigation
+
+Add a [cursor](./t.ts) to navigate by item. In `onChange`, set `model` to `e.next` to accept a move.
+The browser controls focus and text selection. Tabbing to a link doesn’t make its row current.
+
+Give each navigable item and its enclosing groups stable, nonblank IDs unique among siblings. Titles
+and standalone dividers with IDs participate too.
+
+Tab to the table. With no current item, ↓ or Enter starts at the first navigable item, ↑ at the
+last. Use ↑/↓ between siblings. Enter moves into a group. Esc returns to the parent group or clears
+the cursor at the top level.
+
+In `KeyValue.Switches.UI`, Space on the focused table requests a toggle of the current enabled
+switch. A focused switch handles Space itself. In `onToggle`, set `value` to `e.next`.
+
+## Copy a row
+
+You choose what Copy writes. Here the link shows a short ID, but Copy writes the full URL.
 
 ```tsx
 import { useState } from 'react';
@@ -32,34 +46,27 @@ function DocumentRow({ shortId, url }: { shortId: string; url: string }) {
 }
 ```
 
-## Keyboard access
+Click or tap Copy. For keyboard access, Tab to the table, press ↓, then Command+C on Apple devices
+or Ctrl+C elsewhere. The shortcut acts on the current row only while the table itself has focus.
+Selected text takes precedence, even outside the row.
 
-The shortcut acts on the current row only when KeyValue itself has focus. A highlight alone isn’t
-enough. Links and editors keep their own keyboard behavior.
+The button works without a cursor or row ID but stays out of the Tab order. If the shortcut is
+unavailable, provide a visible, keyboard-accessible alternative.
 
-Control the [cursor](./t.ts) as shown above and keep keyboard navigation enabled. Give the row and
-each enclosing group a nonblank ID unique among its siblings.
+### Feedback
 
-The button works without a cursor or row ID. If the shortcut is unavailable, offer the same action
-through a visible, keyboard-accessible control.
+Return the write promise to `useAction`. Let it reject on failure or Copy will report success. If
+the document can change, set `key={documentId}` on `DocumentRow` to keep feedback with its document.
 
-## Confirmation
+Without [feedback](../Button/README.md), omit `status` and handle failures in `onCopy`.
 
-Return the actual write promise from the callback passed to `useAction`. Let failures reject;
-otherwise a failed write can show as copied. If a slot can switch documents, put `key={documentId}`
-on `DocumentRow` so a late result for the old document cannot appear on its replacement.
+### Placement
 
-Without confirmation, omit `status` and handle failures in `onCopy`. See the
-[Button guide](../Button/README.md) for sharing an action and its feedback.
+Leave 20px clear beyond the table’s inline end (right in LTR, left in RTL). The button takes no
+space from the value. It’s only as tall as the row, so check the touch target.
 
-## Placement
-
-Leave 20px clear beyond the inline end of KeyValue (right in LTR, left in RTL). Existing padding is
-enough if nothing clips or covers the button. Copy takes no space from the value.
-
-With keyboard focus on KeyValue, the current row reveals Copy when the pointer is outside the
-component. On devices without hover or with a coarse pointer, Copy stays visible. The target is 20px
-wide and only as tall as the row; check that it is large enough for your users.
+Hover reveals Copy. With the pointer outside the table, keyboard focus reveals it on the current
+row. On devices without hover or with a coarse pointer, Copy stays visible.
 
 ## Selection and reorder
 

@@ -101,5 +101,5 @@ function InteractionControls({ controls, theme }: { controls: Controls; theme: t
 
 const extraSteps = [{
   gesture: 'Option + Enter',
-  text: 'inserts an `hr` after this item unless that would put two `hr` items together.',
+  text: 'inserts a divider after this item unless it would touch another divider.',
 }];

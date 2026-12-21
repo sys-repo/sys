@@ -1,5 +1,5 @@
-import { type t } from '../../common.ts';
-import { move, moveBlock, moveEdge, movePart } from '../u/u.move.ts';
+import { Is, type t } from '../../common.ts';
+import { move, moveBlock, moveEdge } from '../u/u.move.ts';
 import { insertAfter } from '../u/u.insert.ts';
 import { eql, target, toScope } from '../u/u.resolve.ts';
 import { enterTarget, exitTarget, setTarget } from './m.Cursor.u.ts';
@@ -13,7 +13,11 @@ export const Cursor: t.KeyValue.Cursor.Lib = {
     useInsertAfter,
   },
 
-  target,
+  target(path) {
+    // Untyped callers must not silently convert a cell command into a row action.
+    if (Is.str(arguments[1])) throw new TypeError('KeyValue.Cursor.target accepts a path only.');
+    return target(path);
+  },
   eql,
 
   scope(items, path = []) {
@@ -50,14 +54,6 @@ export const Cursor: t.KeyValue.Cursor.Lib = {
     return moveEdge(model, items, 'last');
   },
 
-  left(model, items) {
-    return movePart(model, items, -1);
-  },
-
-  right(model, items) {
-    return movePart(model, items, 1);
-  },
-
   enter(model, items) {
     return enterTarget(model, items);
   },
@@ -74,8 +70,6 @@ export const Cursor: t.KeyValue.Cursor.Lib = {
     if (command.name === 'cursor:previous-block') return Cursor.previousBlock(model, items);
     if (command.name === 'cursor:first') return Cursor.first(model, items);
     if (command.name === 'cursor:last') return Cursor.last(model, items);
-    if (command.name === 'cursor:left') return Cursor.left(model, items);
-    if (command.name === 'cursor:right') return Cursor.right(model, items);
     if (command.name === 'cursor:enter') return Cursor.enter(model, items);
     if (command.name === 'cursor:exit') return Cursor.exit(model);
     return model;

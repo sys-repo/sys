@@ -44,6 +44,7 @@ describe('KeyValue.Cursor insertion', () => {
       createItem: ({ items }) => hr(items),
     });
 
+    expect(change?.current).to.eql({ path: ['group', 'child'] });
     expect(change?.index).to.eql(1);
     expect(change?.scope).to.eql(['group']);
     expect(change?.next).to.eql([
@@ -104,6 +105,9 @@ describe('KeyValue.Cursor insertion', () => {
       { id: 'duplicate', k: 'duplicate:b' },
     ];
 
+    const stale = { path: ['alpha'], part: 'value' };
+    const change = Cursor.insertAfter({ items, current: stale, createItem: { kind: 'hr' } });
+    expect(change).to.be.undefined;
     expect(Cursor.insertAfter({ items, createItem: { id: 'hr', kind: 'hr' } })).to.eql(undefined);
     expect(
       Cursor.insertAfter({

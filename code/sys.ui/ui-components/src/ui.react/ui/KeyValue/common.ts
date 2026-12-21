@@ -12,8 +12,6 @@ export const DataAttr = {
   boundary: 'data-keyvalue-item-boundary',
   cursorPath: 'data-keyvalue-cursor-path',
   current: 'data-keyvalue-cursor-current',
-  currentPart: 'data-keyvalue-cursor-current-part',
-  cellCurrent: 'data-keyvalue-cursor-cell-current',
   copyRow: 'data-keyvalue-copy-row',
   copySlot: 'data-keyvalue-copy-slot',
   focusReturn: 'data-keyvalue-focus-return',
@@ -70,3 +68,6 @@ export const D = {
   },
 } as const;
 export const DEFAULTS = D;
+
+/** Every table has a component root, whether or not it has a cursor. */
+export const keyValueRootSelector = `[data-component="${D.displayName}"]`;

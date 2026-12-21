@@ -1,7 +1,9 @@
 import type React from 'react';
 import { DataAttr, Dom, Keyboard, type t } from '../../common.ts';
 import { Cursor } from '../mod.ts';
-import { toElement } from './u.dom.ts';
+import { toEntryChange } from '../m/m.Cursor.u.ts';
+import { toElement, toRowGestureTarget } from './u.dom.ts';
+import { isCellTarget } from './u.resolve.ts';
 
 export type EntryEvent = Pick<
   React.MouseEvent<Element>,
@@ -33,11 +35,6 @@ export type NavigationIntent = {
   readonly command: t.KeyValue.Cursor.Command<t.KeyValue.Cursor.NavigationCommandName>;
 };
 
-export type KeyboardEntryInput = Extract<
-  t.KeyValue.Cursor.EntryInput,
-  'option-enter' | 'option-arrow-left' | 'option-arrow-right'
->;
-
 export function entryMode(
   input?: t.KeyValue.Cursor.Entry,
 ): t.KeyValue.Cursor.EntryMode | undefined {
@@ -62,45 +59,15 @@ export function isCursorEntryClick(event: EntryEvent, input?: t.KeyValue.Cursor.
 }
 
 export function shouldEnter(event: EntryEvent, input?: t.KeyValue.Cursor.Entry): boolean {
-  if (!isCursorEntryClick(event, input)) return false;
-  if (isFromNestedBoundary(event)) return false;
-  if (isFromInteractiveDescendant(event)) return false;
-  return true;
+  return isCursorEntryClick(event, input) && ownsRowClick(event);
 }
 
 export function shouldRetarget(
   event: EntryEvent,
-  model: t.KeyValue.Cursor.Model,
+  { current }: t.KeyValue.Cursor.Model,
 ): boolean {
-  if (!model.current) return false;
-  if (!isPlainPrimaryClick(event)) return false;
-  if (isFromNestedBoundary(event)) return false;
-  if (isFromInteractiveDescendant(event)) return false;
-  return true;
-}
-
-export function toEntryChange(args: {
-  readonly entry: t.KeyValue.Cursor.EntryInput;
-  readonly model: t.KeyValue.Cursor.Model;
-  readonly items: t.KeyValue.Item[];
-  readonly target: t.KeyValue.Cursor.Target;
-}): t.KeyValue.Cursor.EntryChange | undefined {
-  const nextTarget = Cursor.target(args.target.path, args.target.part);
-  const command: t.KeyValue.Cursor.Command<'cursor:set'> = {
-    name: 'cursor:set',
-    payload: { target: nextTarget },
-  };
-  const previous = args.model;
-  const next = Cursor.cmd(previous, args.items, command);
-  if (!Cursor.eql(next.current, nextTarget)) return undefined;
-  return {
-    reason: 'cursor:entry',
-    entry: args.entry,
-    previous,
-    next,
-    target: nextTarget,
-    command,
-  };
+  if (!current || isCellTarget(current)) return false;
+  return isPlainPrimaryClick(event) && ownsRowClick(event);
 }
 
 export function toKeyboardEntryChange(args: {
@@ -114,17 +81,10 @@ export function toKeyboardEntryChange(args: {
   if (args.model.current) return undefined;
   if (isFromInteractiveDescendant(args.event)) return undefined;
 
-  const input = keyboardEntryInput(args.event);
-  if (!input) return undefined;
-
-  const part = input === 'option-arrow-left'
-    ? 'key'
-    : input === 'option-arrow-right'
-    ? 'value'
-    : undefined;
-  const target = firstEntryTarget(args.items, part);
+  if (args.event.key !== 'Enter' || !isOptionOnly(Keyboard.modifiers(args.event))) return undefined;
+  const target = Cursor.scope(args.items).items[0]?.target;
   if (!target) return undefined;
-  return toEntryChange({ entry: input, model: args.model, items: args.items, target });
+  return toEntryChange({ entry: 'option-enter', model: args.model, items: args.items, target });
 }
 
 export function toNavigationIntent(
@@ -134,10 +94,6 @@ export function toNavigationIntent(
   const mode = navigationMode(input);
   if (!mode) return undefined;
   if (event.defaultPrevented) return undefined;
-  if (
-    !isUnmodifiedNavigation(event) && !isOptionLaneNavigation(event) &&
-    !isOptionBlockNavigation(event) && !isCommandEdgeNavigation(event)
-  ) return undefined;
   if (isFromInteractiveDescendant(event)) return undefined;
 
   const match = commandFromEvent(event);
@@ -173,59 +129,9 @@ function isPlainPrimaryClick(event: EntryEvent) {
   return !Keyboard.Is.modified(Keyboard.modifiers(event));
 }
 
-function isFromNestedBoundary(event: EntryEvent) {
-  const target = toElement(event.target);
-  const current = event.currentTarget;
-  if (!target) return false;
-  const boundary = target.closest(`[${DataAttr.boundary}]`);
-  return !!boundary && boundary !== current;
-}
-
-function keyboardEntryInput(event: NavigationEvent): KeyboardEntryInput | undefined {
-  if (!isOptionOnly(Keyboard.modifiers(event))) return undefined;
-  if (event.key === 'Enter') return 'option-enter';
-  if (event.key === 'ArrowLeft') return 'option-arrow-left';
-  if (event.key === 'ArrowRight') return 'option-arrow-right';
-  return undefined;
-}
-
-function firstEntryTarget(
-  items: t.KeyValue.Item[],
-  part?: t.KeyValue.Cursor.Part,
-): t.KeyValue.Cursor.Target | undefined {
-  const scope = Cursor.scope(items);
-  const item = part ? scope.items.find((item) => item.parts.includes(part)) : scope.items[0];
-  if (!item) return undefined;
-  const currentPart = part && item.parts.includes(part) ? part : undefined;
-  return Cursor.target(item.target.path, currentPart);
-}
-
-function isUnmodifiedNavigation(event: NavigationEvent) {
-  if (isLaneNavigationKey(event.key)) return false;
-  return !Keyboard.Is.modified(Keyboard.modifiers(event));
-}
-
-function isOptionLaneNavigation(event: NavigationEvent) {
-  if (!isLaneNavigationKey(event.key)) return false;
-  return isOptionOnly(Keyboard.modifiers(event));
-}
-
-function isOptionBlockNavigation(event: NavigationEvent) {
-  if (!isVerticalNavigationKey(event.key)) return false;
-  return isOptionOnly(Keyboard.modifiers(event));
-}
-
-function isCommandEdgeNavigation(event: NavigationEvent) {
-  if (!isVerticalNavigationKey(event.key)) return false;
-  return isCommandOnly(Keyboard.modifiers(event));
-}
-
-function isLaneNavigationKey(key: string) {
-  return key === 'ArrowLeft' || key === 'ArrowRight';
-}
-
-function isVerticalNavigationKey(key: string) {
-  return key === 'ArrowUp' || key === 'ArrowDown';
+function ownsRowClick(event: EntryEvent) {
+  const target = toRowGestureTarget(event);
+  return target?.closest(`[${DataAttr.boundary}]`) === event.currentTarget;
 }
 
 function isOptionOnly(modifiers: t.Keyboard.Modifier.Flags) {
@@ -246,6 +152,10 @@ function commandFromEvent(
   const modifiers = Keyboard.modifiers(event);
   const option = isOptionOnly(modifiers);
   const edge = isCommandOnly(modifiers);
+  if (Keyboard.Is.modified(modifiers)) {
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return undefined;
+    if (!option && !edge) return undefined;
+  }
   if (key === 'End') return { key, command: { name: 'cursor:last', payload: {} } };
   if (key === 'Home') return { key, command: { name: 'cursor:first', payload: {} } };
   if (key === 'ArrowDown') {
@@ -266,14 +176,12 @@ function commandFromEvent(
       },
     };
   }
-  if (key === 'ArrowLeft') return { key, command: { name: 'cursor:left', payload: {} } };
-  if (key === 'ArrowRight') return { key, command: { name: 'cursor:right', payload: {} } };
   if (key === 'Enter') return { key, command: { name: 'cursor:enter', payload: {} } };
   if (key === 'Escape') return { key, command: { name: 'cursor:exit', payload: {} } };
   return undefined;
 }
 
-function isFromInteractiveDescendant(event: EntryEvent | NavigationEvent) {
+function isFromInteractiveDescendant(event: NavigationEvent) {
   const target = toElement(event.target);
   const current = event.currentTarget;
   if (!target || target === current) return false;

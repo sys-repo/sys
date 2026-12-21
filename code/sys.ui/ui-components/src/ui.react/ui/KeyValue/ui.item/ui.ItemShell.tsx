@@ -29,7 +29,6 @@ export function itemShellProps(p: Shell) {
     [DataAttr.boundary]: cursor ? 'true' : undefined,
     [DataAttr.cursorPath]: cursor?.encodedPath,
     [DataAttr.current]: cursor?.current ? 'true' : undefined,
-    [DataAttr.currentPart]: cursor?.currentPart,
     [DataAttr.copyRow]: isRow(item) && item.copy ? '' : undefined,
     onClick: cursor?.onClick,
   };

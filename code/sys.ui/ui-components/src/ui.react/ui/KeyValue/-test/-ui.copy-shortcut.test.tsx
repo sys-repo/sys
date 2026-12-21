@@ -36,7 +36,7 @@ describe('KeyValue Copy shortcut', () => {
     let otherWrites = 0;
     let changes = 0;
     const cursor = {
-      model: { current: KeyValue.Cursor.target(['group', 'sample'], 'key') },
+      model: { current: target('group', 'sample') },
       onChange: () => changes++,
     };
     function Fixture() {
@@ -129,6 +129,7 @@ describe('KeyValue Copy shortcut', () => {
     const cases = [
       { items: [item], current: target('sample'), enabled: false },
       { items: [item], current: target('missing') },
+      { items: [item], current: { path: ['sample'], part: 'key' as const } },
       { items: [item, item], current: target('sample') },
       { items: [item, row('plain')], current: target('plain') },
     ];
@@ -154,7 +155,7 @@ describe('KeyValue Copy shortcut', () => {
       { ...row('other'), v: 'Other text', userSelect: 'text' },
     ];
     const cursor: t.KeyValue.Cursor.Props = {
-      model: { current: KeyValue.Cursor.target(['sample'], 'value') },
+      model: { current: target('sample') },
       onChange: (e) => changes.push(e),
     };
     using view = await TestReact.render(

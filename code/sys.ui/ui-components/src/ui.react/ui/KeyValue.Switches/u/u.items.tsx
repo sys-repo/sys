@@ -1,4 +1,5 @@
 import { css, type t } from '../common.ts';
+import { toRowGestureTarget } from '../../KeyValue/m.Cursor/u/u.dom.ts';
 import { SwitchValue } from '../ui.Switch.tsx';
 import { type SwitchRowInteraction, toInteraction } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';
@@ -73,7 +74,11 @@ const SwitchLabel: t.FC<SwitchLabelProps> = (props) => {
       className={styles.base.class}
       data-component='KeyValue.Switches.Label'
       aria-disabled={interaction.enabled ? undefined : true}
-      onClick={interaction.enabled ? (e) => interaction.toggle(e) : undefined}
+      onClick={interaction.enabled
+        ? (e) => {
+          if (toRowGestureTarget(e)) interaction.toggle(e);
+        }
+        : undefined}
     >
       {label}
     </span>

@@ -4,13 +4,8 @@ import { toLayout } from '../u/mod.ts';
 import { RowCopy } from './ui.Row.Copy.tsx';
 import { RowSpaced } from './ui.Row.Spaced.tsx';
 import { RowTable } from './ui.Row.Table.tsx';
-import type { CursorRender } from './u.cursor.ts';
 
-type P = t.KeyValue.ItemProps & {
-  readonly cursor?: CursorRender;
-};
-
-export const Row: React.FC<P> = (props) => {
+export const Row: React.FC<t.KeyValue.ItemProps> = (props) => {
   const { item, enabled, theme, size } = props;
   if (item.kind != null && item.kind !== 'row') return null;
 

@@ -27,7 +27,6 @@ member is not reason enough.
 
 - [Anchor](./src/ui.react/ui/Anchor/README.md) — native links, opening cues, and inline actions.
 - [Button](./src/ui.react/ui/Button/README.md) — text actions and keyboard focus.
-- [KeyValue](./src/ui.react/ui/KeyValue/README.md) — copy a row’s payload independently of its
-  displayed value.
+- [KeyValue](./src/ui.react/ui/KeyValue/README.md) — labeled values in rows and groups.
 
 See the [API documentation](https://jsr.io/@sys/ui-components/doc) for component props and exports.

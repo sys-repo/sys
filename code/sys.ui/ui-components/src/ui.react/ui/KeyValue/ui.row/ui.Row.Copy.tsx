@@ -1,4 +1,13 @@
-import { Buttons, Color, css, D, DataAttr, Style, type t } from '../common.ts';
+import {
+  Buttons,
+  Color,
+  css,
+  D,
+  DataAttr,
+  keyValueRootSelector,
+  Style,
+  type t,
+} from '../common.ts';
 
 type Props = Pick<t.KeyValue.ItemProps, 'enabled' | 'theme' | 'size'> & {
   copy: t.KeyValue.Item.Copy;
@@ -56,7 +65,7 @@ function registerReveal() {
   const sheet = Style.Dom.stylesheet();
   // Inherit through groups, but never from a focused table into a nested KeyValue.
   const current = '--sys-keyvalue-current-copy';
-  sheet.rule(`[data-component="${D.displayName}"]`, { [current]: '0' });
+  sheet.rule(keyValueRootSelector, { [current]: '0' });
   // Pointer focus can outlive a drag. Only keyboard focus reveals an unhovered row.
   sheet.rule(`[${DataAttr.root}]:focus-visible:not(:hover)`, { [current]: '1' });
   sheet.rule(`[${DataAttr.current}] ${gutter}`, { opacity: `var(${current})` });

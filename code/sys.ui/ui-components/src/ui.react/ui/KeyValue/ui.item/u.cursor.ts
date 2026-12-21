@@ -1,8 +1,9 @@
 import type React from 'react';
 import type { t } from '../common.ts';
 import { Cursor } from '../m.Cursor/mod.ts';
+import { toEntryChange } from '../m.Cursor/m/m.Cursor.u.ts';
 import { hasNativeSelection } from '../m.Cursor/u/u.dom.ts';
-import { entryMode, shouldEnter, shouldRetarget, toEntryChange } from '../m.Cursor/u/u.event.ts';
+import { entryMode, shouldEnter, shouldRetarget } from '../m.Cursor/u/u.event.ts';
 import { focusCursorRoot } from '../m.Cursor/u/u.navigation.ts';
 import { type Boundary as CursorBoundary, toBoundary } from '../m.Cursor/u/u.render.ts';
 import { toCursorItem } from '../m.Cursor/u/u.resolve.ts';
@@ -52,9 +53,4 @@ export function toCursorBoundary(
   };
 
   return { ...boundary, onClick };
-}
-
-export function toRowCursorRender(boundary: CursorBoundary | undefined, context: RenderContext) {
-  const current = boundary?.currentPart;
-  return current ? { part: { current, fill: context.cursorPartFill } } : undefined;
 }

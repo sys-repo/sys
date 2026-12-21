@@ -12,11 +12,10 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
-import { CssVar, DataAttr, Is, Style } from '../common.ts';
+import { CssVar, Is, Style } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
-  currentCells,
   currentSelector,
   entryChange,
   firstBoundary,
@@ -129,6 +128,26 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(changes).to.be.empty;
   });
 
+  it('leaves keys inside a read-only table to the focused descendant', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const nested = <KeyValue.UI items={[{ k: <span tabIndex={-1}>Details</span> }]} />;
+    for (const current of [undefined, target('alpha')]) {
+      using view = await TestReact.render(
+        <KeyValue.UI
+          items={[{ ...row('alpha'), v: nested }, row('bravo')]}
+          cursor={{ model: { current }, onChange: (e) => changes.push(e) }}
+        />,
+      );
+      const details = within(view.container).getByText('Details');
+      act(() => details.focus());
+      expect(document.activeElement).to.equal(details);
+      expect(keydown(details, 'Enter', { altKey: true }).defaultPrevented).to.be.false;
+      expect(keydown(details, 'ArrowDown').defaultPrevented).to.be.false;
+      expect(keydown(details, 'Escape').defaultPrevented).to.be.false;
+      expect(changes).to.be.empty;
+    }
+  });
+
   it('Option-click → focuses the root, then ArrowDown moves to the next row', async () => {
     const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')] });
     using view = await TestReact.render(<Table />);
@@ -140,52 +159,28 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
   });
 
-  it('vertical navigation from either lane → adjacent row without a lane', async () => {
-    const { Table, changes } = controlledCursor({
-      items: [row('alpha'), row('bravo')],
-      current: target('alpha'),
-    });
-    using view = await TestReact.render(<Table />);
-    const root = focusRoot(view.container);
-    const option = { altKey: true };
-    expect(keydown(root, 'ArrowLeft').defaultPrevented).to.be.false;
-    expect(changes).to.be.empty;
-
-    keydown(root, 'ArrowLeft', option);
-    expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal('key');
-    keydown(root, 'ArrowRight', option);
-    expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal('value');
-    keydown(root, 'ArrowDown');
-    keydown(root, 'ArrowLeft', option);
-    keydown(root, 'ArrowUp');
-    expect(currentBoundary(root).hasAttribute(DataAttr.currentPart)).to.be.false;
-
-    expect(navigation(changes)).to.eql([
-      ['cursor:left', { path: ['alpha'], part: 'key' }],
-      ['cursor:right', { path: ['alpha'], part: 'value' }],
-      ['cursor:next', target('bravo')],
-      ['cursor:left', { path: ['bravo'], part: 'key' }],
-      ['cursor:previous', target('alpha')],
-    ]);
-  });
-
-  it('Option+ArrowRight enters the value lane → Option+ArrowLeft moves to the key lane', async () => {
+  it('leaves horizontal arrows to the browser or host before and after entry', async () => {
     const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')] });
     using view = await TestReact.render(<Table />);
     const root = focusRoot(view.container);
-    const option = { altKey: true };
-
-    expect(keydown(root, 'ArrowRight', option).defaultPrevented).to.be.true;
-    const entry = entryChange(changes[0]);
-    expect(entry.entry).to.equal('option-arrow-right');
-    expect(entry.next.current).to.eql({ path: ['alpha'], part: 'value' });
-    expectCurrentLane(root, 'value');
-
-    expect(keydown(root, 'ArrowLeft', option).defaultPrevented).to.be.true;
-    const move = navigationChange(changes[1]);
-    expect(move.command.name).to.equal('cursor:left');
-    expect(move.next.current).to.eql({ path: ['alpha'], part: 'key' });
-    expectCurrentLane(root, 'key');
+    const horizontal = () => {
+      for (const key of ['ArrowLeft', 'ArrowRight']) {
+        expect(keydown(root, key).defaultPrevented).to.be.false;
+        expect(keydown(root, key, { altKey: true }).defaultPrevented).to.be.false;
+      }
+    };
+    horizontal();
+    expect(changes).to.be.empty;
+    keydown(root, 'Enter');
+    horizontal();
+    keydown(root, 'ArrowDown');
+    keydown(root, 'ArrowUp');
+    expect(navigation(changes)).to.eql([
+      ['cursor:first', target('alpha')],
+      ['cursor:next', target('bravo')],
+      ['cursor:previous', target('alpha')],
+    ]);
+    expect(document.activeElement).to.equal(root);
   });
 
   it('Option+ArrowUp/Down moves by hr-delimited blocks', async () => {
@@ -199,7 +194,7 @@ describe('KeyValue.UI: cursor navigation', () => {
         { id: 'title', kind: 'title', v: 'Title' },
         row('delta'),
       ],
-      current: KeyValue.Cursor.target(['alpha'], 'value'),
+      current: target('alpha'),
     });
     using view = await TestReact.render(<Table />);
     const root = focusRoot(view.container);
@@ -228,7 +223,7 @@ describe('KeyValue.UI: cursor navigation', () => {
         { id: 'group', kind: 'group', items: [row('one'), row('two')] },
         row('charlie'),
       ],
-      current: KeyValue.Cursor.target(['bravo'], 'value'),
+      current: target('bravo'),
     });
     using view = await TestReact.render(<Table />);
     const root = focusRoot(view.container);
@@ -255,7 +250,7 @@ describe('KeyValue.UI: cursor navigation', () => {
     ]);
   });
 
-  it('Enter descends through groups → Escape exits the lane, then each scope', async () => {
+  it('Enter descends through groups → Escape exits one scope at a time', async () => {
     const { Table, changes } = controlledCursor({
       items: [
         { k: 'Not addressable' },
@@ -275,8 +270,6 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(keydown(root, 'Enter').defaultPrevented).to.be.true;
     expect(navigationChange(changes[0]).key).to.equal('Enter');
     keydown(root, 'Enter');
-    keydown(root, 'ArrowRight', { altKey: true });
-    keydown(root, 'Escape');
     keydown(root, 'ArrowDown');
     keydown(root, 'Enter');
     keydown(root, 'Escape');
@@ -287,8 +280,6 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(navigation(changes)).to.eql([
       ['cursor:first', target('group')],
       ['cursor:enter', target('group', 'bravo.one')],
-      ['cursor:right', { path: ['group', 'bravo.one'], part: 'value' }],
-      ['cursor:exit', target('group', 'bravo.one')],
       ['cursor:next', target('group', 'group.two')],
       ['cursor:enter', target('group', 'group.two', 'two.a')],
       ['cursor:exit', target('group', 'group.two')],
@@ -349,15 +340,6 @@ function navigation(changes: readonly t.KeyValue.Cursor.Change[]) {
     const { command, next } = navigationChange(change);
     return [command.name, next.current];
   });
-}
-
-function expectCurrentLane(root: HTMLElement, lane: t.KeyValue.Cursor.Part) {
-  const cells = currentCells(root);
-  const other = lane === 'key' ? 'value' : 'key';
-  expect(currentBoundary(root).getAttribute(DataAttr.currentPart)).to.equal(lane);
-  expect(cells[lane].getAttribute(DataAttr.cellCurrent)).to.equal('true');
-  expect(cells[other].hasAttribute(DataAttr.cellCurrent)).to.be.false;
-  expect(visibleBackground(cells[lane])).to.be.true;
 }
 
 /** Read the settled declarations, not mock matching of :focus-visible or browser paint. */
