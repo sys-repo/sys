@@ -10,8 +10,8 @@ import {
   expectTypeOf,
   it,
   type t,
-} from '../-test.ts';
-import { Url } from './mod.ts';
+} from '../../-test.ts';
+import { Url } from '../mod.ts';
 
 describe('Url', () => {
   DomMock.init({ beforeAll, afterAll });
@@ -34,44 +34,47 @@ describe('Url', () => {
     });
 
     it('mirrors immutable URL ref changes into window.location (replace mode, same-origin)', () => {
+      const { location } = globalThis.window;
       const href = 'https://example.com/app?foo=1';
-      window.location.href = href;
+      location.href = href;
 
       const ref = Url.ref(href);
       const binding = Url.bindToWindow(ref, { mode: 'replace' });
 
       expect(binding.ref).to.equal(ref);
-      expect(window.location.href).to.eql(href);
+      expect(location.href).to.eql(href);
 
       ref.change((u) => {
         u.pathname = '/other';
         u.searchParams.set('bar', '2');
       });
 
-      expect(window.location.origin).to.eql('https://example.com');
-      expect(window.location.pathname).to.eql('/other');
-      expect(window.location.search).to.eql('?foo=1&bar=2');
+      expect(location.origin).to.eql('https://example.com');
+      expect(location.pathname).to.eql('/other');
+      expect(location.search).to.eql('?foo=1&bar=2');
 
       binding.dispose();
     });
 
     it('performs hard navigation for cross-origin URLs', () => {
-      window.location.href = 'https://example.com/app';
+      const { location } = globalThis.window;
+      location.href = 'https://example.com/app';
 
       const ref = Url.ref('https://other.test/path');
       const binding = Url.bindToWindow(ref);
 
-      expect(window.location.href).to.eql('https://other.test/path');
+      expect(location.href).to.eql('https://other.test/path');
 
       binding.dispose();
     });
 
     it('stops mirroring after dispose', () => {
-      window.location.href = 'https://example.com/app';
+      const { location } = globalThis.window;
+      location.href = 'https://example.com/app';
 
       const ref = Url.ref('https://example.com/app');
       const binding = Url.bindToWindow(ref);
-      const before = window.location.href;
+      const before = location.href;
 
       binding.dispose();
 
@@ -79,7 +82,7 @@ describe('Url', () => {
         u.pathname = '/after-dispose';
       });
 
-      expect(window.location.href).to.eql(before);
+      expect(location.href).to.eql(before);
     });
 
     it('is a no-op when window is not available (SSR-like)', () => {
