@@ -2,6 +2,7 @@ import type React from 'react';
 import { Spec } from '../../-test.ui.ts';
 import { Color, css, D, Dev, LocalStorage, Signal, STORAGE_KEY, type t } from './common.ts';
 import { CursorDebug } from '../../KeyValue/-spec/mod.ts';
+import { Switches } from '../mod.ts';
 import { SAMPLE, type SampleKind, type SampleValues } from './-samples.tsx';
 
 type Storage = {
@@ -114,6 +115,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
   Signal.useRedrawEffect(debug.listen);
 
   const selectSample = (sample: SampleKind) => {
+    p.cursor.model.value = {};
     p.sample.value = sample;
     p.items.value = SAMPLE.source(sample);
   };
@@ -123,6 +125,9 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const styles = {
     base: css({ color: theme.fg }),
   };
+  const extraSteps = v.enabled
+    ? [{ gesture: 'Space', text: 'toggles the current switch if enabled.' }]
+    : undefined;
 
   return (
     <div className={css(styles.base, props.style).class}>
@@ -149,7 +154,10 @@ export const Debug: React.FC<DebugProps> = (props) => {
           <CursorDebug.ArrivalButton arrival={p.cursor.arrival} />
           <CursorDebug.Help
             theme={theme.name}
-            extraSteps={[{ gesture: 'Space', text: 'toggles the current switch if enabled.' }]}
+            items={Switches.toItems(v.items)}
+            current={v.cursor.model.current}
+            reorder={v.enabled && v.reorder}
+            extraSteps={extraSteps}
           />
         </>
       )}

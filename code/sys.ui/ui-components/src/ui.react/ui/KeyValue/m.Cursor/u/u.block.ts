@@ -1,4 +1,5 @@
 import type { t } from '../../common.ts';
+import { toDuplicateIds, uniqueIdOf } from '../../u/u.identity.ts';
 import { eql } from './u.resolve.ts';
 
 export type Direction = 1 | -1;
@@ -14,6 +15,24 @@ export type TargetArgs = {
   readonly current: t.KeyValue.Cursor.Item;
   readonly direction: Direction;
 };
+
+/** A page key needs two reachable blocks. Command replay can still move inside one. */
+export function hasPageBlocks(items: readonly t.KeyValue.Item[]) {
+  if (!items.some(isDelimiter)) return false;
+  const duplicates = toDuplicateIds(items);
+  let block = 0;
+  let first: number | undefined;
+  for (const item of items) {
+    if (isDelimiter(item)) {
+      block++;
+      continue;
+    }
+    if (!uniqueIdOf(item, duplicates)) continue;
+    first ??= block;
+    if (block !== first) return true;
+  }
+  return false;
+}
 
 /** Resolve the next cursor target at hr-delimited block granularity. */
 export function blockTarget(args: TargetArgs): t.KeyValue.Cursor.Item | undefined {
@@ -41,38 +60,27 @@ export function toBlocks(
   items: readonly t.KeyValue.Item[],
   cursorItems: readonly t.KeyValue.Cursor.Item[],
 ): readonly Block[] {
+  const byItem = new Map(cursorItems.map((entry) => [entry.item, entry]));
   const blocks: Block[] = [];
+  let targets: t.KeyValue.Cursor.Item[] = [];
   let start = 0;
-
   items.forEach((item, index) => {
-    if (!isDelimiter(item)) return;
-    blocks.push(toBlock(blocks.length, start, index - 1, items, cursorItems));
-    start = index + 1;
+    if (isDelimiter(item)) {
+      blocks.push({ index: blocks.length, start, end: index - 1, targets });
+      start = index + 1;
+      targets = [];
+      return;
+    }
+    const target = byItem.get(item);
+    if (target) targets.push(target);
   });
-
-  blocks.push(toBlock(blocks.length, start, items.length - 1, items, cursorItems));
+  blocks.push({ index: blocks.length, start, end: items.length - 1, targets });
   return blocks;
 }
 
 /** Whether a KeyValue item structurally delimits cursor blocks. */
 export function isDelimiter(item: t.KeyValue.Item) {
   return item.kind === 'hr';
-}
-
-function toBlock(
-  index: number,
-  start: number,
-  end: number,
-  items: readonly t.KeyValue.Item[],
-  cursorItems: readonly t.KeyValue.Cursor.Item[],
-): Block {
-  const targets = cursorItems.filter((item) => {
-    if (isDelimiter(item.item)) return false;
-    const rawIndex = items.findIndex((candidate) => candidate === item.item);
-    if (rawIndex < 0) return false;
-    return start <= rawIndex && rawIndex <= end;
-  });
-  return { index, start, end, targets };
 }
 
 function blockEdgeTarget(

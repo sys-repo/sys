@@ -1,6 +1,6 @@
 import { DataAttr, Is, type t } from '../common.ts';
 import { isCursorRootFocused } from '../../KeyValue/m.Cursor/u/u.dom.ts';
-import { isCellTarget, target as toTarget } from '../../KeyValue/m.Cursor/u/u.resolve.ts';
+import { isRowTarget, target as toTarget } from '../../KeyValue/m.Cursor/u/u.resolve.ts';
 import { toToggleArgs } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';
 
@@ -45,8 +45,7 @@ export function resolveCursorTarget(
   items: readonly t.KeyValueSwitches.Item[],
   target: t.KeyValue.Cursor.Target,
 ): ResolveResult | undefined {
-  if (isCellTarget(target)) return undefined;
-  if (target.path.length === 0) return undefined;
+  if (!isRowTarget(target) || target.path.length === 0) return undefined;
 
   const row = resolveRow(items, target.path);
   if (!row) return undefined;

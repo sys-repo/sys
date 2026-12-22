@@ -1,5 +1,5 @@
 import { Is, Obj, type t } from '../../common.ts';
-import { isStableId, toDuplicateIds } from '../../u/u.identity.ts';
+import { isStableId, toDuplicateIds, uniqueIdOf } from '../../u/u.identity.ts';
 import { isGroup } from '../../u/u.is.ts';
 
 type Item = t.KeyValue.Item;
@@ -9,9 +9,9 @@ export function target(path: t.ObjectPath): t.KeyValue.Cursor.Target {
   return { path: Obj.Path.slice(path, 0) };
 }
 
-/** A saved cell target must never grant permission to act on the whole row. */
-export function isCellTarget(target: t.KeyValue.Cursor.Target) {
-  return 'part' in target;
+/** A saved cell or malformed path must never grant permission to act on a row. */
+export function isRowTarget(target: t.KeyValue.Cursor.Target) {
+  return Is.object(target) && !('part' in target) && Obj.Path.Is.path(target.path);
 }
 
 export function eql(
@@ -19,7 +19,7 @@ export function eql(
   b: t.KeyValue.Cursor.Target | undefined,
 ) {
   if (!a || !b) return false;
-  return !isCellTarget(a) && !isCellTarget(b) && Obj.Path.eql(a.path, b.path);
+  return isRowTarget(a) && isRowTarget(b) && Obj.Path.eql(a.path, b.path);
 }
 
 export function toScope(items: readonly Item[], path: t.ObjectPath): t.KeyValue.Cursor.Scope {
@@ -34,7 +34,7 @@ export function findItem(
   items: readonly Item[],
   nextTarget: t.KeyValue.Cursor.Target,
 ): CursorItem | undefined {
-  if (isCellTarget(nextTarget)) return undefined;
+  if (!isRowTarget(nextTarget)) return undefined;
   const scope = toScope(items, Obj.Path.slice(nextTarget.path, 0, -1));
   return scope.items.find((item) => eql(item.target, nextTarget));
 }
@@ -51,8 +51,8 @@ export function toCursorItem(
   scopePath: t.ObjectPath,
   duplicateIds: ReadonlySet<string>,
 ): CursorItem | undefined {
-  const id = item.id;
-  if (!isStableId(id) || duplicateIds.has(id)) return undefined;
+  const id = uniqueIdOf(item, duplicateIds);
+  if (!id) return undefined;
 
   const itemTarget = target(Obj.Path.joinAll(scopePath, [id]));
   const enterable = isGroup(item) && toCursorItems(item.items, itemTarget.path).length > 0;

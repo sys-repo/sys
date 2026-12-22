@@ -99,6 +99,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         onChange={onReorderChange}
         onEnd={reorder.onEnd}
         cursorKeydown={cursorKeydown}
+        moveTarget={enabled ? cursor?.model?.current : undefined}
         cursorRootRef={cursorRootRef}
         cursorCurrentFill={rootFocus.fill}
         cursorArrival={cursorArrival}

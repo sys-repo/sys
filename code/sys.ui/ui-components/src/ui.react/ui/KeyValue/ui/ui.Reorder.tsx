@@ -7,7 +7,15 @@ import { type ReorderModel, sameIds, toReorderChange, toReorderedItems } from '.
 import { CursorArrivalStyles } from '../ui.item/u.paint.tsx';
 import { itemShellProps } from '../ui.item/ui.ItemShell.tsx';
 import type { DividerSlot } from '../ui.item/u.dividers.ts';
-import { ReorderItem } from './ui.Reorder.Item.tsx';
+import { ReorderItem, type ReorderPress } from './ui.Reorder.Item.tsx';
+import { moveCurrentItem } from './u.keyboardReorder.ts';
+
+type ItemId = string;
+type ItemIds = readonly ItemId[];
+type CursorRootFocusHandlers = Pick<
+  React.HTMLAttributes<HTMLElement>,
+  'onFocusCapture' | 'onBlurCapture' | 'onKeyDownCapture'
+>;
 
 type P = {
   dataComponent: string;
@@ -20,27 +28,21 @@ type P = {
   onChange: t.KeyValue.Reorder.ChangeHandler;
   onEnd?: t.KeyValue.Reorder.EndHandler;
   cursorKeydown?: React.KeyboardEventHandler<HTMLElement>;
+  moveTarget?: t.KeyValue.Cursor.Target;
   cursorRootRef?: React.Ref<HTMLDivElement>;
   cursorCurrentFill: t.Color.Rgba;
   cursorArrival?: CursorArrivalCue;
   cursorBoundary?: (item: t.KeyValue.Item) => CursorBoundary | undefined;
-  cursorRootFocusHandlers?: Pick<
-    React.HTMLAttributes<HTMLElement>,
-    'onFocusCapture' | 'onBlurCapture' | 'onKeyDownCapture'
-  >;
+  cursorRootFocusHandlers?: CursorRootFocusHandlers;
   renderItem: (item: t.KeyValue.Item, cursor?: CursorBoundary) => t.ReactNode;
 };
-
-type ItemId = string;
-type ItemIds = readonly ItemId[];
-type DragHandler = (id: ItemId) => void;
-type MotionReorderHandler = (nextIds: ItemId[]) => void;
 
 /**
  * Internal Motion-backed KeyValue reorder list.
  */
 export const ReorderList: React.FC<P> = (props) => {
   const { dataComponent, layout, model, onChange, onEnd, onStart, renderItem } = props;
+  const press = React.useRef<ReorderPress | undefined>(undefined);
   const startIdsRef = React.useRef<ItemIds | undefined>(undefined);
   const currentIdsRef = React.useRef<ItemIds | undefined>(undefined);
 
@@ -51,14 +53,14 @@ export const ReorderList: React.FC<P> = (props) => {
     return { id, item, index };
   };
 
-  const onDragStart: DragHandler = (id) => {
+  const onDragStart = (id: ItemId) => {
     startIdsRef.current = [...model.ids];
     currentIdsRef.current = [...model.ids];
     const active = itemRef(id, model.ids);
     if (active) onStart?.({ active, items: [...model.items] });
   };
 
-  const onDragEnd: DragHandler = (id) => {
+  const onDragEnd = (id: ItemId) => {
     const currentIds = currentIdsRef.current ?? model.ids;
     const active = itemRef(id, currentIds);
     const startIds = startIdsRef.current;
@@ -70,7 +72,7 @@ export const ReorderList: React.FC<P> = (props) => {
     if (active) onEnd?.({ active, items, changed });
   };
 
-  const onReorder: MotionReorderHandler = (nextIds) => {
+  const onReorder = (nextIds: ItemId[]) => {
     const previousIds = currentIdsRef.current ?? model.ids;
     const change = toReorderChange({ nextIds, previousIds, byId: model.byId });
     if (!change) return;
@@ -81,25 +83,34 @@ export const ReorderList: React.FC<P> = (props) => {
     onChange({ next: change.next });
   };
 
+  const { cursorKeydown, moveTarget } = props;
+  const onKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
+    const target = press.current ? undefined : moveTarget;
+    if (target && moveCurrentItem(event, model, target, onChange)) return;
+    cursorKeydown?.(event);
+  };
+  const navigationProps = toNavigationRootProps(cursorKeydown && onKeyDown);
+
   const elItems = model.ids.map((id, index) => {
     const item = model.byId.get(id);
     if (!item) return null;
     const cursor = props.cursorBoundary?.(item);
-    const divider = props.dividerSlots?.[index];
+    const shell = itemShellProps({
+      item,
+      layout,
+      cursor,
+      divider: props.dividerSlots?.[index],
+      currentFill: props.cursorCurrentFill,
+      arrival: props.cursorArrival,
+      fg: props.fg,
+    });
     return (
       <ReorderItem
         as='div'
         key={id}
         value={id}
-        {...itemShellProps({
-          item,
-          layout,
-          divider,
-          cursor,
-          currentFill: props.cursorCurrentFill,
-          arrival: props.cursorArrival,
-          fg: props.fg,
-        })}
+        press={press}
+        {...shell}
         onDragStart={() => onDragStart(id)}
         onDragEnd={() => onDragEnd(id)}
       >
@@ -117,7 +128,7 @@ export const ReorderList: React.FC<P> = (props) => {
       ref={props.cursorRootRef}
       className={props.className}
       data-component={dataComponent}
-      {...toNavigationRootProps(props.cursorKeydown)}
+      {...navigationProps}
       {...props.cursorRootFocusHandlers}
     >
       {props.cursorArrival && <CursorArrivalStyles />}

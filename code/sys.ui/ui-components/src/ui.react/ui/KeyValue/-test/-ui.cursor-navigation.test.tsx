@@ -74,11 +74,16 @@ describe('KeyValue.UI: cursor navigation', () => {
     });
 
     it(`${mode}: browses from a focused root before and after the host clears the cursor`, async () => {
+      const before = { k: 'no ID' };
+      const after = { k: 'no ID here either' };
+      const getItemId: t.KeyValue.Reorder.GetItemId = (item) => {
+        if (item === before) return 'before';
+        if (item === after) return 'after';
+        return item.id;
+      };
       const { Table, changes, clear } = controlledCursor({
-        items: [{ k: 'no ID' }, row('alpha'), row('bravo'), { k: 'no ID here either' }],
-        reorder: mode === 'reorder'
-          ? { getItemId: (_item, index) => String(index), onChange() {} }
-          : undefined,
+        items: [before, row('alpha'), row('bravo'), after],
+        reorder: mode === 'reorder' ? { getItemId, onChange() {} } : undefined,
       });
       using view = await TestReact.render(<Table />);
       const root = focusRoot(view.container);
@@ -200,35 +205,79 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(document.activeElement).to.equal(root);
   });
 
-  it('Option+ArrowUp/Down moves by hr-delimited blocks', async () => {
-    const { Table, changes } = controlledCursor({
-      items: [
-        row('alpha'),
-        { kind: 'hr' },
-        row('bravo'),
-        row('charlie'),
-        { kind: 'hr' },
-        { id: 'title', kind: 'title', v: 'Title' },
-        row('delta'),
-      ],
-      current: target('alpha'),
-    });
+  it('PageDown/PageUp → block edges and crossings with replayable commands', async () => {
+    const items: t.KeyValue.Item[] = [row('a'), { kind: 'hr' }, row('b'), row('c'), row('d')];
+    const { Table, changes } = controlledCursor({ items, current: target('a') });
     using view = await TestReact.render(<Table />);
     const root = focusRoot(view.container);
-    const option = { altKey: true };
-    expect(keydown(root, 'ArrowDown', option).defaultPrevented).to.be.true;
-    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
-    keydown(root, 'ArrowDown', option);
-    keydown(root, 'ArrowUp', option);
-    keydown(root, 'ArrowUp', option);
+    expect(keydown(root, 'PageUp').defaultPrevented).to.be.false;
+    expect(keydown(root, 'ArrowDown', { altKey: true }).defaultPrevented).to.be.false;
+    expect(changes).to.be.empty;
 
-    expect(navigation(changes)).to.eql([
-      ['cursor:next-block', target('bravo')],
-      ['cursor:next', target('charlie')],
-      ['cursor:next-block', target('title')],
-      ['cursor:previous-block', target('charlie')],
-      ['cursor:previous-block', target('bravo')],
-    ]);
+    const steps = [
+      ['PageDown', 'cursor:next-block', 'b'],
+      ['PageDown', 'cursor:next-block', 'd'],
+      ['PageUp', 'cursor:previous-block', 'b'],
+      ['PageUp', 'cursor:previous-block', 'a'],
+    ] as const;
+    for (const [key, command, id] of steps) {
+      expect(keydown(root, key).defaultPrevented).to.be.true;
+      expect(changes).to.have.length(1);
+      const change = navigationChange(changes.shift());
+      expect(change.key).to.equal(key);
+      expect(change.command.name).to.equal(command);
+      expect(change.next.current).to.eql(target(id));
+      expect(KeyValue.Cursor.cmd(change.previous, items, change.command)).to.eql(change.next);
+    }
+  });
+
+  it('native paging wins without a local current item and two reachable blocks', async () => {
+    const plain = [{ ...row('a'), divider: 'bottom' as const }, row('b')];
+    const hr = { kind: 'hr' } as const;
+    const group = { id: 'g', kind: 'group', items: plain } as const;
+    const divided = [row('a'), hr, group];
+    const cases: [string, t.KeyValue.Item[], t.KeyValue.Cursor.Target?][] = [
+      ['row-owned line', plain, target('a')],
+      ['unreachable blocks', [hr, ...plain, hr, { k: 'no id' }], target('a')],
+      ['ambiguous block', [...plain, hr, row('c'), row('c')], target('a')],
+      ['only the parent is divided', divided, target('g', 'a')],
+      ['stale item', divided, target('elsewhere')],
+      ['no current item', divided],
+    ];
+    for (const [reason, items, current] of cases) {
+      const { Table, changes } = controlledCursor({ items, current });
+      using view = await TestReact.render(<Table />);
+      const root = focusRoot(view.container);
+      expect(keydown(root, 'PageDown').defaultPrevented, reason).to.be.false;
+      expect(keydown(root, 'PageUp').defaultPrevented, reason).to.be.false;
+      expect(changes, reason).to.be.empty;
+    }
+  });
+
+  it('only the focused root takes an unmodified page key within a divided group', async () => {
+    const children: t.KeyValue.Item[] = [
+      { ...row('a'), v: <button type='button'>Action</button> },
+      { kind: 'hr' },
+      row('b'),
+    ];
+    const { Table, changes } = controlledCursor({
+      items: [{ id: 'g', kind: 'group', items: children }],
+      current: target('g', 'a'),
+    });
+    using view = await TestReact.render(<Table />);
+    const root = cursorRoot(view.container);
+    const button = within(root).getByRole('button');
+    act(() => button.focus());
+    expect(keydown(button, 'PageDown').defaultPrevented).to.be.false;
+    expect(keydown(root, 'PageDown').defaultPrevented).to.be.false;
+    act(() => root.focus());
+    const reserved = [{ shiftKey: true }, { altKey: true }, commandKey(), { isComposing: true }];
+    for (const init of reserved) {
+      expect(keydown(root, 'PageDown', init).defaultPrevented).to.be.false;
+    }
+    expect(keydown(root, 'PageDown').defaultPrevented).to.be.true;
+    expect(keydown(root, 'PageDown').defaultPrevented).to.be.false;
+    expect(navigation(changes)).to.eql([['cursor:next-block', target('g', 'b')]]);
   });
 
   it('Home/End and platform command arrows move to the edges of the current scope', async () => {
@@ -250,7 +299,7 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(keydown(root, 'End').defaultPrevented).to.be.true;
     expect(keydown(root, 'ArrowUp', command).defaultPrevented).to.be.true;
     keydown(root, 'ArrowDown');
-    keydown(root, 'ArrowDown', { altKey: true });
+    keydown(root, 'PageDown');
     keydown(root, 'Enter');
     keydown(root, 'ArrowDown', command);
     expect(keydown(root, 'ArrowDown', nonCommandKey()).defaultPrevented).to.be.false;

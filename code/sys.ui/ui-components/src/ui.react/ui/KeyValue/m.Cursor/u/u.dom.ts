@@ -1,3 +1,4 @@
+import type React from 'react';
 import { DataAttr, Dom, Is, keyValueRootSelector, Obj, type t } from '../../common.ts';
 
 /** Item and group IDs are strings, even when they look like array indices. */
@@ -39,6 +40,13 @@ export function cursorRoot(host?: HTMLElement) {
 /** Only the browsing root itself owns row shortcuts. */
 export function isCursorRootFocused(root: Element | null | undefined) {
   return !Is.nil(root) && Dom.activeElement(root) === root;
+}
+
+/** A control, text selection or composing input owns its keys before a row action does. */
+export function ownsRootShortcut(event: React.KeyboardEvent<HTMLElement>) {
+  const root = event.currentTarget;
+  return event.target === root && !event.defaultPrevented && !event.nativeEvent.isComposing &&
+    isCursorRootFocused(root) && !hasNativeSelection(root, 'document');
 }
 
 export function focusCursorRoot(root: HTMLElement) {

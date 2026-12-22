@@ -14,17 +14,13 @@ import { Schedule, type t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { touch } from '../../Button/-test/u.fixture.ts';
 import { row, target } from './u.fixture.cursor.ts';
+import { pointer } from './u.fixture.reorder.ts';
 
 const noWrite = () => Promise.resolve();
 
 function mousePress(el: HTMLElement) {
-  const win = el.ownerDocument.defaultView!;
-  const init = { pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true };
-  const event = new win.PointerEvent('pointerdown', init);
-  act(() => {
-    el.dispatchEvent(event);
-    el.dispatchEvent(new win.PointerEvent('pointerup', init));
-  });
+  const event = pointer('pointerdown', el);
+  pointer('pointerup', el);
   return event;
 }
 
@@ -130,13 +126,6 @@ describe('KeyValue row layout and Copy', () => {
       { id: 'code', k: 'Code', v: 'Entire code', userSelect: 'all' },
       { id: 'custom', k: 'Custom', v: <span tabIndex={-1}>Details</span> },
     ];
-    // Motion looks up scroll ancestors via the global, not the event's window.
-    using cleanup = new DisposableStack();
-    if (!('getComputedStyle' in globalThis)) {
-      const win = document.defaultView!;
-      Object.assign(globalThis, { getComputedStyle: win.getComputedStyle.bind(win) });
-      cleanup.defer(() => Reflect.deleteProperty(globalThis, 'getComputedStyle'));
-    }
     const reorder = { onChange() {} };
     using view = await TestReact.render(<KeyValue.UI items={items} reorder={reorder} />);
     const ui = within(view.container);

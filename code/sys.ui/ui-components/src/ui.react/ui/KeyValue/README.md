@@ -15,7 +15,13 @@ focus stays on the link. Enter follows the link. Esc lets you browse the row wit
 The table itself has focus. With no current item, ↓ or Enter starts at the first navigable item; ↑
 starts at the last. With a current item:
 
-- **↑/↓** move between siblings. **Home/End** jump to the first or last sibling.
+- **↑/↓** move between siblings. **Home/End** or **Command + ↑/↓** (Ctrl elsewhere) jump to the
+  first or last sibling.
+- **PageUp/PageDown** go to the current block’s edge, then across the divider. A standalone `hr`
+  separates blocks. A row’s `divider` does not. Without two navigable blocks in this group or a
+  different destination, the browser keeps the key.
+- **Option + ↑/↓** on Apple devices or **Alt + ↑/↓** elsewhere
+  [move the item](#selection-and-reorder) when reorder is enabled. They never move the cursor.
 - **Enter** moves to a group’s first navigable child. **Esc** returns to the parent group or clears
   the cursor at the top level.
 - **Tab** starts at the first tab stop in the item, including its label. If there’s none, continue
@@ -102,6 +108,26 @@ visible.
 
 ## Selection and reorder
 
+Press ↓ to browse the next item. Press Option/Alt + ↓ to move **this** item down one place. From a
+control, press Esc first to browse its row. The table keeps focus and the same item stays current.
+At either end, the shortcut stops without scrolling or wrapping.
+
+Supply a controlled cursor and `reorder={{ onChange: ({ next }) => setItems(next) }}` on the enabled
+table. Each direct item needs a unique, stable `id` or `reorder.getItemId` result. The ID must
+follow the item, not its array index. The cursor still uses `item.id`.
+
+A move swaps physical neighbours, including titles, spacers and standalone dividers without cursor
+IDs. A row’s own divider travels with it. A group moves as one item; press Esc to leave a child
+before moving its group. Only your update to `items` changes the order. Keyboard movement makes no
+cursor request, and only a pointer drag calls `onStart` and `onEnd`.
+
 In reorder mode, links and controls keep their own gestures. To select text with the mouse instead
 of dragging, start on a value with `userSelect: 'text'` or a key with `keySelectable` enabled. Drag
 from a non-selectable label or empty space.
+
+### Shortcut migration
+
+**Option/Alt + ↑/↓ can now edit the order.** Replace block-navigation hints and bindings with
+PageUp/PageDown, even in tables without reorder. Handle `'PageUp'` and `'PageDown'` in exhaustive
+`Cursor.NavigationKey` switches. `nextBlock`, `previousBlock` and their replayable cursor commands
+are unchanged.

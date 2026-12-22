@@ -1,5 +1,5 @@
 import { Obj, type t } from '../../common.ts';
-import { findItem, isCellTarget, target, toScope } from '../u/u.resolve.ts';
+import { findItem, isRowTarget, target, toScope } from '../u/u.resolve.ts';
 
 export function setTarget(
   model: t.KeyValue.Cursor.Model,
@@ -47,7 +47,7 @@ export function enterTarget(model: t.KeyValue.Cursor.Model, items: readonly t.Ke
 export function exitTarget(model: t.KeyValue.Cursor.Model) {
   const current = model.current;
   if (!current) return model;
-  if (isCellTarget(current) || current.path.length <= 1) return {};
+  if (!isRowTarget(current) || current.path.length <= 1) return {};
 
   const parent = Obj.Path.slice(current.path, 0, -1);
   return { ...model, current: target(parent) };

@@ -1,5 +1,6 @@
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 import { LayoutButtons } from './-ui.Buttons.Layout.tsx';
+import { cursorModifiers } from './-ui.CursorHelp.tsx';
 import { swapDividerOwner } from './-u.sample.items.tsx';
 import { Dev, Signal, type t } from './common.ts';
 import { CursorDebug } from './mod.ts';
@@ -84,6 +85,12 @@ function TableButtons({ controls, fixedSize }: { controls: Controls; fixedSize?:
 
 function InteractionControls({ controls, theme }: { controls: Controls; theme: t.CommonTheme }) {
   const { keySelectable, reorder, cursor, cursorModel, cursorArrival } = controls;
+  const extraSteps = cursor.value
+    ? [{
+      gesture: `${cursorModifiers().option} + Enter`,
+      text: 'inserts a divider after this item unless it would touch another divider.',
+    }]
+    : undefined;
   return (
     <>
       <Dev.Button
@@ -94,12 +101,15 @@ function InteractionControls({ controls, theme }: { controls: Controls; theme: t
       {reorder.value && <small>Turn reorder off to compare key and value text selection.</small>}
       <CursorDebug.ToggleButton enabled={cursor} model={cursorModel} clearModelOnDisable />
       {cursor.value && <CursorDebug.ArrivalButton arrival={cursorArrival} />}
-      {cursor.value && <CursorDebug.Help theme={theme} extraSteps={extraSteps} />}
+      {cursor.value && (
+        <CursorDebug.Help
+          theme={theme}
+          items={controls.items.value ?? []}
+          current={cursorModel.value.current}
+          reorder={controls.enabled.value && reorder.value}
+          extraSteps={extraSteps}
+        />
+      )}
     </>
   );
 }
-
-const extraSteps = [{
-  gesture: 'Option + Enter',
-  text: 'inserts a divider after this item unless it would touch another divider.',
-}];

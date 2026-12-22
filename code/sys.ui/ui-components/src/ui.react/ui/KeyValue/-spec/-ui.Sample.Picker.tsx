@@ -1,5 +1,6 @@
 import { Color, css, Dev, Signal, Str, type t } from './common.ts';
 import { SAMPLE, type SampleKind } from './-u.sample.items.tsx';
+import { cursorModifiers } from './-ui.CursorHelp.tsx';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 
 type Props = { debug: DebugSignals; theme?: t.CommonTheme };
@@ -41,7 +42,7 @@ const cursorAlignmentHelp = Str.dedent(`
 `);
 
 const rowDividersHelp = Str.dedent(`
-  With the cursor enabled, Option-click **truncate**, then click **Swap edge owner**.
+  With the cursor enabled, ${cursorModifiers().option}-click **truncate**, then click **Swap edge owner**.
   The dashed rule should stay put. The selection should reach it without a bare strip,
   even between dashes or past the inset ends. Dash patterns are \`[ink, gap]\` in CSS pixels.
 `);
@@ -50,7 +51,7 @@ const rowCopyHelp = Str.dedent(`
   Click Copy beside **Document** for the full URL behind \`SAMPLE-001\`.
   On **Reference**, Copy includes the text beyond the ellipsis.
 
-  Tab to \`SAMPLE-001\`, press \`Esc\` to browse **Document**, then ⌘C (Ctrl+C on Windows or Linux) to copy the URL.
+  Tab to \`SAMPLE-001\`, press \`Esc\` to browse **Document**, then ${cursorModifiers().command}+C to copy the URL.
   If you select text, the shortcut copies only your selection, even across rows.
 `);
 

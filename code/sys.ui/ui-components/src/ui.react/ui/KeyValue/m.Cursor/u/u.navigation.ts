@@ -1,8 +1,9 @@
 import type React from 'react';
-import { DataAttr, Keyboard, type t } from '../../common.ts';
+import { DataAttr, Keyboard, Obj, type t } from '../../common.ts';
 import { focusedContent, type Handoff, resumeCursorRoot } from './u.affordance.ts';
+import { hasPageBlocks } from './u.block.ts';
 import { copyCurrentRow } from './u.copy.ts';
-import { decodeCursorTarget, isCursorRootFocused } from './u.dom.ts';
+import { decodeCursorTarget, isCursorRootFocused, ownsRootShortcut } from './u.dom.ts';
 import {
   hasNativeEscape,
   navigationMode,
@@ -10,7 +11,7 @@ import {
   toNavigationChange,
   toNavigationIntent,
 } from './u.event.ts';
-import { eql, findItem, isCellTarget } from './u.resolve.ts';
+import { eql, findItem, isRowTarget, itemsAtScope } from './u.resolve.ts';
 
 export type Handler = React.KeyboardEventHandler<HTMLElement>;
 
@@ -74,7 +75,7 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
     if (!intent) return;
 
     if (target !== root) {
-      if (!canHandoff || (model.current && isCellTarget(model.current))) return;
+      if (!canHandoff || (model.current && !isRowTarget(model.current))) return;
       const path = focusedContent(root, target)?.getAttribute(DataAttr.cursorPath);
       if (!path) return;
       const origin = findItem(items, decodeCursorTarget(path))?.target;
@@ -102,8 +103,14 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
       } else if (name !== 'cursor:next' && name !== 'cursor:previous') return;
     }
 
+    const paging = key === 'PageUp' || key === 'PageDown';
+    if (paging) {
+      if (!model.current || !ownsRootShortcut(event)) return;
+      const path = Obj.Path.slice(model.current.path, 0, -1);
+      if (!hasPageBlocks(itemsAtScope(items, path))) return;
+    }
     const change = toNavigationChange({ model, items, intent });
-    if (model.current || change) event.preventDefault();
+    if (change || (model.current && !paging)) event.preventDefault();
     if (change) cursor.onChange?.(change);
   };
 }

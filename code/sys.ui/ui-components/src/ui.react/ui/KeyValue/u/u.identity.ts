@@ -1,8 +1,12 @@
 import { Is, type t } from '../common.ts';
 
 export function keyOf(item: t.KeyValue.Item, index: number, duplicateIds: ReadonlySet<string>) {
+  return uniqueIdOf(item, duplicateIds) ?? index;
+}
+
+export function uniqueIdOf(item: t.KeyValue.Item, duplicateIds: ReadonlySet<string>) {
   const id = item.id;
-  return isStableId(id) && !duplicateIds.has(id) ? id : index;
+  return isStableId(id) && !duplicateIds.has(id) ? id : undefined;
 }
 
 export function toDuplicateIds(items: readonly t.KeyValue.Item[]): ReadonlySet<string> {

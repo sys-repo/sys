@@ -348,6 +348,7 @@ export declare namespace KeyValue {
     /**
      * Keyboard navigation (default) or `false` to disable it. With entry enabled and no current
      * item, Enter or ↓ requests the first navigable item and ↑ the last (`cursor:navigation`).
+     * PageUp/PageDown navigate blocks separated by standalone horizontal rules.
      * While browsing, Tab starts at the current item or the next stop; Shift+Tab looks before it.
      * On a control, unclaimed Esc can return to the current item and plain ↑/↓ on simple actions
      * can resume browsing at a sibling. Controls keep their own keys.
@@ -364,7 +365,15 @@ export declare namespace KeyValue {
     export type ArrivalMode = 'flash';
 
     /** Keyboard input that maps to a cursor-navigation command. */
-    export type NavigationKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End' | 'Enter' | 'Escape';
+    export type NavigationKey =
+      | 'ArrowUp'
+      | 'ArrowDown'
+      | 'PageUp'
+      | 'PageDown'
+      | 'Home'
+      | 'End'
+      | 'Enter'
+      | 'Escape';
 
     /** Cursor change emitted by rendered KeyValue cursor inputs. */
     export type Change = EntryChange | NavigationChange;
@@ -599,7 +608,10 @@ export declare namespace KeyValue {
     style?: t.Style.Input;
   };
 
-  /** Controlled reorder affordance. */
+  /**
+   * Drag a direct item or use Option/Alt + ↑/↓ while browsing it. Adopt `onChange`'s `next`
+   * as `items` to move it. Only pointer drags emit `onStart` and `onEnd`.
+   */
   export type Reorder = {
     readonly enabled?: boolean;
     readonly getItemId?: Reorder.GetItemId;
@@ -612,7 +624,7 @@ export declare namespace KeyValue {
    * Reorder callback and identity contracts.
    */
   export namespace Reorder {
-    /** Resolve stable item identity for reorder mode. */
+    /** Return a unique, stable ID that follows the item, not its position. Defaults to `item.id`. */
     export type GetItemId = (item: Item, index: number) => string | undefined;
     /** Reorder item reference. */
     export type ItemRef = { readonly id: string; readonly item: Item; readonly index: number };

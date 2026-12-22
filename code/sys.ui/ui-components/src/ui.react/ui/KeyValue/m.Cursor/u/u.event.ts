@@ -9,7 +9,7 @@ import {
   toElement,
   toRowGestureTarget,
 } from './u.dom.ts';
-import { isCellTarget } from './u.resolve.ts';
+import { isRowTarget } from './u.resolve.ts';
 
 export type EntryEvent = Pick<
   React.MouseEvent<Element>,
@@ -72,7 +72,7 @@ export function shouldRetarget(
   event: EntryEvent,
   { current }: t.KeyValue.Cursor.Model,
 ): boolean {
-  if (!current || isCellTarget(current)) return false;
+  if (!current || !isRowTarget(current)) return false;
   return isPlainPrimaryClick(event) && ownsRowClick(event);
 }
 
@@ -190,7 +190,7 @@ function ownsRowClick(event: EntryEvent) {
   return target?.closest(`[${DataAttr.boundary}]`) === event.currentTarget;
 }
 
-function isOptionOnly(modifiers: t.Keyboard.Modifier.Flags) {
+export function isOptionOnly(modifiers: t.Keyboard.Modifier.Flags) {
   return modifiers.alt && !modifiers.ctrl && !modifiers.meta && !modifiers.shift;
 }
 
@@ -206,32 +206,18 @@ function commandFromEvent(
 ): Pick<NavigationIntent, 'key' | 'command'> | undefined {
   const key = event.key;
   const modifiers = Keyboard.modifiers(event);
-  const option = isOptionOnly(modifiers);
-  const edge = isCommandOnly(modifiers);
   if (Keyboard.Is.modified(modifiers)) {
-    if (key !== 'ArrowUp' && key !== 'ArrowDown') return undefined;
-    if (!option && !edge) return undefined;
+    if (!isCommandOnly(modifiers)) return;
+    if (key === 'ArrowUp') return { key, command: { name: 'cursor:first', payload: {} } };
+    if (key === 'ArrowDown') return { key, command: { name: 'cursor:last', payload: {} } };
+    return;
   }
   if (key === 'End') return { key, command: { name: 'cursor:last', payload: {} } };
   if (key === 'Home') return { key, command: { name: 'cursor:first', payload: {} } };
-  if (key === 'ArrowDown') {
-    return {
-      key,
-      command: {
-        name: edge ? 'cursor:last' : option ? 'cursor:next-block' : 'cursor:next',
-        payload: {},
-      },
-    };
-  }
-  if (key === 'ArrowUp') {
-    return {
-      key,
-      command: {
-        name: edge ? 'cursor:first' : option ? 'cursor:previous-block' : 'cursor:previous',
-        payload: {},
-      },
-    };
-  }
+  if (key === 'ArrowDown') return { key, command: { name: 'cursor:next', payload: {} } };
+  if (key === 'ArrowUp') return { key, command: { name: 'cursor:previous', payload: {} } };
+  if (key === 'PageDown') return { key, command: { name: 'cursor:next-block', payload: {} } };
+  if (key === 'PageUp') return { key, command: { name: 'cursor:previous-block', payload: {} } };
   if (key === 'Enter') return { key, command: { name: 'cursor:enter', payload: {} } };
   if (key === 'Escape') return { key, command: { name: 'cursor:exit', payload: {} } };
   return undefined;
