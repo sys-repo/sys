@@ -53,11 +53,10 @@ describe('Automerge control | causal identity is more than equal values', () => 
     expect(marks(peer, ['text'])).to.eql([]);
   });
 
-  it('retained document/view → marks reads current shared-backend state', () => {
+  it('retained document and historical view → marks stay at their own heads', () => {
     using pair = automergePair();
-    const { owner, peer } = pair;
+    const { owner } = pair;
     const basis = getHeads(owner);
-    const capturedMarks = marks(owner, ['text']);
     const after = change(owner, (draft) => {
       draft.title = 'Later title';
       mark(draft, ['text'], { start: 0, end: 1, expand: 'none' }, 'bold', true);
@@ -66,12 +65,9 @@ describe('Automerge control | causal identity is more than equal values', () => 
     expect(owner.title).to.equal('Note');
     expect(historical.title).to.equal('Note');
     expect(getHeads(historical)).to.eql(basis);
-    // Pinned limitation: marks() does not pass the view's heads to the native backend.
-    expect(marks(owner, ['text'])).to.eql(marks(after, ['text']));
-    expect(marks(historical, ['text'])).to.eql(marks(after, ['text']));
-    expect(marks(after, ['text']).length).to.equal(1);
-    expect(capturedMarks).to.eql([]);
-    expect(marks(peer, ['text'])).to.eql([]);
+    expect(marks(owner, ['text'])).to.eql([]);
+    expect(marks(historical, ['text'])).to.eql([]);
+    expect(marks(after, ['text'])).to.eql([{ name: 'bold', value: true, start: 0, end: 1 }]);
   });
 
   it('annotation-only change → equal plain values do not mean unchanged native state', () => {

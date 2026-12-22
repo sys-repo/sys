@@ -46,10 +46,12 @@ Replicas start from shared native history, not independently reconstructed value
 omit formatting and anchored positions. The Yjs projection maps one fixture schema; it is not a
 general object-draft adapter.
 
-With the pinned Automerge, historical values and heads remain available, but `marks()` reads current
-shared-backend metadata, including through `view()`. The control distinguishes marks captured before
-a change from later queries through the retained document. In Yjs, a delete-only change can leave
-the state vector unchanged while changing the document and its snapshot.
+`marks()` in Automerge reads at the queried document's view point. The retained document and an
+explicit `view()` at its heads both keep their earlier marks, while the current document shows the
+new formatting.
+
+In Yjs, a delete-only change can leave the state vector unchanged while changing the document and
+its snapshot.
 
 ### Reachability does not prove initialization
 
