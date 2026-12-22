@@ -1,9 +1,9 @@
 {
   ".meta": {
-    "createdAt": 1797493340944,
+    "createdAt": 1797969931029,
     "schemaVersion": 2,
     "hash": {
-      "/graph": "sha256-0019d9d7a096de4bee7ebd9d2c2e789315895f05763b62260a8319b3d8a27db4",
+      "/graph": "sha256-42a0032874a4eb76f03398ccf0ac8033bc122e9cf0015aae5308f6b2ed6c4eee",
       "/graph:policy": "https://jsr.io/@sys/workspace/0.0.167/src/m.graph/m.snapshot/m.Hash.ts"
     },
     "generator": {
@@ -15,7 +15,7 @@
         "/graph": "https://jsr.io/@sys/workspace/0.0.167/src/m.graph/t.ts"
       }
     },
-    "modifiedAt": 1797493340950
+    "modifiedAt": 1797969931035
   },
   "graph": {
     "orderedPaths": [
@@ -997,6 +997,10 @@
       {
         "from": "code/sys/process",
         "to": "code/-tmpl"
+      },
+      {
+        "from": "code/sys/process",
+        "to": "code/sys.driver/driver-automerge"
       },
       {
         "from": "code/sys/process",
