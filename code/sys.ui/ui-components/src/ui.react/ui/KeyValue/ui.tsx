@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { Color, D, type t } from './common.ts';
-import { isCursorRootFocused, toCursorAffordance } from './m.Cursor/u/u.affordance.ts';
+import { useCursorAffordance } from './m.Cursor/u/u.affordance.ts';
 import { toCursorKeyHandler, toNavigationRootProps } from './m.Cursor/u/u.navigation.ts';
 import { useCursorArrival } from './m.Cursor/u/use.arrival.ts';
 import { toLayout, toProjectionAnimation, toReorderModel } from './u/mod.ts';
@@ -34,12 +34,20 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
 
   const cursorRootRef = React.useRef<HTMLDivElement | null>(null);
   const { hasLocalCurrent, cue: cursorArrival } = useCursorArrival({ items, cursor, fg: theme.fg });
-  const cursorKeydown = toCursorKeyHandler({ items, cursor, enabled });
-  const rootFocus = toCursorAffordance(
+  const rootFocus = useCursorAffordance({
     theme,
-    isCursorRootFocused(cursorRootRef.current),
-    !!cursorKeydown && hasLocalCurrent,
-  );
+    ref: cursorRootRef,
+    hasLocalCurrent,
+    items,
+    cursor: enabled && cursor?.entry !== false ? cursor : undefined,
+  });
+  const cursorKeydown = toCursorKeyHandler({
+    items,
+    cursor,
+    enabled,
+    prepareHandoff: rootFocus.prepareHandoff,
+    onTab: rootFocus.onTab,
+  });
   const { className, dividers } = toRootStyle({
     theme,
     layout,

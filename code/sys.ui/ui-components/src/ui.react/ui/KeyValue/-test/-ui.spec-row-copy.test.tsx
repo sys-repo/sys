@@ -12,6 +12,8 @@ import {
 import { createDebugSignals } from '../-spec/-SPEC.Debug.tsx';
 import { Root } from '../-spec/-ui.Root.tsx';
 import { Schedule, Signal } from '../common.ts';
+import { cursorRoot } from './u.fixture.cursor.ts';
+import { commandKey, keydown } from './u.fixture.keyboard.ts';
 
 describe('KeyValue spec UI: row Copy', () => {
   afterAll(DomMock.unpolyfill);
@@ -42,6 +44,15 @@ describe('KeyValue spec UI: row Copy', () => {
     const medium = density('Medium (md)');
     const reference = medium.getByRole('button', { name: 'Copy sample reference' });
     const footer = ui.getByLabelText('Clipboard verification');
+    const link = medium.getByRole('link', { name: 'SAMPLE-001' });
+    await update(() => link.focus());
+    expect(document.activeElement).to.equal(link);
+    expect(footer.textContent).to.include('current: document');
+    const root = cursorRoot(ui.getByRole('region', { name: 'Medium (md)' }));
+    await update(() => keydown(link, 'ArrowDown'));
+    expect(footer.textContent).to.include('current: reference');
+    expect(document.activeElement).to.equal(root);
+    expect(writes).to.be.empty;
     await update(() => {
       reference.click();
       reference.click();
@@ -59,7 +70,12 @@ describe('KeyValue spec UI: row Copy', () => {
     expect(footer.textContent).to.include('Medium · Document URL: copy failed');
     expect(input.value).to.eql(ref);
     write = () => Promise.resolve();
-    await update(() => copyDocument('Medium (md)').click());
+    await update(() => link.focus());
+    expect(keydown(link, 'Escape').defaultPrevented).to.be.true;
+    expect(document.activeElement).to.equal(root);
+    expect(writes).to.eql([ref, url]);
+    await update(() => keydown(root, 'c', commandKey()));
+    expect(writes).to.eql([ref, url, url]);
     expect(footer.textContent).to.include('Medium · Document URL copied (2)');
     expect(input.value).to.eql('');
     await update(() => copyDocument('Compact (xs)').click());

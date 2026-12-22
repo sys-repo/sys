@@ -66,7 +66,7 @@ export function createDebugSignals() {
     animation: s(snap.animation ?? false),
     cursor: s(snap.cursor ?? false),
     cursorArrival: s(CursorDebug.toArrival(snap.cursorArrival ?? DEFAULTS.cursorArrival)),
-    cursorModel: s<t.KeyValue.Cursor.Model>({}),
+    cursorModel: s(SAMPLE.cursor(snap.sample)),
     layout: s(snap.layout),
     layoutSpaced: {
       kind: 'spaced',

@@ -152,7 +152,79 @@ describe('KeyValue.UI: cursor affordance', () => {
     expect(backgroundAlpha(b)).to.equal(blurred);
   });
 
-  it('nested tables → only the focused root paints its own current row', async () => {
+  for (const mode of ['static', 'projection', 'reorder'] as const) {
+    it(`${mode}: focus requests one item → only adoption strengthens its fill`, async () => {
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      const initial = { current: alpha };
+      let adopt!: (model: t.KeyValue.Cursor.Model) => void;
+      let actions = 0;
+      const items = [row('alpha'), {
+        id: 'bravo',
+        k: <a href='/label'>Label</a>,
+        v: <button type='button' onClick={() => actions++}>Save</button>,
+      }];
+      function Subject() {
+        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>(initial);
+        adopt = setModel;
+        return (
+          <KeyValue.UI
+            items={items}
+            animation={mode === 'projection'}
+            reorder={mode === 'reorder' ? { onChange() {} } : undefined}
+            cursor={{ model, onChange: (e) => changes.push(e) }}
+          />
+        );
+      }
+      using res = await TestReact.render(<Subject />);
+      const root = cursorRoot(res.container);
+      const label = selectElement(root, 'a');
+      const save = selectElement(root, 'button');
+      const remembered = background(currentBoundary(root));
+      act(() => root.focus());
+      const active = background(currentBoundary(root));
+      act(() => label.focus());
+      expect(document.activeElement).to.equal(label);
+      expect(changes).to.eql([{
+        reason: 'cursor:entry',
+        entry: 'focus',
+        previous: initial,
+        next: { current: bravo },
+        target: bravo,
+        command: { name: 'cursor:set', payload: { target: bravo } },
+      }]);
+      expect(changes[0].previous).to.equal(initial);
+      expect(background(currentBoundary(root))).to.equal(remembered);
+      expect(currentBoundary(root).contains(label)).to.be.false;
+
+      act(() => adopt(changes[0].next));
+      expect(document.activeElement).to.equal(label);
+      expect(background(expectCue(root, '/bravo', 'target-change'))).to.equal(active);
+      act(() => adopt({ current: bravo }));
+      expect(background(currentBoundary(root))).to.equal(active);
+      act(() => save.focus());
+      expect(document.activeElement).to.equal(save);
+      expect(actions).to.equal(0);
+      expect(changes).to.have.length(1);
+      expect(root.querySelector(arrival)).to.equal(null);
+      expect(background(currentBoundary(root))).to.equal(active);
+      act(() => save.blur());
+      expect(background(currentBoundary(root))).to.equal(remembered);
+
+      act(() => save.focus());
+      expect(keydown(save, 'Escape').defaultPrevented).to.be.true;
+      expect(document.activeElement).to.equal(root);
+      expect(background(currentBoundary(root))).to.equal(active);
+      expect(root.querySelector(arrival)).to.equal(null);
+      expect(root.style.animationName).to.equal('none');
+      expect(actions).to.equal(0);
+      expect(changes).to.have.length(1);
+      act(() => root.blur());
+      expect(root.style.animationName).to.equal('');
+      expect(background(currentBoundary(root))).to.equal(remembered);
+    });
+  }
+
+  it('nested tables → only the focused table paints its own current row', async () => {
     const action = <button type='button'>Child action</button>;
     const child = (navigable: boolean) => (
       <KeyValue.UI
@@ -190,6 +262,12 @@ describe('KeyValue.UI: cursor affordance', () => {
     const control = selectElement(nested, 'button');
     act(() => control.focus());
     expect(document.activeElement).to.equal(control);
+    expect([outerRow, innerRow, readOnlyRow].map(background)).to.eql([
+      remembered,
+      active,
+      remembered,
+    ]);
+    act(() => selectElement(readOnlyRow, 'button').focus());
     expect([outerRow, innerRow, readOnlyRow].map(background)).to.eql([
       remembered,
       remembered,

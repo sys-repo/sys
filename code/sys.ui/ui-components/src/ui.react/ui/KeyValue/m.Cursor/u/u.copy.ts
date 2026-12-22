@@ -1,8 +1,7 @@
 import type React from 'react';
 import { Keyboard, type t } from '../../common.ts';
 import { isRow } from '../../u/u.is.ts';
-import { isCursorRootFocused } from './u.affordance.ts';
-import { hasNativeSelection } from './u.dom.ts';
+import { hasNativeSelection, isCursorRootFocused } from './u.dom.ts';
 import { findItem } from './u.resolve.ts';
 
 /** Claim Copy only at the focused root and only for its resolved row action. */

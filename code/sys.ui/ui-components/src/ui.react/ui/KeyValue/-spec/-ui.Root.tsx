@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
+import { CursorDebug } from './-u.cursor-debug.tsx';
 import { SharedCursor } from './-ui.SharedCursor.tsx';
 import { RowCopy } from './-ui.RowCopy.tsx';
 import { css, Is, Signal, type t } from './common.ts';
@@ -53,11 +54,12 @@ function CursorAlignment({ debug }: Props) {
 function SingleTable({ debug }: Props) {
   const p = debug.props;
   const v = Signal.toObject(p);
+  const model = CursorDebug.useSnapshot(p.cursorModel);
   const keyboardEntry = KeyValue.Cursor.Keyboard.useEntry({
     enabled: v.cursor,
     items: v.items ?? [],
     cursor: {
-      model: v.cursorModel,
+      model,
       onChange: (e) => p.cursorModel.value = e.next,
     },
   });
@@ -65,7 +67,7 @@ function SingleTable({ debug }: Props) {
     enabled: v.cursor,
     ref: keyboardEntry.ref,
     items: v.items,
-    cursor: { enabled: v.cursor, model: v.cursorModel },
+    cursor: { enabled: v.cursor, model },
     createItem: ({ items, siblings, index, after }) => {
       if (isHr(after) || isHr(siblings[index])) return undefined;
       return {
@@ -90,7 +92,7 @@ function SingleTable({ debug }: Props) {
         items={v.items}
         reorder={toReorderProps(debug, v.reorder)}
         animation={v.animation ? true : undefined}
-        cursor={toCursorProps(debug, v.cursor, v.cursorModel, v.cursorArrival)}
+        cursor={toCursorProps(debug, v.cursor, model, v.cursorArrival)}
       />
     </div>
   );

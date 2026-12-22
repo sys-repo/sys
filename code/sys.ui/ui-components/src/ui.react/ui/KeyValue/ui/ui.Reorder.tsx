@@ -26,7 +26,7 @@ type P = {
   cursorBoundary?: (item: t.KeyValue.Item) => CursorBoundary | undefined;
   cursorRootFocusHandlers?: Pick<
     React.HTMLAttributes<HTMLElement>,
-    'onFocus' | 'onBlur'
+    'onFocusCapture' | 'onBlurCapture' | 'onKeyDownCapture'
   >;
   renderItem: (item: t.KeyValue.Item, cursor?: CursorBoundary) => t.ReactNode;
 };

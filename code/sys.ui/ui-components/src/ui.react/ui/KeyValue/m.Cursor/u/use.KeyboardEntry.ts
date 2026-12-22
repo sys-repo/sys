@@ -1,7 +1,8 @@
 import React from 'react';
-import { Keyboard, Rx, type t } from '../../common.ts';
+import { Keyboard, type t } from '../../common.ts';
 import { toEntryChange } from '../m/m.Cursor.u.ts';
 import { cursorRoot, focusCursorRoot, shouldLetKeyValueHandle } from './u.dom.ts';
+import { isOptionEnter } from './u.event.ts';
 import { toScope } from './u.resolve.ts';
 
 /**
@@ -23,8 +24,12 @@ export function useEntry<T extends HTMLElement = HTMLDivElement>(
     if (cursor.entry === false) return;
     if (!cursor.onChange) return;
 
-    const life = Rx.lifecycle();
-    Keyboard.until(life.dispose$).on('ALT + Enter', (e) => {
+    // Pattern subscriptions replay the held chord. Only a new press may enter the table.
+    const last = Keyboard.Monitor.state.last;
+    const life = Keyboard.on('ALT + Enter', (e) => {
+      const { event } = e;
+      if (event === last || !event.is.down || event.is.handled) return;
+      if (!isOptionEnter(event.keypress)) return;
       const root = cursorRoot(ref.current ?? undefined);
       if (!root) return;
       if (shouldLetKeyValueHandle(root)) return;

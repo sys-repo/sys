@@ -1,5 +1,5 @@
 import { DataAttr, Is, type t } from '../common.ts';
-import { isCursorRootFocused } from '../../KeyValue/m.Cursor/u/u.affordance.ts';
+import { isCursorRootFocused } from '../../KeyValue/m.Cursor/u/u.dom.ts';
 import { isCellTarget, target as toTarget } from '../../KeyValue/m.Cursor/u/u.resolve.ts';
 import { toToggleArgs } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';

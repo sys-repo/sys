@@ -50,7 +50,7 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
 
   for (const reorder of [false, true]) {
     const layout = reorder ? 'reorder' : 'static';
-    it(`${layout}: activation stays with the focused action → navigation stays with the root`, async () => {
+    it(`${layout}: activation stays with the action → a declined arrow leaves focus there`, async () => {
       let actions = 0;
       const changes: t.KeyValue.Cursor.Change[] = [];
       const value = <KeyValue.ActionButton label='Run' onClick={() => actions++} />;
@@ -76,15 +76,15 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
       }
 
       const arrow = keydown(action, 'ArrowDown');
-      expect(arrow.defaultPrevented).to.eql(false);
-      expect(changes).to.eql([]);
+      expect(arrow.defaultPrevented).to.eql(true);
+      expect(changes.map((e) => e.next.current)).to.eql([target('bravo')]);
       expect(document.activeElement).to.equal(action);
 
       React.act(() => root.focus());
       const navigation = keydown(root, 'ArrowDown');
       const paths = changes.map((e) => e.next.current?.path);
       expect(navigation.defaultPrevented).to.eql(true);
-      expect(paths).to.eql([['bravo']]);
+      expect(paths).to.eql([['bravo'], ['bravo']]);
       expect(actions).to.eql(2);
     });
   }

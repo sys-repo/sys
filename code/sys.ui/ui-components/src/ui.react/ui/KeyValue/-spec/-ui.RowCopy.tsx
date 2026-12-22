@@ -1,6 +1,7 @@
 import { Fragment, useId, useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
+import { CursorDebug } from './-u.cursor-debug.tsx';
 import { Buttons, Color, css, D, Signal, Str, type t, Text } from './common.ts';
 
 const sampleUrl = 'https://example.com/sample/documents/sample-001';
@@ -62,9 +63,10 @@ function Example(props: ExampleProps) {
       },
     }
     : undefined;
+  const { model } = CursorDebug.useSnapshot(state);
   const cursor: t.KeyValue.Props['cursor'] = v.cursor
     ? {
-      model: state.value.model,
+      model,
       onChange: (e) => state.value = { ...state.value, model: e.next },
     }
     : undefined;

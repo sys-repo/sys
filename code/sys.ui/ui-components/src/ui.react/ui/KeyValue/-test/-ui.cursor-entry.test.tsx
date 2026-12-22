@@ -121,7 +121,7 @@ describe('KeyValue.UI: cursor entry', () => {
     await Schedule.micro();
   });
 
-  it('does not retarget from interactive descendants after cursor mode exists', async () => {
+  it('focus requests the owning row → clicking its control does not request it again', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
     const res = await TestReact.render(
       <KeyValue.UI
@@ -136,13 +136,66 @@ describe('KeyValue.UI: cursor entry', () => {
     const button = res.container.querySelector('button') as HTMLButtonElement;
 
     act(() => button.focus());
+    expect(entryChange(changes[0]).entry).to.equal('focus');
+    expect(changes[0].next.current?.path).to.eql(['bravo']);
     act(() => DomMock.Mouse.click(button));
 
-    expect(changes.length).to.eql(0);
+    expect(changes).to.have.length(1);
     expect(document.activeElement).to.equal(button);
 
     act(() => res.dispose());
     await Schedule.micro();
+  });
+
+  it('focus stops at the nearest table and item, even without an address', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const cursor = { onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e) };
+    const control = <button type='button'>Action</button>;
+    const child = [{ ...row('inner'), v: control }];
+    const items: t.KeyValue.Item[] = [
+      {
+        id: 'a/b',
+        kind: 'group',
+        items: [
+          { k: control },
+          { id: ' ', k: control },
+          { id: 'dup', k: control },
+          row('dup'),
+          { kind: 'title', id: '~heading', v: control },
+          { id: 'actions', k: '', v: control },
+        ],
+      },
+      { id: 'read', k: 'Read', v: <KeyValue.UI items={child} /> },
+      { id: 'outer', k: 'Outer', v: <KeyValue.UI items={child} cursor={cursor} /> },
+    ];
+    using view = await TestReact.render(<KeyValue.UI items={items} cursor={cursor} />);
+    const controls = view.container.querySelectorAll('button');
+    expect(controls).to.have.length(7);
+    for (const button of controls) act(() => button.focus());
+    expect(changes.map((e) => entryChange(e).target.path)).to.eql([
+      ['a/b', '~heading'],
+      ['a/b', 'actions'],
+      ['inner'],
+    ]);
+  });
+
+  it('disabled table, cursor, entry or navigation → focus stays independent', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const onChange = (e: t.KeyValue.Cursor.Change) => changes.push(e);
+    const items = [{ id: 'action', k: <button type='button'>Action</button> }];
+    using view = await TestReact.render(
+      <>
+        <KeyValue.UI items={items} enabled={false} cursor={{ onChange }} />
+        <KeyValue.UI items={items} cursor={{ onChange, enabled: false }} />
+        <KeyValue.UI items={items} cursor={{ onChange, entry: false }} />
+        <KeyValue.UI items={items} cursor={{ onChange, navigation: false }} />
+      </>,
+    );
+    for (const button of view.container.querySelectorAll('button')) {
+      act(() => button.focus());
+      expect(document.activeElement).to.equal(button);
+    }
+    expect(changes).to.be.empty;
   });
 
   it('retargets nested child boundaries without leaking plain click to the parent group', async () => {
@@ -258,6 +311,23 @@ describe('KeyValue.UI: cursor entry', () => {
       expect(change.target).to.eql({ path: ['alpha'] });
     });
   }
+
+  it('only a fresh Option+Enter on the focused root requests keyboard entry', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const items = [{ id: 'a', k: <span tabIndex={-1}>Details</span> }];
+    const cursor = { onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e) };
+    using view = await TestReact.render(<KeyValue.UI items={items} cursor={cursor} />);
+    const root = cursorRoot(view.container);
+    const control = root.querySelector<HTMLElement>('[tabindex="-1"]')!;
+    act(() => control.focus());
+    expect(changes.map((e) => entryChange(e).entry)).to.eql(['focus']);
+    expect(keydown(control, 'Enter', { altKey: true }).defaultPrevented).to.be.false;
+    act(() => root.focus());
+    for (const init of [{ repeat: true }, { isComposing: true }]) {
+      expect(keydown(root, 'Enter', { altKey: true, ...init }).defaultPrevented).to.be.false;
+    }
+    expect(changes).to.have.length(1);
+  });
 
   it('enters cursor mode from a host keyboard shortcut with the hook-returned ref', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
@@ -509,10 +579,54 @@ describe('KeyValue.UI: cursor entry', () => {
     await Schedule.micro();
   });
 
+  for (const reorder of [false, true]) {
+    it(`clicking inside an editor keeps its collapsed caret (reorder: ${reorder})`, async () => {
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      const v = (
+        <>
+          <div contentEditable suppressContentEditableWarning>
+            <span>Edit</span>
+          </div>
+          <div contentEditable='plaintext-only' suppressContentEditableWarning>
+            <span>Plain</span>
+          </div>
+        </>
+      );
+      const cursor = {
+        model: { current: KeyValue.Cursor.target(['edit']) },
+        onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e),
+      };
+      using view = await TestReact.render(
+        <KeyValue.UI
+          items={[{ id: 'edit', k: 'Editor', v }, row('other')]}
+          cursor={cursor}
+          reorder={reorder ? { onChange() {} } : undefined}
+        />,
+      );
+      const root = cursorRoot(view.container);
+      const selection = document.getSelection()!;
+      const editors = root.querySelectorAll<HTMLElement>('[contenteditable]');
+      expect(editors).to.have.length(2);
+      for (const editor of editors) {
+        const span = editor.querySelector('span')!;
+        act(() => editor.focus());
+        selection.collapse(span.firstChild, 2);
+        act(() => DomMock.Mouse.click(span));
+        expect(document.activeElement).to.equal(editor);
+        expect(selection.isCollapsed).to.be.true;
+        expect(selection.anchorNode).to.equal(span.firstChild);
+        expect(selection.anchorOffset).to.equal(2);
+      }
+      expect(changes).to.be.empty;
+      act(() => DomMock.Mouse.click(boundaries(root)[1]));
+      expect(changes.map((e) => e.next.current?.path)).to.eql([['other']]);
+    });
+  }
+
   it('does not steal clicks from interactive row descendants', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
     const items: t.KeyValue.Item[] = [
-      { id: 'alpha', k: 'alpha', v: <button>toggle</button> },
+      { id: 'alpha', k: 'alpha', v: <button type='button'>toggle</button> },
     ];
     const res = await TestReact.render(
       <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,

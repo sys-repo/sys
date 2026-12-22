@@ -11,7 +11,6 @@ export function ReorderItem(props: ItemProps) {
     if (event.defaultPrevented || event.button !== 0 || event.isPrimary === false) return;
     const target = toRowGestureTarget(event);
     if (!target) return;
-    if ('isContentEditable' in target && target.isContentEditable) return;
     if (event.pointerType === 'mouse') {
       const cell = target.closest(`[${DataAttr.selectableCell}]`);
       if (cell && event.currentTarget.contains(cell)) return;

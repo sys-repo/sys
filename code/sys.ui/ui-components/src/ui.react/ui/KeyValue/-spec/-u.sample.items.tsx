@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { KeyValue } from '../mod.ts';
-import { Bullet, Chip, Color, css, Is, Str, type t } from './common.ts';
+import { A, Bullet, Chip, Color, css, FocusStyle, Is, Keyboard, Str, type t } from './common.ts';
 
 export type SampleKind =
   | 'comprehensive'
@@ -15,6 +16,7 @@ export type SampleKind =
   | 'reorder';
 
 const mono = true;
+const charlie = 'links:charlie';
 const Styles = {
   nestedKey: css({ marginLeft: 20 }),
   actions: css({ display: 'inline-flex', alignItems: 'center', gap: 8 }),
@@ -24,6 +26,10 @@ const Styles = {
  * Sample data-sets.
  */
 export const SAMPLE = {
+  cursor(sample?: SampleKind): t.KeyValue.Cursor.Model {
+    return sample === 'links' ? { current: KeyValue.Cursor.target([charlie]) } : {};
+  },
+
   items(sample?: SampleKind): t.KeyValue.Item[] | undefined {
     if (sample === 'comprehensive') return withSampleIds(sample, comprehensive());
     if (sample === 'simple') return withSampleIds(sample, simple());
@@ -293,9 +299,60 @@ function reorder(): t.KeyValue.Item[] {
   ];
 }
 
+const counterFocus = FocusStyle.outline('--counter-focus');
+
+function Counter() {
+  const [value, setValue] = useState(42);
+  const style = css({
+    '--counter-focus-offset': '1px',
+    display: 'inline-block',
+    minWidth: '3ch',
+    padding: '0 6px',
+    borderRadius: 4,
+    backgroundColor: Color.ruby(0.4),
+    fontFamily: 'monospace',
+    textAlign: 'center',
+  });
+  return (
+    <div
+      role='spinbutton'
+      aria-label='Foxtrot counter'
+      aria-valuenow={value}
+      tabIndex={0}
+      className={FocusStyle.compose({ ...counterFocus, style }).class}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (Keyboard.Is.modified(Keyboard.modifiers(e))) return;
+        e.preventDefault();
+        const step = e.key === 'ArrowUp' ? 1 : -1;
+        setValue((prev) => prev + step);
+      }}
+    >
+      {value}
+    </div>
+  );
+}
+
 function links(): t.KeyValue.Item[] {
   return [
-    { kind: 'title', v: 'Link Variants', y: [0, 10] },
+    { id: 'links:alpha', k: 'Alpha', v: 'A', href: 'https://example.com/a' },
+    { id: 'links:bravo', k: 'Bravo', v: 'Plain text' },
+    {
+      id: charlie,
+      k: 'Charlie',
+      v: (
+        <span className={Styles.actions.class}>
+          <A href='https://example.com/c1' target='_blank'>C1</A>
+          <A href='https://example.com/c2' target='_blank'>C2</A>
+        </span>
+      ),
+    },
+    { id: 'links:delta', k: 'Delta', v: 'Plain text' },
+    { id: 'links:echo', k: 'Echo', v: 'E', href: 'https://example.com/e' },
+    { id: 'links:foxtrot', k: 'Foxtrot', v: <Counter /> },
+    { kind: 'hr', y: [15, 5] },
+    { kind: 'title', v: 'Link Variants' },
     {
       kind: 'row',
       k: 'href: string',

@@ -20,14 +20,9 @@ export function keyup(el: EventTarget, key: string, init: KeyboardEventInit = {}
   return event;
 }
 
-export function globalKeydown(key: string, init: KeyboardEventInit = {}) {
-  const event = DomMock.Keyboard.keydownEvent(key, { bubbles: true, cancelable: true, ...init });
-  act(() => DomMock.Keyboard.fire(event));
-  return event;
-}
-
-export function releaseGlobalKey(key: string, init: KeyboardEventInit = {}) {
-  const event = DomMock.Keyboard.keyupEvent(key, { bubbles: true, cancelable: true, ...init });
-  act(() => DomMock.Keyboard.fire(event));
+export function pressOptionEnter(el: EventTarget, init: KeyboardEventInit = {}) {
+  const options = { altKey: true, composed: true, ...init };
+  const event = keydown(el, 'Enter', options);
+  keyup(el, 'Enter', options);
   return event;
 }

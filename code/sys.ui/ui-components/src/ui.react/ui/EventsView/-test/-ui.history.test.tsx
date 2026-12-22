@@ -418,11 +418,13 @@ describe('EventsView history', () => {
     const { panel, root } = history(res.container);
     act(() => root.focus());
     keydown(root, 'ArrowDown');
-    const selection = current(root);
+    expect(ordinal(root)).to.eql(number.format(2));
     const descendant = within(panel).getByRole('button', { name: 'older' });
     act(() => descendant.focus());
+    expect(ordinal(root)).to.eql(number.format(1));
     expect(keydown(descendant, 'ArrowDown')).to.eql(false);
-    expect(current(root) === selection).to.eql(true);
+    expect(current(root)?.contains(descendant)).to.be.true;
+    expect(document.activeElement).to.equal(descendant);
     act(() => expand(false));
     expect(document.activeElement).to.equal(view.getByRole('button', { name: number.format(2) }));
     expect(panel.childElementCount).to.eql(0);

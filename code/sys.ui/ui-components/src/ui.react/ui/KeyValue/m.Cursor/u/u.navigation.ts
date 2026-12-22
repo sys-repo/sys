@@ -1,12 +1,16 @@
 import type React from 'react';
-import { DataAttr, type t } from '../../common.ts';
+import { DataAttr, Keyboard, type t } from '../../common.ts';
+import { focusedContent, type Handoff, resumeCursorRoot } from './u.affordance.ts';
 import { copyCurrentRow } from './u.copy.ts';
+import { decodeCursorTarget, isCursorRootFocused } from './u.dom.ts';
 import {
+  hasNativeEscape,
   navigationMode,
   toKeyboardEntryChange,
   toNavigationChange,
   toNavigationIntent,
 } from './u.event.ts';
+import { eql, findItem, isCellTarget } from './u.resolve.ts';
 
 export type Handler = React.KeyboardEventHandler<HTMLElement>;
 
@@ -14,6 +18,8 @@ export type HandlerArgs = {
   readonly items: t.KeyValue.Item[];
   readonly cursor?: t.KeyValue.Cursor.Props;
   readonly enabled: boolean;
+  readonly prepareHandoff: (request: Handoff) => void;
+  readonly onTab: Handler;
 };
 
 export type RootProps = {
@@ -29,13 +35,32 @@ export type CursorRootArgs = {
 
 /** Handle cursor navigation and Copy at the keyboard-enabled root. */
 export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
-  const { cursor, items, enabled } = args;
+  const { cursor, items, enabled, prepareHandoff, onTab } = args;
+  const canHandoff = enabled && cursor?.entry !== false;
+
   if (!cursor || cursor.enabled === false) return undefined;
   if (!navigationMode(cursor.navigation)) return undefined;
   if (!cursor.onChange) return undefined;
 
   return (event) => {
     const model = cursor.model ?? {};
+    const { currentTarget: root, target, key } = event;
+    if (key === 'Tab') {
+      if (canHandoff && model.current) onTab(event);
+      return;
+    }
+    if (key === 'Escape') {
+      if (!model.current || event.defaultPrevented || event.nativeEvent.isComposing) return;
+      if (Keyboard.Is.modified(Keyboard.modifiers(event))) return;
+      if (target !== root) {
+        if (!canHandoff || event.repeat || hasNativeEscape(event)) return;
+        if (!focusedContent(root, target)?.hasAttribute(DataAttr.current)) return;
+        if (resumeCursorRoot(root)) event.preventDefault();
+        return;
+      }
+      // Holding the same key must not also exit the row or its enclosing groups.
+      if (event.repeat) return event.preventDefault();
+    }
     if (enabled && copyCurrentRow(event, items, model.current)) return;
 
     const entry = toKeyboardEntryChange({ event, entry: cursor.entry, model, items });
@@ -48,12 +73,28 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
     let intent = toNavigationIntent(event, cursor.navigation);
     if (!intent) return;
 
+    if (target !== root) {
+      if (!canHandoff || (model.current && isCellTarget(model.current))) return;
+      const path = focusedContent(root, target)?.getAttribute(DataAttr.cursorPath);
+      if (!path) return;
+      const origin = findItem(items, decodeCursorTarget(path))?.target;
+      if (!origin) return;
+      const change = toNavigationChange({ model, items, origin, intent });
+      const destination = change?.next.current;
+      if (!change || !destination) return;
+      event.preventDefault();
+      // Focus entry may have been declined while the requested sibling is already current.
+      if (eql(model.current, destination)) {
+        resumeCursorRoot(root);
+        return;
+      }
+      prepareHandoff({ target, path, destination });
+      cursor.onChange?.(change);
+      return;
+    }
+
     if (!model.current) {
-      const { currentTarget, target } = event;
-      if (
-        cursor.entry === false || target !== currentTarget ||
-        currentTarget.ownerDocument.activeElement !== currentTarget
-      ) return;
+      if (cursor.entry === false || !isCursorRootFocused(root)) return;
 
       const { name } = intent.command;
       if (name === 'cursor:enter') {

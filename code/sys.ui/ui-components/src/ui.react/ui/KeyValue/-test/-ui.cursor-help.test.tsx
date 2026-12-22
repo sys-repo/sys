@@ -15,6 +15,10 @@ describe('KeyValue CursorHelp', () => {
     expect(style.fontSize).to.equal('12px');
     expect(style.lineHeight).to.equal('1.45');
 
+    expect([...root!.querySelectorAll('strong')].map((el) => el.textContent)).to.eql([
+      'While browsing:',
+      'On a control',
+    ]);
     const listItems = [...root!.querySelectorAll('li')];
     const chip = `[data-component="${ChipD.displayName}"]`;
     expect(listItems.map((el) => el.querySelector(chip)?.textContent)).to.eql([
@@ -23,6 +27,8 @@ describe('KeyValue CursorHelp', () => {
       'Home/End · Command/Ctrl + ↑/↓',
       'Enter',
       'Esc',
+      'Tab',
+      'Shift+Tab',
       extra.gesture,
     ]);
     expect(listItems.at(-1)?.textContent).to.include(extra.text);

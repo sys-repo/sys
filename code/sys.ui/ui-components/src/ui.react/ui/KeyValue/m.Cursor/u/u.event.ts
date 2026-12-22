@@ -1,8 +1,14 @@
 import type React from 'react';
-import { DataAttr, Dom, Keyboard, type t } from '../../common.ts';
+import { DataAttr, Keyboard, type t } from '../../common.ts';
 import { Cursor } from '../mod.ts';
 import { toEntryChange } from '../m/m.Cursor.u.ts';
-import { toElement, toRowGestureTarget } from './u.dom.ts';
+import {
+  hasNativeSelection,
+  isCursorRootFocused,
+  isEditable,
+  toElement,
+  toRowGestureTarget,
+} from './u.dom.ts';
 import { isCellTarget } from './u.resolve.ts';
 
 export type EntryEvent = Pick<
@@ -70,31 +76,77 @@ export function shouldRetarget(
   return isPlainPrimaryClick(event) && ownsRowClick(event);
 }
 
+/** Some native dismissals happen after keydown, without a control calling preventDefault. */
+export function hasNativeEscape(event: NavigationEvent) {
+  const el = toElement(event.target);
+  if (!el) return false;
+  if (el.matches('input[type="search"]') && 'value' in el && el.value) return true;
+  if (el.matches('select, input[list]')) return true;
+  return hasNativePopup(event.currentTarget, el);
+}
+
+function hasNativePopup(root: HTMLElement, el: Element) {
+  // A native popover can leave focus on its trigger, outside the popup itself.
+  const trigger = el.closest<HTMLButtonElement | HTMLInputElement>('button, input');
+  if (trigger?.popoverTargetElement?.matches(':popover-open')) return true;
+  return root.contains(el.closest('dialog[open], [popover]'));
+}
+
+/** Only simple actions yield plain arrows. Editors and local composites keep their keys. */
+function canYieldArrow(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
+  if (event.nativeEvent.isComposing) return false;
+  if (Keyboard.Is.modified(Keyboard.modifiers(event))) return false;
+  const el = toElement(event.target);
+  if (!el || el.matches('select, textarea, :disabled, [aria-disabled="true"]')) return false;
+  const button = el.matches('input[type="button"], input[type="submit"], input[type="reset"]');
+  if (el.matches('input') && !button && !el.matches('input[type="checkbox"][role="switch"]')) {
+    return false;
+  }
+  if (el.hasAttribute('role')) {
+    if (!el.matches('[role="link"], [role="button"], [role="switch"]')) return false;
+  } else if (!button && !el.matches('a[href], button')) return false;
+
+  if (isEditable(el)) return false;
+  const local = el.closest([
+    '[aria-haspopup]:not([aria-haspopup="false"])',
+    '[aria-activedescendant]',
+    '[role="combobox"], [role="listbox"], [role="grid"], [role="treegrid"]',
+    '[role="menu"], [role="menubar"], [role="radiogroup"], [role="tree"]',
+    '[role="tablist"], [role="toolbar"], [role="textbox"], [role="spinbutton"]',
+  ].join(','));
+  return !event.currentTarget.contains(local) && !hasNativePopup(event.currentTarget, el) &&
+    !hasNativeSelection(el, 'document');
+}
+
+export function isOptionEnter(event: t.Keyboard.Keypress.Props | KeyboardEvent) {
+  if (event.key !== 'Enter' || event.repeat || event.isComposing) return false;
+  return isOptionOnly(Keyboard.modifiers(event));
+}
+
 export function toKeyboardEntryChange(args: {
-  readonly event: NavigationEvent;
+  readonly event: React.KeyboardEvent<HTMLElement>;
   readonly entry?: t.KeyValue.Cursor.Entry;
   readonly model: t.KeyValue.Cursor.Model;
   readonly items: t.KeyValue.Item[];
 }): t.KeyValue.Cursor.EntryChange | undefined {
   if (args.entry === false) return undefined;
-  if (args.event.defaultPrevented) return undefined;
-  if (args.model.current) return undefined;
-  if (isFromInteractiveDescendant(args.event)) return undefined;
-
-  if (args.event.key !== 'Enter' || !isOptionOnly(Keyboard.modifiers(args.event))) return undefined;
+  const { event } = args;
+  if (args.model.current || event.defaultPrevented || !isOptionEnter(event.nativeEvent)) return;
+  if (event.target !== event.currentTarget || !isCursorRootFocused(event.currentTarget)) return;
   const target = Cursor.scope(args.items).items[0]?.target;
   if (!target) return undefined;
   return toEntryChange({ entry: 'option-enter', model: args.model, items: args.items, target });
 }
 
 export function toNavigationIntent(
-  event: NavigationEvent,
+  event: React.KeyboardEvent<HTMLElement>,
   input?: t.KeyValue.Cursor.Navigation,
 ): NavigationIntent | undefined {
   const mode = navigationMode(input);
   if (!mode) return undefined;
   if (event.defaultPrevented) return undefined;
-  if (isFromInteractiveDescendant(event)) return undefined;
+  if (event.target !== event.currentTarget && !canYieldArrow(event)) return undefined;
 
   const match = commandFromEvent(event);
   if (!match) return undefined;
@@ -105,17 +157,21 @@ export function toNavigationChange(args: {
   readonly model: t.KeyValue.Cursor.Model;
   readonly items: t.KeyValue.Item[];
   readonly intent: NavigationIntent;
+  readonly origin?: t.KeyValue.Cursor.Target;
 }): t.KeyValue.Cursor.NavigationChange | undefined {
-  const previous = args.model;
-  const next = Cursor.cmd(previous, args.items, args.intent.command);
-  if (previous === next || Cursor.eql(previous.current, next.current)) return undefined;
+  const { model: previous, origin, intent } = args;
+  const from = origin && !Cursor.eql(previous.current, origin) ? { current: origin } : previous;
+  const next = Cursor.cmd(from, args.items, intent.command);
+  if (from === next || Cursor.eql(from.current, next.current)) return undefined;
   return {
     reason: 'cursor:navigation',
-    navigation: args.intent.navigation,
-    key: args.intent.key,
+    navigation: intent.navigation,
+    key: intent.key,
     previous,
     next,
-    command: args.intent.command,
+    command: from === previous
+      ? intent.command
+      : { name: 'cursor:set', payload: { target: next.current } },
   };
 }
 
@@ -179,11 +235,4 @@ function commandFromEvent(
   if (key === 'Enter') return { key, command: { name: 'cursor:enter', payload: {} } };
   if (key === 'Escape') return { key, command: { name: 'cursor:exit', payload: {} } };
   return undefined;
-}
-
-function isFromInteractiveDescendant(event: NavigationEvent) {
-  const target = toElement(event.target);
-  const current = event.currentTarget;
-  if (!target || target === current) return false;
-  return Dom.Interactive.Is.within(target, current);
 }

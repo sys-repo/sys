@@ -12,6 +12,7 @@ import {
 } from '../../../-test.ts';
 import { Schedule, type t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
+import { touch } from '../../Button/-test/u.fixture.ts';
 import { row, target } from './u.fixture.cursor.ts';
 
 const noWrite = () => Promise.resolve();
@@ -76,6 +77,16 @@ describe('KeyValue row layout and Copy', () => {
       });
       expect(copies).to.eql(1);
       expect(changes).to.eql([]);
+
+      touch(copy, 'touchstart');
+      touch(copy, 'touchend');
+      expect(document.activeElement).to.equal(copy);
+      expect(copies).to.eql(2);
+      expect(changes).to.eql([]);
+
+      act(() => link.focus());
+      expect(document.activeElement).to.equal(link);
+      expect(changes.map((e) => e.next.current)).to.eql([target('document')]);
     });
   }
 
@@ -117,6 +128,7 @@ describe('KeyValue row layout and Copy', () => {
       { id: 'document', k: 'Document', v: 'Sample link', href: 'https://example.com' },
       { id: 'reference', k: 'Reference', v: 'Sample text', userSelect: 'text' },
       { id: 'code', k: 'Code', v: 'Entire code', userSelect: 'all' },
+      { id: 'custom', k: 'Custom', v: <span tabIndex={-1}>Details</span> },
     ];
     // Motion looks up scroll ancestors via the global, not the event's window.
     using cleanup = new DisposableStack();
@@ -131,6 +143,7 @@ describe('KeyValue row layout and Copy', () => {
     expect(mousePress(ui.getByText('Sample text')).defaultPrevented).to.be.false;
     expect(mousePress(ui.getByText('Entire code')).defaultPrevented).to.be.false;
     expect(mousePress(ui.getByRole('link')).defaultPrevented).to.be.false;
+    expect(mousePress(ui.getByText('Details')).defaultPrevented).to.be.false;
     expect(mousePress(ui.getByText('Document')).defaultPrevented).to.be.true;
 
     using keys = await TestReact.render(

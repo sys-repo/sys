@@ -24,9 +24,9 @@ const sharedCursorHelp = Str.dedent(`
   Two tables share one cursor. **Reset** selects B’s **status** row directly from the host and zeros the counters.
 
   1. Reset, then \`Tab\` to A. A gets the ring; B keeps **status**. Neither table requested a change.
-  2. \`Tab\` to Save and press \`Enter\`. This sample action only counts presses.
-  3. \`Tab\` to B and press \`Esc\`. The selection clears; B gets the ring without moving focus.
-  4. \`Shift+Tab\` twice to A. \`Enter\` or \`↓\` selects its first row; \`Esc\` then \`↑\` selects its last. Reset again: selection returns to B, even from A.
+  2. \`Tab\` to Save. A’s **action** row becomes current. Press \`Enter\` to count one Save without another cursor request.
+  3. \`Tab\` to B. B gets the ring and A remembers **action**.
+  4. \`Shift+Tab\` twice to A. Press \`Esc\` to clear the cursor, then \`↓\` to select the first row. Reset returns the cursor to B.
 
   In forced colors, check that the selected row is distinguishable and Esc restores the ring.
 `);
@@ -50,11 +50,20 @@ const rowCopyHelp = Str.dedent(`
   Click Copy beside **Document** for the full URL behind \`SAMPLE-001\`.
   On **Reference**, Copy includes the text beyond the ellipsis.
 
-  With the table focused, ⌘C (Ctrl+C on Windows or Linux) does the same for the current row.
+  Tab to \`SAMPLE-001\`, press \`Esc\` to browse **Document**, then ⌘C (Ctrl+C on Windows or Linux) to copy the URL.
   If you select text, the shortcut copies only your selection, even across rows.
 `);
 
+const linksHelp = Str.dedent(`
+  With the cursor enabled, Tab to the table. **Charlie** is current.
+
+  - **Two links, one row.** Tab through **C1** and **C2**. Charlie stays current. Press \`Esc\`, then \`Tab\` to return to **C1**.
+  - **A plain row.** From **C2**, press \`↓\` to browse **Delta**. Try \`Shift+Tab\` for **C2** or \`Tab\` for **E**.
+  - **A counter.** On **E**, press \`↓\` to browse **Foxtrot**. Tab to the counter and use \`↑/↓\` to change the count. Press \`Esc\` to browse Foxtrot without resetting the count.
+`);
+
 const helpBySample = new Map<SampleId, string>([
+  ['links', linksHelp],
   ['shared-cursor', sharedCursorHelp],
   ['cursor-alignment', cursorAlignmentHelp],
   ['row-dividers', rowDividersHelp],
@@ -70,6 +79,9 @@ export function SamplePicker({ debug, theme }: Props) {
     onActivate() {
       const kind = id === 'none' ? undefined : id;
       items.value = SAMPLE.items(kind);
+      if (kind === 'links' || selected === 'links') {
+        debug.props.cursorModel.value = SAMPLE.cursor(kind);
+      }
       sample.value = kind;
     },
   }));

@@ -280,8 +280,9 @@ export declare namespace KeyValue {
       };
 
       /**
-       * With the table focused, Option+Enter requests a sibling after the current item.
-       * Supply `createItem` and adopt `e.next` in `onChange` to keep the insertion.
+       * A fresh Option+Enter on the table itself requests a sibling after the current item.
+       * The press that enters the table never inserts. Supply `createItem` and adopt `e.next`
+       * in `onChange` to keep the insertion.
        */
       export type UseInsertAfter = <T extends HTMLElement = HTMLDivElement>(
         args?: InsertAfterArgs<T>,
@@ -307,9 +308,10 @@ export declare namespace KeyValue {
     }
 
     /**
-     * Controlled cursor for this table. With keyboard navigation enabled, `onChange` makes
-     * the root a tab stop; adopt `e.next` to move the cursor. Targets need nonblank IDs
-     * unique among siblings, including each enclosing group on the target path.
+     * The host controls the current item. With keyboard navigation enabled, `onChange` makes
+     * the table a tab stop. Adopt `e.next` in the same update to resume browsing after an
+     * arrow from a control. A later update can move the cursor without taking focus.
+     * Give each item and enclosing group a stable, nonblank ID unique among siblings.
      *
      * ```tsx
      * const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
@@ -328,20 +330,28 @@ export declare namespace KeyValue {
     };
 
     /**
-     * Choose how to start browsing: Option-click (default), click, or `false` to disable entry.
-     * With the table focused and no current item, Enter or ↓ requests the first navigable item;
-     * ↑ requests the last. These emit `cursor:navigation`. Option+Enter requests the first as
-     * `cursor:entry`. With no destination, the table leaves the key to the browser.
+     * Choose Option-click (default) or click to enter an item. With keyboard navigation enabled,
+     * focusing a control also requests its owning item. Set `false` to disable entry and let
+     * controls keep focus without synchronizing the cursor.
      */
     export type Entry = false | EntryMode;
 
     /** Enabled pointer cursor-entry mode. */
     export type EntryMode = 'option-click' | 'click';
 
-    /** Pointer entry or Option+Enter on the first addressable item. */
-    export type EntryInput = EntryMode | 'option-enter';
+    /**
+     * Source of a `cursor:entry` request. `focus` leaves focus on the control; `option-enter`
+     * requests the first navigable item when none is current.
+     */
+    export type EntryInput = EntryMode | 'option-enter' | 'focus';
 
-    /** Configured cursor-navigation behavior. */
+    /**
+     * Keyboard navigation (default) or `false` to disable it. With entry enabled and no current
+     * item, Enter or ↓ requests the first navigable item and ↑ the last (`cursor:navigation`).
+     * While browsing, Tab starts at the current item or the next stop; Shift+Tab looks before it.
+     * On a control, unclaimed Esc can return to the current item and plain ↑/↓ on simple actions
+     * can resume browsing at a sibling. Controls keep their own keys.
+     */
     export type Navigation = false | NavigationMode;
 
     /** Enabled cursor-navigation input mode. */
@@ -369,14 +379,17 @@ export declare namespace KeyValue {
       readonly command: Command<'cursor:set'>;
     };
 
-    /** Cursor change emitted by a cursor-navigation input. */
+    /**
+     * `previous` is the host model, even when an arrow starts from a different focused item.
+     * In that case `command` uses `cursor:set` so replaying it from `previous` yields `next`.
+     */
     export type NavigationChange = {
       readonly reason: 'cursor:navigation';
       readonly navigation: NavigationMode;
       readonly key: NavigationKey;
       readonly previous: Model;
       readonly next: Model;
-      readonly command: Command<NavigationCommandName>;
+      readonly command: Command;
     };
 
     /** Receives controlled KeyValue cursor changes. */

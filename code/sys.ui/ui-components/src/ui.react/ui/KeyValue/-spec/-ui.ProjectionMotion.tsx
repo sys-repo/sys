@@ -22,7 +22,7 @@ export function ProjectionMotion({ debug, theme }: Props) {
       <strong>Projection motion</strong>
       <Dev.Button
         block
-        label={() => `animation: ${animation.value}`}
+        label={() => `projection: ${animation.value}`}
         onClick={() => Signal.toggle(animation)}
       />
       {!enabled && (
@@ -33,7 +33,7 @@ export function ProjectionMotion({ debug, theme }: Props) {
             onClick={() => (reorder.value = false)}
           />
           <span className={styles.detail.class}>
-            {' to test this prop; Reorder has its own Motion animation.'}
+            {' to test projection. Dragging uses its own animation.'}
           </span>
         </div>
       )}

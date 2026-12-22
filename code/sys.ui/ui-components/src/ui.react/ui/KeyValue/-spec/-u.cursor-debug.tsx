@@ -23,6 +23,13 @@ const arrivalOptions = [false, 'flash'] as const;
 export const CursorDebug = {
   arrivalOptions,
 
+  /** Reflect adoption during the key event, before the harness's deferred redraw. */
+  useSnapshot<T>(signal: t.Signal<T>) {
+    const subscribe = React.useCallback((notify: () => void) => signal.subscribe(notify), [signal]);
+    const read = () => signal.value;
+    return React.useSyncExternalStore(subscribe, read, read);
+  },
+
   toArrival(input: unknown): t.KeyValue.Cursor.Arrival {
     return input === false ? false : 'flash';
   },

@@ -17,6 +17,7 @@ import { KeyValue } from '../mod.ts';
 import {
   currentBoundary,
   currentSelector,
+  cursorRoot,
   entryChange,
   firstBoundary,
   focusRoot,
@@ -67,7 +68,9 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(document.activeElement).to.equal(second);
       expect(currentBoundary(second).textContent).to.include('status');
       expect(settledOutlineColor(second)).to.equal('transparent');
-      expect(changes).to.be.empty;
+      expect(changes).to.have.length(1);
+      expect(entryChange(changes[0]).entry).to.equal('focus');
+      expect(changes[0].next.current).to.eql(target('name'));
     });
 
     it(`${mode}: browses from a focused root before and after the host clears the cursor`, async () => {
@@ -119,13 +122,27 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(keydown(el, 'ArrowDown').defaultPrevented).to.be.false;
       expect(keydown(el, 'Enter').defaultPrevented).to.be.false;
     }
+    expect(changes).to.have.length(1);
+    expect(entryChange(changes[0]).entry).to.equal('focus');
     act(() => enabled.focus());
     expect(keydown(enabled, 'Enter', { shiftKey: true }).defaultPrevented).to.be.false;
     expect(keydown(enabled, 'Home').defaultPrevented).to.be.false;
     expect(keydown(enabled, 'ArrowDown', { altKey: true }).defaultPrevented).to.be.false;
     expect(keydown(enabled, 'Tab').defaultPrevented).to.be.false;
     expect(keydown(enabled, 'Tab', { shiftKey: true }).defaultPrevented).to.be.false;
-    expect(changes).to.be.empty;
+    expect(changes).to.have.length(1);
+  });
+
+  it('a custom control outside Tab order keeps focus on click after adoption', async () => {
+    const items = [{ ...row('custom'), v: <span tabIndex={-1}>Details</span> }];
+    const { Table, changes } = controlledCursor({ items });
+    using view = await TestReact.render(<Table />);
+    const details = within(view.container).getByText('Details');
+    act(() => details.focus());
+    expect(entryChange(changes[0]).entry).to.equal('focus');
+    act(() => DomMock.Mouse.click(details));
+    expect(document.activeElement).to.equal(details);
+    expect(changes).to.have.length(1);
   });
 
   it('leaves keys inside a read-only table to the focused descendant', async () => {
@@ -248,6 +265,113 @@ describe('KeyValue.UI: cursor navigation', () => {
       ['cursor:enter', target('group', 'one')],
       ['cursor:last', target('group', 'two')],
     ]);
+  });
+
+  it('Escape leaves the control, then the group, then the table cursor, one press at a time', async () => {
+    const child = { ...row('child'), v: <a href='/details'>Details</a> };
+    const { Table, changes } = controlledCursor({
+      items: [{ id: 'group', kind: 'group', items: [child] }],
+    });
+    using view = await TestReact.render(<Table />);
+    const root = cursorRoot(view.container);
+    const link = within(root).getByRole('link');
+    act(() => link.focus());
+    expect(entryChange(changes[0]).next.current).to.eql(target('group', 'child'));
+    const childRow = currentBoundary(root);
+    expect(keydown(link, 'Escape').defaultPrevented).to.be.true;
+    expect(document.activeElement).to.equal(root);
+    expect(currentBoundary(root)).to.equal(childRow);
+    expect(keydown(root, 'Escape', { repeat: true }).defaultPrevented).to.be.true;
+    expect(changes).to.have.length(1);
+
+    expect(keydown(root, 'Escape').defaultPrevented).to.be.true;
+    expect(keydown(root, 'Escape').defaultPrevented).to.be.true;
+    expect(keydown(root, 'Escape').defaultPrevented).to.be.false;
+    expect(navigation(changes.slice(1))).to.eql([
+      ['cursor:exit', target('group')],
+      ['cursor:exit', undefined],
+    ]);
+  });
+
+  it('Escape yields to a popup, modifiers, composition and focus moved by a control', async () => {
+    let open = true;
+    const v = (
+      <button
+        type='button'
+        onKeyDown={(e) => {
+          if (open && e.key === 'Escape') {
+            open = false;
+            e.preventDefault();
+          }
+        }}
+      >
+        Menu
+      </button>
+    );
+    const { Table, changes } = controlledCursor({ items: [{ ...row('menu'), v }] });
+    using view = await TestReact.render(<Table />);
+    const root = cursorRoot(view.container);
+    const menu = within(root).getByRole('button');
+    act(() => menu.focus());
+    expect(keydown(menu, 'Escape').defaultPrevented).to.be.true;
+    expect(open).to.be.false;
+    expect(keydown(menu, 'Escape', { shiftKey: true }).defaultPrevented).to.be.false;
+    expect(keydown(menu, 'Escape', { isComposing: true }).defaultPrevented).to.be.false;
+    expect(document.activeElement).to.equal(menu);
+    menu.addEventListener('keydown', () => menu.blur(), { once: true });
+    expect(keydown(menu, 'Escape').defaultPrevented).to.be.false;
+    expect(document.activeElement).not.to.equal(root);
+    act(() => menu.focus());
+    expect(keydown(menu, 'Escape').defaultPrevented).to.be.true;
+    expect(document.activeElement).to.equal(root);
+    expect(changes).to.have.length(1);
+  });
+
+  it('leaves native Escape actions to a search field and a dialog inside the item', async () => {
+    const v = (
+      <>
+        <input type='search' defaultValue='query' />
+        <dialog open>
+          <button type='button'>Dismiss</button>
+        </dialog>
+      </>
+    );
+    const { Table, changes } = controlledCursor({ items: [{ ...row('search'), v }] });
+    using view = await TestReact.render(<Table />);
+    const ui = within(view.container);
+    for (const el of [ui.getByRole('searchbox'), ui.getByText('Dismiss')]) {
+      act(() => el.focus());
+      expect(keydown(el, 'Escape').defaultPrevented).to.be.false;
+      expect(document.activeElement).to.equal(el);
+    }
+    expect(changes).to.have.length(1);
+  });
+
+  it('Escape cannot return to a different current row, an outer table or a Copy gutter', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const cursor: t.KeyValue.Cursor.Props = {
+      model: { current: target('alpha') },
+      onChange: (e) => changes.push(e),
+    };
+    const copy = { 'aria-label': 'Copy', onCopy: () => Promise.resolve() };
+    const childItems = [{ ...row('alpha'), v: <button type='button'>Child</button> }];
+    const items = [
+      { ...row('alpha'), copy, v: <KeyValue.UI items={childItems} cursor={cursor} /> },
+      { ...row('bravo'), v: <span tabIndex={-1}>Details</span> },
+    ];
+    using view = await TestReact.render(<KeyValue.UI items={items} cursor={cursor} />);
+    const root = cursorRoot(view.container);
+    const ui = within(root);
+    for (const el of [ui.getByText('Details'), ui.getByRole('button', { name: 'Copy' })]) {
+      act(() => el.focus());
+      expect(keydown(el, 'Escape').defaultPrevented).to.be.false;
+      expect(document.activeElement).to.equal(el);
+    }
+    const button = ui.getByText('Child');
+    act(() => button.focus());
+    expect(keydown(button, 'Escape').defaultPrevented).to.be.true;
+    expect(document.activeElement).to.equal(cursorRoot(root));
+    expect(changes.map((e) => e.next.current)).to.eql([target('bravo')]);
   });
 
   it('Enter descends through groups → Escape exits one scope at a time', async () => {

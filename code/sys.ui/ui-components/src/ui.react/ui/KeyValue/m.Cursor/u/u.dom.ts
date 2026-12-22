@@ -1,4 +1,18 @@
-import { DataAttr, Dom, Is, keyValueRootSelector, type t } from '../../common.ts';
+import { DataAttr, Dom, Is, keyValueRootSelector, Obj, type t } from '../../common.ts';
+
+/** Item and group IDs are strings, even when they look like array indices. */
+export function decodeCursorTarget(path: string): t.KeyValue.Cursor.Target {
+  return { path: Obj.Path.decode(path, { numeric: false }) };
+}
+
+/** The document reports the shadow host rather than the focused element within it. */
+export function activeElementInScope(element: Element) {
+  const root = element.getRootNode();
+  const doc = element.ownerDocument;
+  if (root === doc) return doc.activeElement;
+  const view = doc.defaultView;
+  return view && root instanceof view.ShadowRoot ? root.activeElement : null;
+}
 
 /** Copy yields to any range. A click yields only when the range touches that item. */
 export function hasNativeSelection(element: Element, scope: 'document' | 'item') {
@@ -20,32 +34,37 @@ export function hasNativeSelection(element: Element, scope: 'document' | 'item')
   }
 }
 
+/** A nested table may have its own current item, even when the two share a model. */
+export function currentItemElement(root: HTMLElement) {
+  for (const el of root.querySelectorAll<HTMLElement>(`[${DataAttr.current}="true"]`)) {
+    if (el.closest(keyValueRootSelector) === root) return el;
+  }
+}
+
 export function cursorRoot(host?: HTMLElement) {
   return host?.querySelector<HTMLElement>(`[${DataAttr.root}]`);
 }
 
-export function activeElementWithin(root: HTMLElement): Element | undefined {
-  const active = globalThis.document?.activeElement;
-  if (!active) return undefined;
-  return active === root || root.contains(active) ? active : undefined;
+/** Only the browsing root itself owns row shortcuts. */
+export function isCursorRootFocused(root: Element | null | undefined) {
+  return !Is.nil(root) && activeElementInScope(root) === root;
 }
 
 export function focusCursorRoot(root: HTMLElement) {
   root.focus({ preventScroll: true });
-  return globalThis.document?.activeElement === root;
+  return isCursorRootFocused(root);
+}
+
+export function isEditable(element: Element) {
+  return 'isContentEditable' in element && element.isContentEditable === true;
 }
 
 export function shouldLetKeyValueHandle(root: HTMLElement) {
-  const active = globalThis.document?.activeElement;
-  if (!active) return false;
-  if (!active.isConnected) return false;
-  if (active === root || root.contains(active)) return true;
-  if (active === globalThis.document?.body) return false;
-  return Dom.Interactive.Is.at(active);
-}
-
-export function isInteractiveElement(element: Element, cursorRoot: Element | null): boolean {
-  return Dom.Interactive.Is.at(element, { ignore: cursorRoot });
+  // Outside a shadow tree its activeElement is null. An outside editor still owns its keys.
+  const active = activeElementInScope(root) ?? root.ownerDocument.activeElement;
+  if (!active?.isConnected || active === root.ownerDocument.body) return false;
+  if (root.contains(active)) return true;
+  return isEditable(active) || Dom.Interactive.Is.at(active);
 }
 
 /** Row clicks and drags yield to independent controls and nested tables, even read-only ones. */
@@ -56,7 +75,10 @@ export function toRowGestureTarget(
   const target = toElement(event.target);
   if (!target || !currentTarget.contains(target)) return;
   if (target.closest(keyValueRootSelector) !== currentTarget.closest(keyValueRootSelector)) return;
+  if (isEditable(target)) return;
   if (Dom.Interactive.Is.within(target, currentTarget)) return;
+  // A caller can keep a control out of Tab order without yielding its press to the row.
+  if (currentTarget.contains(target.closest('[tabindex="-1"]'))) return;
   return target;
 }
 

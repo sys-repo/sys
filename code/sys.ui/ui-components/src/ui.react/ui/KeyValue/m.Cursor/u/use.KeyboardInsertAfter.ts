@@ -1,13 +1,13 @@
 import React from 'react';
-import { Keyboard, Rx, type t } from '../../common.ts';
-import { activeElementWithin, cursorRoot, isInteractiveElement } from './u.dom.ts';
+import type { t } from '../../common.ts';
+import { cursorRoot, isCursorRootFocused } from './u.dom.ts';
+import { isOptionEnter } from './u.event.ts';
 import { insertAfter } from './u.insert.ts';
 
 /**
  * Hook: host-owned keyboard insertion after the current KeyValue cursor target.
  *
- * Listens for host/global `Option+Enter` only while a rendered cursor root is focused
- * and a current cursor target exists. Hosts own the item factory and item-state mutation.
+ * Only the focused browsing root can request insertion. Hosts own the item factory and state.
  */
 export function useInsertAfter<T extends HTMLElement = HTMLDivElement>(
   args: t.KeyValue.Cursor.Keyboard.InsertAfterArgs<T> = {},
@@ -22,48 +22,28 @@ export function useInsertAfter<T extends HTMLElement = HTMLDivElement>(
     itemsRef.current = items;
   }
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    if (!cursor || cursor.enabled === false) return;
-    if (!cursor.model?.current) return;
-    if (!createItem) return;
-    if (!onChange) return;
+  React.useLayoutEffect(() => {
+    const current = cursor?.model?.current;
+    if (!enabled || cursor?.enabled === false || !current || !createItem || !onChange) return;
 
-    const life = Rx.lifecycle();
-    Keyboard.until(life.dispose$).on('ALT + Enter', (event) => {
-      const root = cursorRoot(ref.current ?? undefined);
-      if (!root) return;
+    // Listen at the host, not to a replayed global chord. Focus can change during capture.
+    const host = ref.current;
+    if (!host) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isOptionEnter(event)) return;
+      const root = cursorRoot(host);
+      if (event.target !== root || !isCursorRootFocused(root)) return;
 
-      const active = activeElementWithin(root);
-      if (!active) return;
-      if (isInteractiveElement(active, root)) return;
-      if (!isOptionEnter(event.event.keypress)) return;
-
-      const change = insertAfter({
-        items: itemsRef.current,
-        current: cursor.model?.current,
-        createItem,
-      });
+      const change = insertAfter({ items: itemsRef.current, current, createItem });
       if (!change) return;
 
       itemsRef.current = change.next;
       event.preventDefault();
-      event.stopKeyboardPropagation();
       onChange(change);
-    });
-
-    return () => life.dispose();
-  }, [createItem, cursor, enabled, itemsRef, onChange, ref]);
+    };
+    host.addEventListener('keydown', onKeyDown);
+    return () => host.removeEventListener('keydown', onKeyDown);
+  });
 
   return { ref };
-}
-
-function isOptionEnter(input: t.Keyboard.Keypress.Props): boolean {
-  if (input.key !== 'Enter') return false;
-  const modifiers = Keyboard.modifiers(input);
-  if (!modifiers.alt) return false;
-  if (modifiers.shift) return false;
-  if (Keyboard.Is.command(modifiers)) return false;
-  if (modifiers.ctrl || modifiers.meta) return false;
-  return true;
 }
