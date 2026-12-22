@@ -48,6 +48,25 @@ not attest the selected binary.
 
 `Browser.load(...)` loads one URL and reports browser errors.
 
+Use `Browser.Proof` for a package test that needs to bundle and serve one browser page:
+
+- The trusted task calls `Browser.Proof.run({ scratch, page, test })` and propagates its exit code.
+  Use fixed package-relative paths under `./.tmp/` and `./src/`. The launcher needs read access to
+  inspect a caller-selected `CHROME_BIN` before it can safely construct a permission list. Give it
+  only Deno run access, `CHROME_BIN` and `DENO_DIR` environment access, and write access to the
+  dedicated scratch directory.
+- The package owns the `test-browser` preset: write only to that same directory, network only to
+  `127.0.0.1`, and environment access to `TMPDIR`. The launcher clears inherited environment values,
+  supplies the test's read and run grants, and passes the admitted Chrome path as the sole argument.
+- The test takes that argument as `executablePath` and calls
+  `Browser.Proof.load({ executablePath, handle })`. Testing rechecks the path, serves `/` and
+  `/page.js`, and passes other requests and the listener origin to `handle`. Check the returned
+  `Browser.load` evidence **and** the fixture's observed effect. A clean page load alone does not
+  prove the browser completed the test.
+
+Only a successful test process releases `page.js`. Inspect any retained files before clearing the
+scratch directory. A subsequent run refuses to overwrite them.
+
 `Browser.ServiceWorker.scenario(...)` runs an ordered sequence of `navigate`, `reload`, `update`,
 and `observe` actions in one temporary Chrome profile. The first navigation fixes the origin.
 Results are frozen snapshots of that run; they say nothing about another browser profile.

@@ -81,7 +81,8 @@ Deno.test('Testing permission lanes → separate unit, preparation, and Chrome a
     'TMPDIR=./.tmp/browser-proof deno test --no-prompt --deny-run ' +
       '-P=test-browser-unit --trace-leaks ' +
       './src/m.server/m.Browser/-test/-internal.test.ts ' +
-      './src/m.server/m.Browser/-test/-u.chrome.executable.test.ts --',
+      './src/m.server/m.Browser/-test/-u.chrome.executable.test.ts ' +
+      './src/m.server/m.Browser/-test/-u.proof.test.ts --',
   );
   expect(testing.tasks?.['test:browser:prepare']).to.eql(
     'TMPDIR=./.tmp/browser-proof deno run --no-prompt ' +

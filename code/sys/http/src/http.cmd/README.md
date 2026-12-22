@@ -125,7 +125,7 @@ must preserve this uncertainty rather than infer success, rollback, or permissio
 
 ## Verify the browser transport
 
-Run the `@sys/http` browser proof from `code/sys/http`. The task uses `Browser.load` from
+Run the `@sys/http` browser proof from `code/sys/http`. The task uses `Browser.Proof` from
 [`@sys/testing/server`](../../../testing/README.md#browser-tests); do not launch Chrome directly.
 Set `CHROME_BIN` to the canonical absolute path of a trusted Chrome or Chromium executable:
 

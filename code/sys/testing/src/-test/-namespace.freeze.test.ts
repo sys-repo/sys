@@ -21,6 +21,7 @@ describe('testing namespace freeze contract', () => {
       Testing,
       Browser,
       Browser.Executable,
+      Browser.Proof,
       DomMock,
       Browser.ServiceWorker,
       WebFixture,

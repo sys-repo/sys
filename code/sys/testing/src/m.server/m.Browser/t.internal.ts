@@ -20,6 +20,15 @@ export declare namespace Browser {
   }
 
   /**
+   * Package-owned browser proof contracts.
+   */
+  export namespace Proof {
+    export type Lib = PublicBrowser.Proof.Lib;
+    export type Task = PublicBrowser.Proof.Task;
+    export type Page = PublicBrowser.Proof.Page;
+  }
+
+  /**
    * Single-navigation browser assertion contracts.
    */
   export namespace Load {

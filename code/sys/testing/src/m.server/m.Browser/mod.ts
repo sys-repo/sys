@@ -7,8 +7,12 @@
 import { Is, type t } from './common.ts';
 import { loadChrome } from './u.chrome.ts';
 import { validateChromeExecutable } from './u.chrome.executable.ts';
+import { loadProof, runProof } from './u.proof.ts';
 import { serviceWorkerScenario } from './u.service-worker.ts';
 
+/**
+ * Isolated browser loads, bundled package proofs and Service Worker observations.
+ */
 export const Browser: t.Browser.Lib = Object.freeze({
   Executable: Object.freeze({
     admit(input: unknown, options: t.Browser.Executable.Options) {
@@ -20,6 +24,19 @@ export const Browser: t.Browser.Lib = Object.freeze({
       const writableRoots = Object.freeze([...options.writableRoots]);
       return validateChromeExecutable(input, { writableRoots });
     },
+  }),
+  /**
+   * One package-owned page, prepared and tested under separate permissions.
+   */
+  Proof: Object.freeze({
+    /**
+     * Bundle the page and run its test, retaining evidence on failure.
+     */
+    run: (options: t.Browser.Proof.Task) => runProof(options, Browser.Executable),
+    /**
+     * Serve the prepared page and fixture routes for one isolated load.
+     */
+    load: (options: t.Browser.Proof.Page) => loadProof(options, Browser),
   }),
   load(url, options = {}) {
     const browser = options.browser ?? 'Chrome';

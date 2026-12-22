@@ -10,6 +10,8 @@ export declare namespace Browser {
   export type Lib = {
     /** Admit one executable pathname for trusted browser-proof orchestration. */
     readonly Executable: Executable.Lib;
+    /** Prepare and load a package-owned browser proof in separate processes. */
+    readonly Proof: Proof.Lib;
     /** Load one URL in an isolated local browser and report runtime errors. */
     load(url: string, options?: Load.Options): Promise<Load.Result>;
     /** Fixed Service Worker lifecycle observation surface. */
@@ -34,6 +36,39 @@ export declare namespace Browser {
     export type Options = {
       /** Complete writable-root set of the process that will receive executable authority. */
       readonly writableRoots: readonly t.StringAbsolutePath[];
+    };
+  }
+
+  /**
+   * A trusted package task prepares one page. Its Chrome-only test owns the assertions.
+   */
+  export namespace Proof {
+    /** The two sides of a bundled browser proof. */
+    export type Lib = {
+      /** Run the package's test-browser preset with one admitted Chrome path argument. */
+      readonly run: (options: Task) => Promise<{ readonly code: number }>;
+      /** Serve the prepared page on loopback and return Browser.load evidence after shutdown. */
+      readonly load: (options: Page) => Promise<Load.Result>;
+    };
+
+    /** Fixed module-relative inputs from a trusted task, never caller-supplied flags. */
+    export type Task = {
+      /** Dedicated directory under ./.tmp, the test-browser preset's sole writable root. */
+      scratch: t.StringDir;
+      /** Browser entry point under ./src. */
+      page: t.StringFile;
+      /** One Deno proof test under ./src. */
+      test: t.StringFile;
+    };
+
+    /** Test-side inputs. The task sets TMPDIR to the canonical scratch directory. */
+    export type Page = {
+      /** The test's sole argument. Rechecked against TMPDIR before launch. */
+      executablePath: t.StringAbsolutePath;
+      /** Delay after main-frame load, in milliseconds. Defaults to Browser.load's delay. */
+      waitAfterLoad?: t.Msecs;
+      /** Handle fixture requests other than GET / and GET /page.js on the supplied origin. */
+      handle: (request: Request, origin: t.StringUrl) => Response | Promise<Response>;
     };
   }
 

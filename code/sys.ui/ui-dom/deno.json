@@ -38,7 +38,7 @@
     },
     "test-browser": {
       "write": ["./.tmp/dom-browser"],
-      "env": ["TMPDIR", "DOM_TEST_CHROME"],
+      "env": ["TMPDIR"],
       "net": ["127.0.0.1"]
     }
   }

@@ -1,6 +1,3 @@
-export const SCRATCH = './.tmp/httpcmd-browser-proof';
-export const BUNDLE_NAME = 'page.js';
-
 export const Echo = {
   name: 'fixture.echo',
   ns: 'fixture.http.cmd',
