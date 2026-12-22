@@ -4,6 +4,7 @@
   "license": "MIT",
   "tasks": {
     "test": "deno test -P=test",
+    "test:browser": "deno run --frozen --cached-only --no-prompt -P=test-browser-launch ./scripts/task.browser.ts",
     "dry": "deno publish --allow-dirty --dry-run",
     "check": "deno check -- ./src/ ./scripts/*",
     "clean": "deno run -P=clean ./scripts/task.clean.ts"
@@ -28,6 +29,17 @@
       "read": true,
       "write": true,
       "env": true
+    },
+    "test-browser-launch": {
+      "read": true,
+      "write": ["./.tmp/dom-browser"],
+      "env": ["CHROME_BIN", "DENO_DIR"],
+      "run": ["deno"]
+    },
+    "test-browser": {
+      "write": ["./.tmp/dom-browser"],
+      "env": ["TMPDIR", "DOM_TEST_CHROME"],
+      "net": ["127.0.0.1"]
     }
   }
 }

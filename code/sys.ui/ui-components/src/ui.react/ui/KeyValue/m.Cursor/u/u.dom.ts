@@ -5,15 +5,6 @@ export function decodeCursorTarget(path: string): t.KeyValue.Cursor.Target {
   return { path: Obj.Path.decode(path, { numeric: false }) };
 }
 
-/** The document reports the shadow host rather than the focused element within it. */
-export function activeElementInScope(element: Element) {
-  const root = element.getRootNode();
-  const doc = element.ownerDocument;
-  if (root === doc) return doc.activeElement;
-  const view = doc.defaultView;
-  return view && root instanceof view.ShadowRoot ? root.activeElement : null;
-}
-
 /** Copy yields to any range. A click yields only when the range touches that item. */
 export function hasNativeSelection(element: Element, scope: 'document' | 'item') {
   const doc = element.ownerDocument;
@@ -47,7 +38,7 @@ export function cursorRoot(host?: HTMLElement) {
 
 /** Only the browsing root itself owns row shortcuts. */
 export function isCursorRootFocused(root: Element | null | undefined) {
-  return !Is.nil(root) && activeElementInScope(root) === root;
+  return !Is.nil(root) && Dom.activeElement(root) === root;
 }
 
 export function focusCursorRoot(root: HTMLElement) {
@@ -61,7 +52,7 @@ export function isEditable(element: Element) {
 
 export function shouldLetKeyValueHandle(root: HTMLElement) {
   // Outside a shadow tree its activeElement is null. An outside editor still owns its keys.
-  const active = activeElementInScope(root) ?? root.ownerDocument.activeElement;
+  const active = Dom.activeElement(root) ?? root.ownerDocument.activeElement;
   if (!active?.isConnected || active === root.ownerDocument.body) return false;
   if (root.contains(active)) return true;
   return isEditable(active) || Dom.Interactive.Is.at(active);

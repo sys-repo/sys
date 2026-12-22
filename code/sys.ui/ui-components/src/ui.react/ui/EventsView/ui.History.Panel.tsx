@@ -1,6 +1,6 @@
 import { Component, createRef } from 'react';
-import { css, type t } from './common.ts';
-import { activeElementInScope, requestDisclosureArrow } from './u.ts';
+import { css, Dom, type t } from './common.ts';
+import { requestDisclosureArrow } from './u.ts';
 
 type Props = {
   readonly panel?: t.Panel;
@@ -15,7 +15,7 @@ export class HistoryPanel extends Component<Props, object, boolean> {
     if (!prev.panel?.expanded || this.props.panel?.expanded) return false;
     // Sample focus before React removes the open history and the browser blurs it.
     const panel = this.#ref.current;
-    return panel ? panel.contains(activeElementInScope(panel)) : false;
+    return panel ? panel.contains(Dom.activeElement(panel)) : false;
   }
 
   override componentDidUpdate(_: Props, _state: object, recoverFocus: boolean) {

@@ -1,12 +1,7 @@
 import React from 'react';
-import { Color, DataAttr, keyValueRootSelector, type t } from '../../common.ts';
+import { Color, DataAttr, Dom, keyValueRootSelector, type t } from '../../common.ts';
 import { toEntryChange } from '../m/m.Cursor.u.ts';
-import {
-  activeElementInScope,
-  currentItemElement,
-  decodeCursorTarget,
-  focusCursorRoot,
-} from './u.dom.ts';
+import { currentItemElement, decodeCursorTarget, focusCursorRoot } from './u.dom.ts';
 import { eql } from './u.resolve.ts';
 import { useTabTraversal } from './u.tab.ts';
 
@@ -27,7 +22,7 @@ function contentOwner(root: HTMLElement, active: Element | null) {
 
 /** A control may have moved focus before the key reached the table. */
 export function focusedContent(root: HTMLElement, target: EventTarget) {
-  const active = activeElementInScope(root);
+  const active = Dom.activeElement(root);
   if (active && active === target) return contentOwner(root, active);
 }
 
@@ -70,11 +65,11 @@ export function useCursorAffordance(args: {
       const origin = focusedContent(root, target)?.getAttribute(DataAttr.cursorPath);
       if (origin === path && eql(cursor.model?.current, destination)) resumeCursorRoot(root);
     }
-    paint(root, focusOwner(root, activeElementInScope(root)));
+    paint(root, focusOwner(root, Dom.activeElement(root)));
   });
 
   const onFocusCapture: FocusHandler = ({ currentTarget: root, target }) => {
-    if (activeElementInScope(root) !== target) return;
+    if (Dom.activeElement(root) !== target) return;
     const owner = focusOwner(root, target);
     if (!owner) return;
     paint(root, owner);

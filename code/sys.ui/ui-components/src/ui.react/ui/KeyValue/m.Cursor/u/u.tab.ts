@@ -1,6 +1,6 @@
 import React from 'react';
-import { DataAttr, Keyboard, keyValueRootSelector, Time } from '../../common.ts';
-import { activeElementInScope, currentItemElement, isCursorRootFocused } from './u.dom.ts';
+import { DataAttr, Dom, Keyboard, keyValueRootSelector, Time } from '../../common.ts';
+import { currentItemElement, isCursorRootFocused } from './u.dom.ts';
 
 type KeyHandler = React.KeyboardEventHandler<HTMLElement>;
 
@@ -17,7 +17,7 @@ export function useTabTraversal() {
       return;
     }
     if (target === root || !isPlainTab(event)) return;
-    const active = activeElementInScope(root);
+    const active = Dom.activeElement(root);
     backingOut.current = active === target && root.contains(active);
   };
 
