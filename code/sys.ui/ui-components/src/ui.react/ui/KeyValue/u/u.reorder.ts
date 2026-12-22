@@ -1,4 +1,4 @@
-import { type t, Is } from '../common.ts';
+import { Is, type t } from '../common.ts';
 
 /**
  * Resolved direct-child reorder identity model.
@@ -79,6 +79,24 @@ export function toReorderChange(
   if (!next) return undefined;
 
   return { ids, next, changed: !sameIds(ids, args.previousIds) };
+}
+
+/** Propose one adjacent move for an unambiguous direct-child reference, without wrapping. */
+export function toAdjacentReorderChange(
+  model: ReorderModel,
+  item: t.KeyValue.Item,
+  offset: -1 | 1,
+): ReorderChangeDecision | undefined {
+  const index = model.items.indexOf(item);
+  if (index < 0 || index !== model.items.lastIndexOf(item)) return undefined;
+
+  const nextIndex = index + offset;
+  if (nextIndex < 0 || nextIndex >= model.ids.length) return undefined;
+
+  const nextIds = [...model.ids];
+  nextIds[index] = model.ids[nextIndex];
+  nextIds[nextIndex] = model.ids[index];
+  return toReorderChange({ nextIds, previousIds: model.ids, byId: model.byId });
 }
 
 /**

@@ -1,5 +1,11 @@
 import { describe, expect, it, type t } from '../../../-test.ts';
-import { sameIds, toReorderChange, toReorderModel, toReorderedItems } from '../u/u.reorder.ts';
+import {
+  sameIds,
+  toAdjacentReorderChange,
+  toReorderChange,
+  toReorderedItems,
+  toReorderModel,
+} from '../u/u.reorder.ts';
 
 describe('KeyValue.u.reorder', () => {
   it('resolves stable item ids from item.id', () => {
@@ -15,27 +21,22 @@ describe('KeyValue.u.reorder', () => {
     expect(model?.byId.get('b')).to.equal(items[1]);
   });
 
-  it('resolves stable item ids from getItemId', () => {
-    const items: t.KeyValue.Item[] = [{ k: 'alpha' }, { k: 'bravo' }];
+  it('keeps custom reorder IDs with items when their positions change', () => {
+    const alpha: t.KeyValue.Item = { k: 'alpha' };
+    const bravo: t.KeyValue.Item = { k: 'bravo' };
+    const ids = new Map<t.KeyValue.Item, string>([[alpha, 'item:a'], [bravo, 'item:b']]);
+    const reorder: t.KeyValue.Reorder = { getItemId: (item) => ids.get(item) };
 
-    const model = toReorderModel(items, {
-      getItemId: (_item, index) => `item:${index}`,
-    });
-
-    expect(model?.ids).to.eql(['item:0', 'item:1']);
+    expect(toReorderModel([alpha, bravo], reorder)?.ids).to.eql(['item:a', 'item:b']);
+    expect(toReorderModel([bravo, alpha], reorder)?.ids).to.eql(['item:b', 'item:a']);
   });
 
   it('prefers getItemId over item.id when both are supplied', () => {
-    const items: t.KeyValue.Item[] = [
-      { id: 'static:a', k: 'alpha' },
-      { id: 'static:b', k: 'bravo' },
-    ];
+    const items: t.KeyValue.Item[] = [{ id: 'a', k: 'alpha' }, { id: 'b', k: 'bravo' }];
 
-    const model = toReorderModel(items, {
-      getItemId: (_item, index) => `caller:${index}`,
-    });
+    const model = toReorderModel(items, { getItemId: (item) => `caller:${item.id}` });
 
-    expect(model?.ids).to.eql(['caller:0', 'caller:1']);
+    expect(model?.ids).to.eql(['caller:a', 'caller:b']);
   });
 
   it('returns undefined for missing, blank, or duplicate ids', () => {
@@ -180,12 +181,74 @@ describe('KeyValue.u.reorder', () => {
       { id: 'a', k: 'alpha' },
       { id: 'b', k: 'bravo' },
     ];
-    const model = toReorderModel(items)!;
-    const previousIds = model.ids;
+    const { ids: previousIds, byId } = toReorderModel(items)!;
 
-    expect(toReorderChange({ nextIds: ['missing'], previousIds, byId: model.byId })).to.eql(undefined);
-    expect(toReorderChange({ nextIds: ['a'], previousIds, byId: model.byId })).to.eql(undefined);
-    expect(toReorderChange({ nextIds: ['a', 'a'], previousIds, byId: model.byId })).to.eql(undefined);
+    expect(toReorderChange({ nextIds: ['missing'], previousIds, byId })).to.eql(undefined);
+    expect(toReorderChange({ nextIds: ['a'], previousIds, byId })).to.eql(undefined);
+    expect(toReorderChange({ nextIds: ['a', 'a'], previousIds, byId })).to.eql(undefined);
+  });
+
+  describe('toAdjacentReorderChange', () => {
+    it('moves one physical position across a divider with only a reorder ID', () => {
+      const row: t.KeyValue.Item.Row = { id: 'a', k: 'alpha', divider: 'bottom' };
+      const rule: t.KeyValue.Item.Hr = { kind: 'hr' };
+      const tail: t.KeyValue.Item.Row = { id: 'b', k: 'bravo' };
+      const items = [row, rule, tail];
+      const reorder: t.KeyValue.Reorder = {
+        getItemId: (item) => (item.kind === 'hr' ? 'rule' : `reorder:${item.id}`),
+      };
+      const model = toReorderModel(items, reorder)!;
+
+      const down = toAdjacentReorderChange(model, row, 1)!;
+      expect(down.changed).to.eql(true);
+      expect(down.ids).to.eql(['rule', 'reorder:a', 'reorder:b']);
+      expect(down.next[0]).to.equal(rule);
+      expect(down.next[1]).to.equal(row);
+      expect(down.next[2]).to.equal(tail);
+      expect(model.ids).to.eql(['reorder:a', 'rule', 'reorder:b']);
+      expect(items[0]).to.equal(row);
+      expect(items[1]).to.equal(rule);
+      expect(items[2]).to.equal(tail);
+
+      const adopted = toReorderModel(down.next, reorder)!;
+      const up = toAdjacentReorderChange(adopted, row, -1);
+      expect(up?.ids).to.eql(model.ids);
+      expect(up?.next[0]).to.equal(row);
+    });
+
+    it('moves a group without changing its child references or order', () => {
+      const title: t.KeyValue.Item.Title = { id: 'title', kind: 'title', v: 'Status' };
+      const row: t.KeyValue.Item.Row = { id: 'child', k: 'nested' };
+      const children = [title, row];
+      const group: t.KeyValue.Item.Group = { id: 'group', kind: 'group', items: children };
+      const spacer: t.KeyValue.Item.Spacer = { id: 'space', kind: 'spacer' };
+      const model = toReorderModel([spacer, group])!;
+
+      expect(toAdjacentReorderChange(model, row, -1)).to.eql(undefined);
+      expect(toAdjacentReorderChange(model, { ...group }, -1)).to.eql(undefined);
+      const change = toAdjacentReorderChange(model, group, -1);
+      expect(change?.ids).to.eql(['group', 'space']);
+      expect(change?.next[0]).to.equal(group);
+      expect(group.items).to.equal(children);
+      expect(group.items).to.have.length(2);
+      expect(group.items[0]).to.equal(title);
+      expect(group.items[1]).to.equal(row);
+    });
+
+    it('does not wrap at either edge', () => {
+      const first: t.KeyValue.Item = { id: 'first', k: 'first' };
+      const last: t.KeyValue.Item = { id: 'last', k: 'last' };
+      const model = toReorderModel([first, last])!;
+
+      expect(toAdjacentReorderChange(model, first, -1)).to.eql(undefined);
+      expect(toAdjacentReorderChange(model, last, 1)).to.eql(undefined);
+    });
+
+    it('does not guess which occurrence a shared item reference identifies', () => {
+      const row: t.KeyValue.Item = { k: 'shared' };
+      const model = toReorderModel([row, row], { getItemId: (_, index) => `id:${index}` })!;
+      expect(toAdjacentReorderChange(model, row, 1)).to.eql(undefined);
+    });
   });
 
   it('detects identical reorder id lists', () => {
