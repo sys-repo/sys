@@ -1,19 +1,19 @@
 deno.json:
-  - import: jsr:@sys/cli@0.0.327
+  - import: jsr:@sys/cli@0.0.328
     subpaths: [ t ]
-  - import: jsr:@sys/color@0.0.286
+  - import: jsr:@sys/color@0.0.287
     subpaths: [ t ]
-  - import: jsr:@sys/driver-deno@0.0.415
+  - import: jsr:@sys/driver-deno@0.0.416
     subpaths: [ cloud, runtime, t ]
-  - import: jsr:@sys/driver-vite@0.0.488
+  - import: jsr:@sys/driver-vite@0.0.489
     subpaths: [ main, t ]
-  - import: jsr:@sys/fs@0.0.360
+  - import: jsr:@sys/fs@0.0.361
     subpaths: [ t ]
-  - import: jsr:@sys/http@0.0.341
+  - import: jsr:@sys/http@0.0.342
     subpaths: [ client, t ]
-  - import: jsr:@sys/process@0.0.329
+  - import: jsr:@sys/process@0.0.330
     subpaths: [ t ]
-  - import: jsr:@sys/std@0.0.391
+  - import: jsr:@sys/std@0.0.392
     subpaths:
       [
         args,
@@ -34,22 +34,22 @@ deno.json:
         try,
         url
       ]
-  - import: jsr:@sys/testing@0.0.351
+  - import: jsr:@sys/testing@0.0.352
     subpaths: [ server, t ]
-  - import: jsr:@sys/tmpl@0.0.496
+  - import: jsr:@sys/tmpl@0.0.497
     subpaths: [ t ]
-  - import: jsr:@sys/tmpl-engine@0.0.363
+  - import: jsr:@sys/tmpl-engine@0.0.364
     subpaths: [ t ]
-  - import: jsr:@sys/tools@0.0.512
+  - import: jsr:@sys/tools@0.0.513
     subpaths: [ t ]
   - import: jsr:@sys/types@0.0.307
-  - import: jsr:@sys/ui-css@0.0.321
+  - import: jsr:@sys/ui-css@0.0.322
     subpaths: [ t ]
-  - import: jsr:@sys/ui-dom@0.0.333
+  - import: jsr:@sys/ui-dom@0.0.334
     subpaths: [ t ]
-  - import: jsr:@sys/ui-react@0.0.375
+  - import: jsr:@sys/ui-react@0.0.376
     subpaths: [ t ]
-  - import: jsr:@sys/ui-components@0.0.347
+  - import: jsr:@sys/ui-components@0.0.348
     subpaths:
       [
         button,
@@ -67,13 +67,13 @@ deno.json:
         splash,
         t
       ]
-  - import: jsr:@sys/ui-dev@0.0.375
+  - import: jsr:@sys/ui-dev@0.0.376
     subpaths: [ react/devharness, react/devharness/t ]
-  - import: jsr:@sys/workspace@0.0.166
+  - import: jsr:@sys/workspace@0.0.167
     subpaths: [ cli, t, testing ]
-  - import: jsr:@sys/yaml@0.0.213
+  - import: jsr:@sys/yaml@0.0.214
     subpaths: [ t ]
-  - import: jsr:@sys/esm@0.0.107
+  - import: jsr:@sys/esm@0.0.108
     subpaths: [ testing ]
 package.json:
   - import: npm:react@19.3.1
@@ -83,11 +83,11 @@ package.json:
     dev: true
   - import: npm:@vitejs/plugin-react@6.3.1
     dev: true
-  - import: npm:rollup@4.71.0
+  - import: npm:rollup@4.71.1
     dev: true
   - import: npm:rollup-plugin-visualizer@7.3.0
     dev: true
-  - import: npm:vite@8.4.3
+  - import: npm:vite@8.4.4
     dev: true
   - import: npm:vite-plugin-wasm@3.6.0
     dev: true
