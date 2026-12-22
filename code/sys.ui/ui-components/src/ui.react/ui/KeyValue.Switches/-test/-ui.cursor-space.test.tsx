@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   act,
   afterEach,
@@ -70,6 +71,50 @@ describe('KeyValue.Switches: cursor Space action', () => {
       expect(toggles.length).to.equal(2);
     });
   }
+
+  it('keeps the toggled value with the current switch after keyboard reorder', async () => {
+    function Probe() {
+      const [items, setItems] = useState([
+        { id: 'alpha', value: false },
+        { id: 'bravo', value: false },
+      ]);
+      const onToggle: t.KeyValueSwitches.Item.Toggle.Handler = ({ item, next }) => {
+        setItems((prev) => prev.map((row) => row.id === item.id ? { ...row, value: next } : row));
+      };
+      return (
+        <Switches.UI
+          cursor={{ model: { current: { path: ['alpha'] } }, onChange() {} }}
+          items={items.map((item) => ({ ...item, onToggle }))}
+          reorder={{
+            onChange(e) {
+              setItems(e.next.map(({ id }) => items.find((row) => row.id === id)!));
+            },
+          }}
+        />
+      );
+    }
+
+    using view = await TestReact.render(<Probe />);
+    const root = focusRoot(view.container);
+    const controls = within(root);
+    const alpha = () => controls.getByRole('switch', { name: 'alpha' });
+    const checked = () =>
+      controls.getAllByRole('switch').map((el) => el.getAttribute('aria-checked'));
+
+    expect(controls.getAllByRole('switch')[0]).to.equal(alpha());
+    expect(keydown(root, ' ').defaultPrevented).to.be.true;
+    keyup(root, ' ');
+    expect(checked()).to.eql(['true', 'false']);
+
+    expect(keydown(root, 'ArrowDown', { altKey: true }).defaultPrevented).to.be.true;
+    keyup(root, 'ArrowDown', { altKey: true });
+    expect(controls.getAllByRole('switch')[1]).to.equal(alpha());
+    expect(checked()).to.eql(['false', 'true']);
+
+    expect(keydown(root, ' ').defaultPrevented).to.be.true;
+    keyup(root, ' ');
+    expect(checked()).to.eql(['false', 'false']);
+  });
 
   it('rejects saved cell targets instead of treating them as row permission', async () => {
     const toggles: string[] = [];

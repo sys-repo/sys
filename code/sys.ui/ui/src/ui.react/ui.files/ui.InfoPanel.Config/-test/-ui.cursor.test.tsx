@@ -17,6 +17,7 @@ type ConfigItem = t.Files.InfoPanel.Config.Item;
 const componentSelector = '[data-component]';
 const currentSelector = '[data-keyvalue-cursor-current="true"]';
 const cursorRootSelector = '[data-keyvalue-cursor-root="true"]';
+const cursorPath = 'data-keyvalue-cursor-path';
 
 describe('Files.InfoPanel.Config.UI: cursor', () => {
   DomMock.init({ beforeEach, afterEach });
@@ -107,6 +108,62 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
 
       act(() => res.dispose());
       await Schedule.micro();
+    });
+  });
+
+  describe('controlled keyboard reorder', () => {
+    it('moves the title group as a unit without emitting hidden fields', async () => {
+      type Field = t.Files.InfoPanel.Field;
+      const emitted: Field[][] = [];
+      function Probe() {
+        const [fields, setFields] = React.useState<Field[]>(['title', 'title.status', 'error']);
+        return (
+          <InfoPanelConfig.UI
+            fields={fields}
+            onFieldsChange={({ next }) => {
+              emitted.push(next);
+              setFields(next);
+            }}
+            cursor={{ model: { current: { path: ['group:title'] } }, onChange() {} }}
+          />
+        );
+      }
+
+      using res = await TestReact.render(<Probe />);
+      const root = focusRoot(res.container);
+      expect(rowPaths(root)).to.eql(['/group:title', '/error']);
+
+      expect(dispatchKey(root, 'ArrowDown', { altKey: true }).defaultPrevented).to.be.true;
+      expect(emitted).to.eql([['error', 'title', 'title.status']]);
+      expect(rowPaths(root)).to.eql(['/error', '/group:title']);
+    });
+
+    it('inserts, browses to, and moves the same divider in the structural order', async () => {
+      function Probe() {
+        const [items, setItems] = React.useState<ConfigItem[]>(['title', 'title.status', 'error']);
+        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({
+          current: { path: ['group:title'] },
+        });
+        return (
+          <InfoPanelConfig.UI
+            items={items}
+            onItemsChange={({ next }) => setItems(next)}
+            cursor={{ model, onChange: ({ next }) => setModel(next) }}
+          />
+        );
+      }
+
+      using res = await TestReact.render(<Probe />);
+      const root = focusRoot(res.container);
+      expect(dispatchOptionEnter(root).defaultPrevented).to.be.true;
+      expect(rowPaths(root)).to.eql(['/group:title', '/divider:1', '/error']);
+
+      expect(dispatchKey(root, 'ArrowDown').defaultPrevented).to.be.true;
+      expect(currentBoundary(root).getAttribute(cursorPath)).to.eql('/divider:1');
+
+      expect(dispatchKey(root, 'ArrowUp', { altKey: true }).defaultPrevented).to.be.true;
+      expect(rowPaths(root)).to.eql(['/divider:1', '/group:title', '/error']);
+      expect(currentBoundary(root).getAttribute(cursorPath)).to.eql('/divider:1');
     });
   });
 
@@ -336,6 +393,13 @@ function renderWithCursor(path: t.ObjectPath) {
     fields: ['title'],
     cursor: { model: { current: { path } }, onChange: () => undefined },
   });
+}
+
+function rowPaths(root: HTMLElement) {
+  return Array.from(
+    root.querySelectorAll(`:scope > [${cursorPath}]`),
+    (el) => el.getAttribute(cursorPath),
+  );
 }
 
 function currentBoundary(container: HTMLElement): HTMLElement {
