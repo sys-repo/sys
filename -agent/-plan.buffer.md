@@ -21,19 +21,15 @@ progressive-disclosure.plan.md
 
 
 
-@sys.ui-dev.harness
-remove-specimen-state.plan.md
-- [x] 17777b792 refactor(ui-dev)!: remove harness-owned specimen state
-- [x] 24b5aec5c fix(driver-vite): preserve relative imports in virtual module URLs
+@sys.ui-components
+keyvalue-keyboard-reorder.plan.md
+- [ ] refactor(KeyValue): resolve adjacent moves through the controlled reorder model
+- [ ] feat(KeyValue)!: move items with Option or Alt and navigate blocks with PageUp and PageDown
+- [ ] feat(KeyValue): keep the current item moving while the reorder shortcut is held
+- [ ] test(KeyValue): prove continuous motion and state across keyboard and pointer reorder
+- [ ] fix(ui): restrict configuration divider insertion to a fresh press at the focused visible root
+- [ ] test(ui): prove keyboard reorder across Switches and InfoPanel
 
-
-
-@sys.ui-dev.harness
-dev-harness-maintenance.plan.md
-- [x] 88b65e5be feat(ui-dev): reveal the narrow harness debug panel from the right edge
-- [x] be3c6d436 fix(ui-dev): preserve natural debug row heights
-- [x] 33c7ab0b9 fix(ui-dev): replace CMD+Escape with CMD+Shift+Enter for DevHarness up-navigation
-- [x] de5d1ba2d refactor(ui-dev): align DevHarness UI filenames with @sys/tmpl
 
 
 @sys.ui-components
