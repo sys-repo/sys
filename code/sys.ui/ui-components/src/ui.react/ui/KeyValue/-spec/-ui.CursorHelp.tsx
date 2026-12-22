@@ -26,7 +26,7 @@ function toMarkdown(props: CursorHelpProps) {
   const siblings = itemsAtScope(props.items, path);
   const steps: Step[] = [{ gesture: '↑/↓', text: 'moves between siblings.' }];
   if (props.reorder && !path.length && siblings.length > 1) {
-    steps.push({ gesture: `${option} + ↑/↓`, text: 'moves this item one place up or down.' });
+    steps.push({ gesture: `${option} + ↑/↓`, text: 'moves this item. Hold to keep moving.' });
   }
   if (hasPageBlocks(siblings)) {
     steps.push({

@@ -8,7 +8,7 @@ import { CursorArrivalStyles } from '../ui.item/u.paint.tsx';
 import { itemShellProps } from '../ui.item/ui.ItemShell.tsx';
 import type { DividerSlot } from '../ui.item/u.dividers.ts';
 import { ReorderItem, type ReorderPress } from './ui.Reorder.Item.tsx';
-import { moveCurrentItem } from './u.keyboardReorder.ts';
+import { useKeyboardReorder } from './u.keyboardReorder.ts';
 
 type ItemId = string;
 type ItemIds = readonly ItemId[];
@@ -28,8 +28,8 @@ type P = {
   onChange: t.KeyValue.Reorder.ChangeHandler;
   onEnd?: t.KeyValue.Reorder.EndHandler;
   cursorKeydown?: React.KeyboardEventHandler<HTMLElement>;
-  moveTarget?: t.KeyValue.Cursor.Target;
-  cursorRootRef?: React.Ref<HTMLDivElement>;
+  movableItem?: t.KeyValue.Item;
+  cursorRootRef: React.RefObject<HTMLDivElement | null>;
   cursorCurrentFill: t.Color.Rgba;
   cursorArrival?: CursorArrivalCue;
   cursorBoundary?: (item: t.KeyValue.Item) => CursorBoundary | undefined;
@@ -42,7 +42,6 @@ type P = {
  */
 export const ReorderList: React.FC<P> = (props) => {
   const { dataComponent, layout, model, onChange, onEnd, onStart, renderItem } = props;
-  const press = React.useRef<ReorderPress | undefined>(undefined);
   const startIdsRef = React.useRef<ItemIds | undefined>(undefined);
   const currentIdsRef = React.useRef<ItemIds | undefined>(undefined);
 
@@ -83,10 +82,11 @@ export const ReorderList: React.FC<P> = (props) => {
     onChange({ next: change.next });
   };
 
-  const { cursorKeydown, moveTarget } = props;
+  const { cursorKeydown, cursorRootRef, movableItem } = props;
+  const keyboard = useKeyboardReorder(model, movableItem, onChange);
+  const { roots, press, onPress, pointerBusy } = useReorderPress(cursorRootRef, keyboard.release);
   const onKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
-    const target = press.current ? undefined : moveTarget;
-    if (target && moveCurrentItem(event, model, target, onChange)) return;
+    if (!pointerBusy() && keyboard.move(event)) return;
     cursorKeydown?.(event);
   };
   const navigationProps = toNavigationRootProps(cursorKeydown && onKeyDown);
@@ -110,6 +110,7 @@ export const ReorderList: React.FC<P> = (props) => {
         key={id}
         value={id}
         press={press}
+        onPress={onPress}
         {...shell}
         onDragStart={() => onDragStart(id)}
         onDragEnd={() => onDragEnd(id)}
@@ -125,14 +126,56 @@ export const ReorderList: React.FC<P> = (props) => {
       axis='y'
       values={model.ids}
       onReorder={onReorder}
-      ref={props.cursorRootRef}
+      ref={cursorRootRef}
       className={props.className}
       data-component={dataComponent}
       {...navigationProps}
+      onKeyUpCapture={keyboard.onKeyUp}
+      onBlur={keyboard.release}
+      onCompositionStartCapture={keyboard.release}
       {...props.cursorRootFocusHandlers}
     >
       {props.cursorArrival && <CursorArrivalStyles />}
-      {elItems}
+      <ReorderRoots.Provider value={roots}>{elItems}</ReorderRoots.Provider>
     </ReorderBase.Group>
   );
 };
+
+type RootGesture = { pressed: () => boolean; releaseKeyboard: () => void };
+const ReorderRoots = React.createContext<Map<HTMLElement, RootGesture> | undefined>(undefined);
+
+/** A mouse press can leave a containing or nested table focused. Exclude only those roots. */
+function useReorderPress(ref: P['cursorRootRef'], releaseKeyboard: () => void) {
+  const parent = React.useContext(ReorderRoots);
+  const [roots] = React.useState(() => parent ?? new Map<HTMLElement, RootGesture>());
+  const press = React.useRef<ReorderPress | undefined>(undefined);
+
+  React.useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    roots.set(root, { pressed: () => !!press.current, releaseKeyboard });
+    return () => {
+      roots.delete(root);
+    };
+  }, [ref, roots, releaseKeyboard]);
+
+  function overlaps(other: HTMLElement) {
+    const root = ref.current;
+    return root && (root.contains(other) || other.contains(root));
+  }
+
+  function onPress() {
+    for (const [root, gesture] of roots) {
+      if (overlaps(root)) gesture.releaseKeyboard();
+    }
+  }
+
+  function pointerBusy() {
+    for (const [root, gesture] of roots) {
+      if (gesture.pressed() && overlaps(root)) return true;
+    }
+    return false;
+  }
+
+  return { roots, press, onPress, pointerBusy };
+}

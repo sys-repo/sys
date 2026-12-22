@@ -7,10 +7,11 @@ export type ReorderPress = { readonly controls: DragControls; readonly cancel: (
 
 type ItemProps = React.ComponentProps<typeof ReorderBase.Item<string, 'div'>> & {
   press: React.RefObject<ReorderPress | undefined>;
+  onPress: () => void;
 };
 
 /** Choose where a drag may start without intercepting the caller's pointer events. */
-export function ReorderItem({ press, ...props }: ItemProps) {
+export function ReorderItem({ press, onPress, ...props }: ItemProps) {
   const controls = useDragControls();
   React.useLayoutEffect(() => {
     // Cancel before the child unsubscribes: Motion retains active pans across unmount.
@@ -30,6 +31,7 @@ export function ReorderItem({ press, ...props }: ItemProps) {
       // Claim the press before a drag crosses a sibling that allows native selection.
       event.preventDefault();
     }
+    onPress();
     startPress(event, press, controls);
   };
 

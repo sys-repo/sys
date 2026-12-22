@@ -1,28 +1,47 @@
-import type React from 'react';
+import React from 'react';
 import { Keyboard, type t } from '../common.ts';
 import { ownsRootShortcut } from '../m.Cursor/u/u.dom.ts';
 import { isOptionOnly } from '../m.Cursor/u/u.event.ts';
-import { findItem } from '../m.Cursor/u/u.resolve.ts';
 import { type ReorderModel, toAdjacentReorderChange } from '../u/mod.ts';
 
-/** Move the current direct item, never the cursor or the pointer's proposed order. */
-export function moveCurrentItem(
-  event: React.KeyboardEvent<HTMLElement>,
+/** The root owns one held arrow. Only the rendered model owns order. */
+export function useKeyboardReorder(
   model: ReorderModel,
-  current: t.KeyValue.Cursor.Target,
+  current: t.KeyValue.Item | undefined,
   onChange: t.KeyValue.Reorder.ChangeHandler,
 ) {
-  const { key } = event;
-  if (key !== 'ArrowUp' && key !== 'ArrowDown') return false;
-  if (!isOptionOnly(Keyboard.modifiers(event)) || !ownsRootShortcut(event)) return false;
-  const resolved = findItem(model.items, current);
-  if (!resolved || resolved.target.path.length !== 1) return false;
+  const held = React.useRef<'ArrowUp' | 'ArrowDown' | undefined>(undefined);
+  const release = React.useCallback(() => {
+    held.current = undefined;
+  }, []);
 
-  // An owned key at the edge must not scroll the page.
-  event.preventDefault();
-  if (!event.repeat) {
-    const change = toAdjacentReorderChange(model, resolved.item, key === 'ArrowUp' ? -1 : 1);
+  // A host may rebuild the item on every move. Losing either identity ends the hold,
+  // even if the same IDs return before the next repeat.
+  const reorderId = current && model.ids[model.items.indexOf(current)];
+  React.useLayoutEffect(() => release, [release, current?.id, reorderId]);
+
+  const onKeyUp: React.KeyboardEventHandler<HTMLElement> = (event) => {
+    if (!held.current) return;
+    if (event.key === held.current || !isOptionOnly(Keyboard.modifiers(event))) release();
+  };
+
+  function move(event: React.KeyboardEvent<HTMLElement>) {
+    const { key } = event;
+    const arrow = key === 'ArrowUp' || key === 'ArrowDown';
+    const shortcut = arrow && isOptionOnly(Keyboard.modifiers(event));
+    if (!current || !shortcut || !ownsRootShortcut(event)) {
+      release();
+      return false;
+    }
+    if (event.repeat && held.current !== key) return false;
+
+    // Claim the press even at an edge, without wrapping or scrolling.
+    held.current = key;
+    event.preventDefault();
+    const change = toAdjacentReorderChange(model, current, key === 'ArrowUp' ? -1 : 1);
     if (change) onChange({ next: change.next });
+    return true;
   }
-  return true;
+
+  return { move, onKeyUp, release };
 }

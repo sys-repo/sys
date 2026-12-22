@@ -3,6 +3,7 @@ import React from 'react';
 import { Color, D, type t } from './common.ts';
 import { useCursorAffordance } from './m.Cursor/u/u.affordance.ts';
 import { toCursorKeyHandler, toNavigationRootProps } from './m.Cursor/u/u.navigation.ts';
+import { findItem } from './m.Cursor/u/u.resolve.ts';
 import { useCursorArrival } from './m.Cursor/u/use.arrival.ts';
 import { toLayout, toProjectionAnimation, toReorderModel } from './u/mod.ts';
 import { toDuplicateIds } from './u/u.identity.ts';
@@ -33,7 +34,10 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
   const theme = Color.theme(props.theme);
 
   const cursorRootRef = React.useRef<HTMLDivElement | null>(null);
-  const { hasLocalCurrent, cue: cursorArrival } = useCursorArrival({ items, cursor, fg: theme.fg });
+  const target = cursor?.enabled === false ? undefined : cursor?.model?.current;
+  const current = target ? findItem(items, target) : undefined;
+  const hasLocalCurrent = !!current;
+  const cursorArrival = useCursorArrival({ current, mode: cursor?.arrival, fg: theme.fg });
   const rootFocus = useCursorAffordance({
     theme,
     ref: cursorRootRef,
@@ -82,6 +86,9 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
   };
 
   if (reorderModel && onReorderChange) {
+    const movableItem = enabled && cursorKeydown && current?.target.path.length === 1
+      ? current.item
+      : undefined;
     const rootScope: t.ObjectPath = [];
     const duplicateIds = cursor && cursor.enabled !== false ? toDuplicateIds(items) : undefined;
     const cursorBoundary = duplicateIds
@@ -99,7 +106,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         onChange={onReorderChange}
         onEnd={reorder.onEnd}
         cursorKeydown={cursorKeydown}
-        moveTarget={enabled ? cursor?.model?.current : undefined}
+        movableItem={movableItem}
         cursorRootRef={cursorRootRef}
         cursorCurrentFill={rootFocus.fill}
         cursorArrival={cursorArrival}

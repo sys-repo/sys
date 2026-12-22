@@ -21,7 +21,8 @@ starts at the last. With a current item:
   separates blocks. A row’s `divider` does not. Without two navigable blocks in this group or a
   different destination, the browser keeps the key.
 - **Option + ↑/↓** on Apple devices or **Alt + ↑/↓** elsewhere
-  [move the item](#selection-and-reorder) when reorder is enabled. They never move the cursor.
+  [move the current top-level item](#reordering) when reorder is enabled. They never move the
+  cursor.
 - **Enter** moves to a group’s first navigable child. **Esc** returns to the parent group or clears
   the cursor at the top level.
 - **Tab** starts at the first tab stop in the item, including its label. If there’s none, continue
@@ -106,24 +107,37 @@ Hover reveals Copy. With the pointer outside the table, Copy appears on the curr
 table itself has keyboard focus. On devices without hover or with a coarse pointer, Copy stays
 visible.
 
-## Selection and reorder
+## Reordering
 
-Press ↓ to browse the next item. Press Option/Alt + ↓ to move **this** item down one place. From a
-control, press Esc first to browse its row. The table keeps focus and the same item stays current.
-At either end, the shortcut stops without scrolling or wrapping.
+Press ↓ to browse the next item. Press Option/Alt + ↓ to move **this** item down one place. Hold to
+keep moving. To reverse, keep Option/Alt down and press ↑. The table keeps focus and the same item
+stays current. At either end, the shortcut stops without scrolling or wrapping.
 
-Supply a controlled cursor and `reorder={{ onChange: ({ next }) => setItems(next) }}` on the enabled
-table. Each direct item needs a unique, stable `id` or `reorder.getItemId` result. The ID must
-follow the item, not its array index. The cursor still uses `item.id`.
+Each step swaps neighbours. Titles, spacers and standalone dividers count even without a cursor ID.
+A row’s own divider travels with it. A group moves as one item. From a control, press Esc to browse
+its row. From a nested row, press Esc until the top-level group is current.
 
-A move swaps physical neighbours, including titles, spacers and standalone dividers without cursor
-IDs. A row’s own divider travels with it. A group moves as one item; press Esc to leave a child
-before moving its group. Only your update to `items` changes the order. Keyboard movement makes no
-cursor request, and only a pointer drag calls `onStart` and `onEnd`.
+### Controlling the order
 
-In reorder mode, links and controls keep their own gestures. To select text with the mouse instead
-of dragging, start on a value with `userSelect: 'text'` or a key with `keySelectable` enabled. Drag
-from a non-selectable label or empty space.
+**You own the order.** KeyValue proposes a new array through `reorder.onChange`. To accept it, pass
+`next` back as `items`: `reorder={{ onChange: ({ next }) => setItems(next) }}`.
+
+Each native key repeat proposes at most one step from the order you’ve rendered. If you leave that
+order unchanged, the next repeat requests the same move. A hold never transfers to another item.
+Keyboard moves make no cursor request. Only pointer drags call `onStart` and `onEnd`.
+
+Give every top-level item a unique, stable reorder ID. It defaults to `item.id`. Use
+`reorder.getItemId` to supply a different ID that follows the item, not its array index. Keyboard
+navigation still requires `item.id` and a [controlled cursor](#controlling-the-cursor).
+
+Setting `enabled={false}` blocks keyboard reordering but not dragging. To disable both, set
+`reorder.enabled` to `false` or omit `reorder`.
+
+### Selecting text while dragging is enabled
+
+Links and controls keep their own gestures. To select text with the mouse, start on a value with
+`userSelect: 'text'` or a key with `keySelectable` enabled. To drag, start on a non-selectable label
+or empty space.
 
 ### Shortcut migration
 
