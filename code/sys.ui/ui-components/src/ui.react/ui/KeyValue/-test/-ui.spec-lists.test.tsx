@@ -69,10 +69,15 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(ids(p.items.value)).to.eql(ids(SAMPLE.items('comprehensive')));
   });
 
-  it('Comprehensive: the label and counter share one cursor location', async () => {
-    storage.seed(storageKey, { sample: 'comprehensive', cursor: true, enabled: true });
+  it('Comprehensive: label and counter keep one location and edited state through reversal', async () => {
+    storage.seed(storageKey, {
+      sample: 'comprehensive',
+      cursor: true,
+      enabled: true,
+      reorder: true,
+    });
     const debug = createDebugSignals();
-    using res = await TestReact.render(<Root debug={debug} />);
+    using res = await TestReact.render(<Sample debug={debug} />);
     const root = cursorRoot(res.container);
     const view = within(root);
     const label = view.getByText('counter');
@@ -96,16 +101,37 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     keydown(counter, 'Escape');
     expect(document.activeElement).to.equal(root);
     expect(debug.props.cursorModel.value).to.equal(model);
+
+    const current = currentBoundary(root);
+    const rows = Array.from(root.children);
+    const start = rows.indexOf(current);
+    const item = debug.props.items.value![start];
+    expect(item.id).to.equal(model.current?.path[0]);
+    async function move(key: 'ArrowUp' | 'ArrowDown', offset: number, repeat = false) {
+      await act(() => {
+        expect(keydown(root, key, { altKey: true, repeat }).defaultPrevented).to.be.true;
+      });
+      expect(debug.props.items.value![start + offset]).to.equal(item);
+      expect(root.children[start + offset]).to.equal(current);
+      expect(currentBoundary(root)).to.equal(current);
+      expect(current.contains(label) && current.contains(counter)).to.be.true;
+      expect(counter.getAttribute('aria-valuenow')).to.equal('43');
+      expect(debug.props.cursorModel.value).to.equal(model);
+      expect(document.activeElement).to.equal(root);
+    }
+    await move('ArrowUp', -1);
+    await move('ArrowUp', -2, true);
+    await move('ArrowDown', -1);
+    keyup(root, 'ArrowUp', { altKey: true });
+    await move('ArrowDown', 0, true);
+    keyup(root, 'ArrowDown', { altKey: true });
+    expect(Array.from(root.children)).to.eql(rows);
   });
 
   it('Links starts on Charlie → both Charlie links share one cursor location', async () => {
     storage.seed(storageKey, { sample: 'links', cursor: true, enabled: true });
     const debug = createDebugSignals();
-    function Sample() {
-      Signal.useRedrawEffect(debug.listen);
-      return <Root debug={debug} />;
-    }
-    using res = await TestReact.render(<Sample />);
+    using res = await TestReact.render(<Sample debug={debug} />);
     const current = () => currentBoundary(res.container);
     expect(current().textContent).to.include('Charlie');
     const links = within(res.container).getAllByRole('link').slice(0, 4);
@@ -219,6 +245,12 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(pressed(button('Recursive groups'))).to.equal('true');
   });
 });
+
+/** Render the specimen's adopted signals without the DevHarness redraw scheduler. */
+function Sample({ debug }: React.ComponentProps<typeof Root>) {
+  Signal.useRedrawEffect(debug.listen);
+  return <Root debug={debug} />;
+}
 
 function buttons(container: HTMLElement) {
   const view = within(container);
