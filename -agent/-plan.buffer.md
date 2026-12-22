@@ -8,7 +8,10 @@ Give an honest verdict and prioritized, concrete findings. Review only; no edits
 
 canon-architecture
 progressive-disclosure.plan.md
-- [ ] docs(canon): capture behavioral cases for progressive disclosure
+- [x] bcbc25f docs(canon): capture behavioral cases for progressive disclosure
+- [x] 6254688 docs(skills): rename JSR documentation skill and retire workspace upgrade guidance
+- [x] aa88904 docs(git): retire the stash skill and checkpoint protocol
+- [x] 0f44009 docs(skills): retire redundant sys-canon entrypoint
 - [ ] docs(skills): clarify specialist workflows and portable bootstrap
 - [ ] docs(canon): separate enduring principles from operating detail
 - [ ] docs(canon): map mandatory protocols to decision points
@@ -33,13 +36,28 @@ dev-harness-maintenance.plan.md
 - [x] de5d1ba2d refactor(ui-dev): align DevHarness UI filenames with @sys/tmpl
 
 
-
 @sys.ui-components
 keyvalue-row-copy.plan.md
 - [x] 3c0adadc4 refactor(ui-components)!: make Buttons.Copy feedback opt-in and composable
 - [x] 6a21e01fc feat(ui-components): expose Buttons.Copy.Glyph for composed controls
 - [x] 54a043f77 feat(KeyValue): offer an opt-in Copy action on a row
 - [x] 6339b5530 feat(KeyValue): activate row Copy by keyboard and preserve value alignment
+- [x] 88600d77c fix(KeyValue): keep row Copy buttons out of the Tab order
+- [x] 22090caf0 fix(KeyValue): repaint the Copy gutter when keyboard focus leaves
+- [x] 724249762 fix(ui-components): show a standalone green tick when Copy succeeds
+- [x] 35f7d8bb2 fix(Anchor): keep truncated link underlines visible in WebKit
+- [x] 921371baa fix(Anchor): make enabled links consistently reachable by keyboard
+- [x] 82a0f6f57 refactor(KeyValue)!: remove virtual key and value cursor lanes
+- [x] b4f2bb2e2 fix(KeyValue): keep row navigation in step with focused controls
+- [x] 77f81f118 refactor(ui-dom): share scoped active-element resolution
+- [x] bafc597cb refactor(ui-dom): organize module tests into scoped suites
+- [x] e790a4fd9 refactor(testing): extract shared browser-proof orchestration into @sys/testing/server
+- [x] 40202a5dc refactor(testing): organize Browser modules and utilities
+- [x] GATE Human approval to read Deno.args and set Deno.exitCode inside Process.main only
+- [x] 374ced408 feat(process): connect task entry points to process arguments and exit status
+- [x] 73fd855bb refactor(testing): simplify browser proof tasks with scoped scripts
+- [x] 5273b1cf3 refactor(workspace): adopt Process.main across task entry points
+
 
 
 
