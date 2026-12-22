@@ -1,6 +1,6 @@
 import { Hash } from '@sys/crypto/hash';
 import { Fs, Is, Json, Num, type t, Time } from '../common.ts';
-import { assertChromeExecutableInput, validateChromeExecutable } from '../u.chrome.executable.ts';
+import { assertChromeExecutableInput, validateChromeExecutable } from '../u/u.chrome.executable.ts';
 
 const EXECUTABLE_ARG = '--chrome-executable=';
 const AUTHORITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

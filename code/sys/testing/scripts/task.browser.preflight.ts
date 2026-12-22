@@ -7,7 +7,7 @@ import {
   formatBrowserProofResidue,
   inspectBrowserProofResidue,
 } from '../src/m.server/m.Browser/-test/u.browser.proof.ts';
-import { validateChromeExecutable } from '../src/m.server/m.Browser/u.chrome.executable.ts';
+import { validateChromeExecutable } from '../src/m.server/m.Browser/u/u.chrome.executable.ts';
 
 if (Deno.args.length > 0) throw new TypeError('Browser authority preflight accepts no arguments.');
 

@@ -1,4 +1,4 @@
-import { validateChromeExecutable } from '../src/m.server/m.Browser/u.chrome.executable.ts';
+import { validateChromeExecutable } from '../src/m.server/m.Browser/u/u.chrome.executable.ts';
 import {
   BROWSER_PROOF_ROOT,
   readBrowserProofAuthority,

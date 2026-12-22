@@ -1,21 +1,26 @@
 import type { Process as TProcess } from '@sys/process/t';
 import { describe, expect, expectError, it, Time } from '../../-test.ts';
 import type { t } from '../common.ts';
-import { createCdpClient } from '../u.chrome.cdp.ts';
-import { chromeArgs, launchModes, sanitizeChromeOutput, startChrome } from '../u.chrome.launch.ts';
+import { createCdpClient } from '../u/u.chrome.cdp.ts';
+import {
+  chromeArgs,
+  launchModes,
+  sanitizeChromeOutput,
+  startChrome,
+} from '../u/u.chrome.launch.ts';
 import {
   guardChromeTargetOrigin,
   navigateChromeTarget,
   reloadChromeTarget,
-} from '../u.chrome.protocol.ts';
+} from '../u/u.chrome.protocol.ts';
 import {
   closeChromeSession,
   combinePrimaryAndCleanup,
   connectCdpWithRetry,
-} from '../u.chrome.session.ts';
-import { normalizeOptions } from '../u.service-worker.input.ts';
-import { pollObservation } from '../u.service-worker.observe.ts';
-import { runScenario } from '../u.service-worker.ts';
+} from '../u/u.chrome.session.ts';
+import { normalizeOptions } from '../u/u.service-worker.input.ts';
+import { pollObservation } from '../u/u.service-worker.observe.ts';
+import { runScenario } from '../u/u.service-worker.ts';
 
 type ObservationSample = {
   duration: number;

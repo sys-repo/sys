@@ -1,6 +1,6 @@
 import { describe, expect, Fs, Hash, it, Time } from '../../-test.ts';
 import { Browser } from '../mod.ts';
-import { assertChromeExecutableInput, validateChromeExecutable } from '../u.chrome.executable.ts';
+import { assertChromeExecutableInput, validateChromeExecutable } from '../u/u.chrome.executable.ts';
 import {
   BROWSER_BUNDLE_FILE,
   BROWSER_BUNDLE_MANIFEST,

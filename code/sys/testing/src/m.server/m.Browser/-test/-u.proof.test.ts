@@ -1,6 +1,6 @@
 import { describe, expect, expectError, Fs, it } from '../../-test.ts';
 import { Browser } from '../mod.ts';
-import { runProof } from '../u.proof.ts';
+import { runProof } from '../u/u.proof.ts';
 import { readBrowserProofAuthority } from './u.browser.proof.ts';
 
 const page = './src/fixture/page.ts';

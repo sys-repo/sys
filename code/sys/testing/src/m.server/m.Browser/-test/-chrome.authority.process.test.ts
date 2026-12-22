@@ -1,5 +1,5 @@
 import { describe, expect, Fs, it } from '../../-test.ts';
-import { launchModes, startChrome } from '../u.chrome.launch.ts';
+import { launchModes, startChrome } from '../u/u.chrome.launch.ts';
 import { BROWSER_PROOF_ROOT, browserProofExecutable } from './u.browser.proof.ts';
 
 const executablePath = await browserProofExecutable();
