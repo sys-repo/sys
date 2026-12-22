@@ -1,5 +1,5 @@
 import type { t } from '../common.ts';
-import { Script } from '../m.Script.ts';
+import { Script } from '../m/m.Script.ts';
 import { sh } from './u.sh.ts';
 
 /**

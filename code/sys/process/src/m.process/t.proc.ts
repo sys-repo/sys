@@ -22,6 +22,13 @@ export declare namespace Process {
     readonly stdout: Stdout;
 
     /**
+     * Run an entry point with a fresh copy of the raw process arguments.
+     * Return an exit code to set the process status, or nothing to leave it unchanged.
+     * Waits for the task to finish and propagates errors without forcing an exit.
+     */
+    main(run: (argv: string[]) => t.Awaitable<number | void>): Promise<void>;
+
+    /**
      * Determine whether an arbitrary OS process currently accepts signal delivery.
      * Requires ambient authority to execute the host `kill` inspection command; owned-child
      * disposal does not grant or use this capability.

@@ -1,10 +1,11 @@
 # @sys/process
 
-Run and manage child processes in Deno on POSIX systems such as macOS and Linux. These helpers use
-native Deno and host-process APIs, not just portable web APIs.
+Write task entry points and manage child processes in Deno on POSIX systems such as macOS and Linux.
+These helpers use native Deno and host-process APIs, not just portable web APIs.
 
 The root and [`/process`](https://jsr.io/@sys/process/doc/process) export `Process`:
 
+- `main` passes the process arguments to your task and applies the exit code it returns.
 - `capture` runs a command without a shell, with optional bounded stdin and caps on retained output.
 - `inherit` shares the parent's standard streams, suitable for interactive commands.
 - `inheritSequence` waits for each inherited command to exit before starting the next. It returns
@@ -12,6 +13,27 @@ The root and [`/process`](https://jsr.io/@sys/process/doc/process) export `Proce
   sequence rejects. No command starts after a nonzero exit or rejection.
 - `spawn` returns a child handle with streaming output. Await its disposal when finished.
 - `sh` and `run` execute shell scripts. Do not interpolate untrusted input into shell source.
+
+## Run a task from the command line
+
+Use `import.meta.main` to run the task from the shell or import it in a test without starting it:
+
+```ts
+import { Process } from 'jsr:@sys/process';
+
+export async function run(argv: string[]) {
+  const { code } = await Process.inherit({ cmd: 'deno', args: ['check', ...argv] });
+  return code;
+}
+
+if (import.meta.main) await Process.main(run);
+```
+
+Your task gets a fresh array of raw arguments. Parse or validate them in the task. To pass a child’s
+exit code to the shell, return it explicitly. Returning nothing leaves the current status unchanged.
+
+`Process.main` awaits the task without forcing the process to exit. Throws and rejections propagate
+unchanged.
 
 ## Capture command output
 
@@ -67,8 +89,8 @@ Tests ending in `.process.ts` stay outside default `*.test.ts` discovery. Each m
 explicitly in a package task that selects its matching restrictive permission profile. Adding the
 file without that task is not evidence that the boundary was tested.
 
-- `deno task test:process` checks signal handling and `Process.spawn` cleanup with executable
-  authority limited to `deno`.
+- `deno task test:process` checks `Process.main`, signal handling and `Process.spawn` cleanup with
+  executable authority limited to `deno`.
 - `deno task test:retention` tests release of owned references with exposed GC and no runtime
   permissions. It uses injected children, not OS processes.
 - `deno task test:unit` covers bounded stdin in `Process.capture` under broader permissions, not the
