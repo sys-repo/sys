@@ -11,7 +11,6 @@ export type * as t from './types.ts';
  * Main entry:
  */
 if (import.meta.main) {
-  const { ServerCli } = await import('./m.cli/mod.ts');
-  const res = await ServerCli.run({ argv: Deno.args });
-  if (res.kind === 'error') Deno.exitCode = res.code;
+  const { main } = await import('./m.cli/m.ServerCli.ts');
+  await main();
 }

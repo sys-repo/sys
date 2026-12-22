@@ -1,5 +1,6 @@
 import { Args } from '@sys/std/args';
 import { Fs } from '@sys/fs';
+import { Process } from '@sys/process/process';
 import { Cli } from '@sys/cli';
 import type * as t from '@sys/types';
 import { DenoDeps } from '@sys/driver-deno/runtime';
@@ -112,7 +113,7 @@ export function resolveVersions(
     : resolvePackageVersions(path.rootDenoJson, imports, DenoFile);
 }
 
-function parseArgs(argv = Deno.args): Options {
+function parseArgs(argv: string[]): Options {
   const args = Args.parse<TArgs>(argv, {
     string: ['version-source', 'commit-context'],
   });
@@ -123,4 +124,4 @@ function parseArgs(argv = Deno.args): Options {
   };
 }
 
-if (import.meta.main) await main(parseArgs());
+if (import.meta.main) await Process.main((argv) => main(parseArgs(argv)));

@@ -1,5 +1,6 @@
 import { CellCli } from '@sys/cell/cli';
 import type { CellCli as CellCliTypes } from '@sys/cell/t';
+import { Process } from '@sys/process/process';
 import { pkg } from '../src/pkg.ts';
 
 /** Builds a Cell start invocation with sys.ui-owned release provenance. */
@@ -8,6 +9,8 @@ export function startInput(args: readonly string[]): CellCliTypes.Input {
 }
 
 if (import.meta.main) {
-  const res = await CellCli.run(startInput(Deno.args));
-  if (res.kind === 'error' || res.kind === 'kill') Deno.exitCode = res.code;
+  await Process.main(async (argv) => {
+    const res = await CellCli.run(startInput(argv));
+    if (res.kind === 'error' || res.kind === 'kill') return res.code;
+  });
 }

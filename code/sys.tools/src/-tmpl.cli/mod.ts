@@ -48,13 +48,11 @@
  * - Do not remove template machinery that is still required by `u.tmpl` clone flow
  *   or template self-tests unless that is the explicit refactor being performed.
  */
-import { Fs } from './common.ts';
+import { Fs, Process } from './common.ts';
 import { cli } from './m.cli.ts';
 export { cli };
 
 /**
  * CLI entry-point:
  */
-if (import.meta.main) {
-  await cli(Fs.cwd('terminal'), Deno.args);
-}
+if (import.meta.main) await Process.main((argv) => cli(Fs.cwd('terminal'), argv));

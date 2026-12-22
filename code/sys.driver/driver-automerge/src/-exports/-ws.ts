@@ -1,8 +1,9 @@
 /**
  * @module CRDT sync-server.
  */
+import { Process } from '@sys/process/process';
 import { Server } from '../m.server/mod.ts';
-import { type t, Args, Str } from './common.ts';
+import { Args, Str, type t } from './common.ts';
 
 export * from '../m.server/mod.ts';
 
@@ -16,8 +17,11 @@ export * from '../m.server/mod.ts';
  * ```
  */
 if (import.meta.main) {
-  type A = t.SyncServer.Args;
-  const { port, dir, host, silent } = Args.parse<A>(Deno.args, { default: { port: 3030 } });
-  console.info(Str.SPACE);
-  await Server.ws({ port, dir, host, silent });
+  await Process.main(async (argv) => {
+    const { port, dir, host, silent } = Args.parse<t.SyncServer.Args>(argv, {
+      default: { port: 3030 },
+    });
+    console.info(Str.SPACE);
+    await Server.ws({ port, dir, host, silent });
+  });
 }

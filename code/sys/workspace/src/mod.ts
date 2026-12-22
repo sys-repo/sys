@@ -20,6 +20,6 @@ export { Workspace } from './m.Workspace.ts';
  * Main entry:
  */
 if (import.meta.main) {
-  const { WorkspaceCli } = await import('./m.cli/mod.ts');
-  await WorkspaceCli.run({ argv: Deno.args });
+  const { main } = await import('./m.cli/m.Cli.ts');
+  await main();
 }

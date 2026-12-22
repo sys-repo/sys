@@ -1,4 +1,4 @@
-import { Args, Cli, Fs, Str, type t } from '../common.ts';
+import { Args, Cli, Fs, Process, Str, type t } from '../common.ts';
 import { Help } from '../m.help/mod.ts';
 
 const command = 'deno run -A jsr:@sys/tools dsl';
@@ -125,6 +125,4 @@ function lowerFirst(input: string): string {
   return input ? `${input[0].toLocaleLowerCase()}${input.slice(1)}` : input;
 }
 
-if (import.meta.main) {
-  await cli(Fs.cwd('terminal'), Deno.args);
-}
+if (import.meta.main) await Process.main((argv) => cli(Fs.cwd('terminal'), argv));

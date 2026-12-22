@@ -43,7 +43,11 @@ export async function main(argv: readonly string[], lib: Lib = {
   });
 }
 
-if (import.meta.main) await main(Deno.args);
+if (import.meta.main) {
+  await Process.main(async (argv) => {
+    await main(argv);
+  });
+}
 
 async function isRootManifest(applied: string, canonical: string): Promise<boolean> {
   try {

@@ -1,4 +1,7 @@
+import { Process } from '@sys/process/process';
 import { runFrozenBrowser } from './u.test.release.ts';
 
-if (Deno.args.length > 0) throw new TypeError('Frozen browser proof accepts no arguments.');
-Deno.exitCode = await runFrozenBrowser();
+await Process.main((argv) => {
+  if (argv.length) throw new TypeError('Frozen browser proof accepts no arguments.');
+  return runFrozenBrowser();
+});

@@ -1,11 +1,15 @@
-import { c, Cli, Fs, Is, type t, TemplateNames } from './common.ts';
+import { c, Cli, Fs, Is, Process, type t, TemplateNames } from './common.ts';
 import { cli } from './m.cli.ts';
 import { type CliParsedArgs, parseArgs } from './u.args.ts';
 import { FmtDslHelp } from './u.help.dsl.ts';
 import { makeBundle } from './u.makeBundle.ts';
 import { pkg } from '../pkg.ts';
 
-export async function entry(argv: string[] = Deno.args) {
+export function entry(argv?: string[]) {
+  return Process.main((args) => run(argv ?? args));
+}
+
+async function run(argv: string[]) {
   try {
     const args = parseArgs(argv);
     if (args.tmpl === 'dsl') {
@@ -23,7 +27,7 @@ export async function entry(argv: string[] = Deno.args) {
     console.info();
     console.warn(c.gray(`${failed} ${message}`));
     console.info();
-    Deno.exitCode = 1;
+    return 1;
   }
 }
 

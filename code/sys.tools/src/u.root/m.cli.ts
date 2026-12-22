@@ -36,7 +36,7 @@ export async function cli(cwd: t.StringDir, argv: string[], deps: CliDeps = {}) 
   const info = deps.info ?? console.info;
 
   let advisory: UpgradeAdvisoryState;
-  const advisoryOptions = { noUpgradeCheck: args.noUpgradeCheck } as const;
+  const advisoryOptions = { argv, noUpgradeCheck: args.noUpgradeCheck } as const;
   try {
     advisory = await prepareRootUpgradeAdvisory(advisoryOptions);
     try {

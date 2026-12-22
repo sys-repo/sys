@@ -1,7 +1,9 @@
+import { Process } from '@sys/process/process';
 import { SlugDataCli } from '@tdb/data/slug/cli';
 
 const cwd = Deno.cwd();
-const result = await SlugDataCli.run({ cwd, argv: Deno.args, target: `${cwd}/public/data` });
-
-console.info(SlugDataCli.Fmt.result(result));
-console.info();
+await Process.main(async (argv) => {
+  const result = await SlugDataCli.run({ cwd, argv, target: `${cwd}/public/data` });
+  console.info(SlugDataCli.Fmt.result(result));
+  console.info();
+});

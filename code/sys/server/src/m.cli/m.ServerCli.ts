@@ -1,3 +1,4 @@
+import { Process } from '@sys/process/process';
 import { c, Err, Is, Str, type t } from './common.ts';
 import { parseArgs } from './u.args.ts';
 import { FmtHelp } from './u.help.ts';
@@ -47,6 +48,14 @@ export const ServerCli: t.ServerCli.Lib = Object.freeze({
     return fail({ argv }, `Unknown command: ${command}`, help);
   },
 });
+
+/** Only a CLI error changes the process status, for either executable entry. */
+export function main() {
+  return Process.main(async (argv) => {
+    const res = await ServerCli.run({ argv });
+    if (res.kind === 'error') return res.code;
+  });
+}
 
 /**
  * Helpers:

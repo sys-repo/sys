@@ -1,6 +1,7 @@
 import { Args } from '@sys/cli';
 import { Fs } from '@sys/fs';
-import { type t, SlugDataCli as Cli } from '@tdb/data/slug/cli';
+import { Process } from '@sys/process/process';
+import { SlugDataCli as Cli, type t } from '@tdb/data/slug/cli';
 
 const SAMPLE_DATA_DIR = './public/data' as t.StringDir;
 
@@ -77,6 +78,8 @@ const wrangle = {
 } as const;
 
 if (import.meta.main) {
-  const args = Args.parse<{ profile?: string }>(Deno.args, { string: ['profile'] });
-  await run({ profile: args.profile as t.StringId | undefined });
+  await Process.main(async (argv) => {
+    const args = Args.parse<{ profile?: string }>(argv, { string: ['profile'] });
+    await run({ profile: args.profile as t.StringId | undefined });
+  });
 }

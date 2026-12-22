@@ -31,6 +31,5 @@ function startSample(until: AbortSignal) {
 
 if (import.meta.main) {
   const serve = () => serveWith(startSample, Process.Signal.on);
-  const exitCode = await runTask('serve', serve);
-  Deno.exitCode = exitCode;
+  await Process.main(() => runTask('serve', serve));
 }

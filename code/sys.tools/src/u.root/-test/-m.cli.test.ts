@@ -119,7 +119,7 @@ describe('Root CLI', () => {
 
     await cli('/tmp/sys.tools.root' as never, ['--no-upgrade-check', 'pi', '--flag'], {
       async prepareRootUpgradeAdvisory(options) {
-        events.push(`prepare:${options?.noUpgradeCheck}`);
+        events.push(`prepare:${options?.noUpgradeCheck}:${options?.argv?.join(' ')}`);
         return {
           path: undefined,
           record: undefined,
@@ -136,7 +136,7 @@ describe('Root CLI', () => {
     });
 
     expect(events).to.eql([
-      'prepare:true',
+      'prepare:true:--no-upgrade-check pi --flag',
       'dispatch:/tmp/sys.tools.root:pi:pi --flag:argv',
     ]);
   });

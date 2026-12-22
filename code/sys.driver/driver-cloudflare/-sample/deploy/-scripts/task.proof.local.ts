@@ -1,5 +1,6 @@
 import { Fetch } from '@sys/http/client';
 import { HttpServer } from '@sys/http/server';
+import { Process } from '@sys/process/process';
 import {
   appFrom,
   DIST_LIMITS,
@@ -238,7 +239,7 @@ export async function proveWith(makeClient: typeof Fetch.make, options: t.ProofO
   }
 }
 
-if (import.meta.main) Deno.exitCode = await runTask('proof:local', () => prove());
+if (import.meta.main) await Process.main(() => runTask('proof:local', () => prove()));
 
 function headers(value: Headers) {
   require(value.get('cache-control') === 'no-store', 'Missing no-store.');

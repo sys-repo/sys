@@ -1,4 +1,4 @@
-import { Args, Fs } from './common.ts';
+import { Args, Fs, Process } from './common.ts';
 import { PATH, syncPiAgentImport } from './-prep.u.ts';
 
 type CheckArgs = { check?: boolean };
@@ -13,8 +13,10 @@ export function parseArgs(argv: readonly string[]) {
   return { check: parsed.check === true } as const;
 }
 
-if (import.meta.main) {
-  const options = parseArgs(Deno.args);
+if (import.meta.main) await Process.main(run);
+
+async function run(argv: string[]) {
+  const options = parseArgs(argv);
   const root = Fs.resolve(import.meta.dirname ?? '.', '../../../..');
   const result = await syncPiAgentImport(PATH.fromRoot(root), options);
   console.info(`Pi dependency ${result.changed ? 'updated' : 'current'}: ${result.specifier}`);

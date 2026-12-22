@@ -1,6 +1,6 @@
 import { Is as ServerIs } from '@sys/std/is/server';
 
-import { c, Cli, Fs, Is, Obj, type t } from './common.ts';
+import { c, Cli, Fs, Is, Obj, Process, type t } from './common.ts';
 
 const STORE_ROOT_SEGMENTS = Object.freeze(['.pi', '@sys', 'dist'] as const);
 
@@ -164,8 +164,10 @@ export async function main(
 }
 
 if (import.meta.main) {
-  const exitCode = await main();
-  if (exitCode !== 0) Deno.exitCode = exitCode;
+  await Process.main(async () => {
+    const code = await main();
+    if (code !== 0) return code;
+  });
 }
 
 async function selectStoreRoot(workspaceRoot: t.StringDir): Promise<StoreRootSelection> {

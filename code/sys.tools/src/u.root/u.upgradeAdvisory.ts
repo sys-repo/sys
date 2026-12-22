@@ -33,6 +33,13 @@ export async function prepareRootUpgradeAdvisory(
   return state;
 }
 
+/** Give the advisory and the direct tool the same arguments. Tool results are not exit codes. */
+export function toolMain(run: (argv: string[]) => Promise<unknown>) {
+  return Process.main(async (argv) => {
+    await runWithRootUpgradeAdvisory(() => run(argv), { argv });
+  });
+}
+
 export async function runWithRootUpgradeAdvisory<T>(
   fn: () => Promise<T>,
   deps: RootUpgradeAdvisoryOptions & {

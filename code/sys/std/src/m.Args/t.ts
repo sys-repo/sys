@@ -24,7 +24,9 @@ export declare namespace Args {
      * Convert a command → aliases map into an alias → command lookup.
      * Useful for normalizing `argv` where the first positional may be an alias.
      */
-    toAliasLookup<T extends Record<string, Alias.List>>(map: T): Record<string, Extract<keyof T, string>>;
+    toAliasLookup<T extends Record<string, Alias.List>>(
+      map: T,
+    ): Record<string, Extract<keyof T, string>>;
 
     /**
      * Normalize `argv` by rewriting the first positional token via an alias lookup.
@@ -45,7 +47,7 @@ export declare namespace Args {
     /**
      * Parse command line arguments.
      *
-     * @param argv    The argv vector to parse (defaults to `[]`). Use `Deno.args` in Deno CLIs.
+     * @param argv    Arguments to parse (default `[]`). In a task, pass the array from `Process.main`.
      * @param options Parser options controlling booleans, strings, aliases, defaults, early-stop, and unknown handling.
      * @returns       A merged object of parsed flags plus `._` for positionals.
      */

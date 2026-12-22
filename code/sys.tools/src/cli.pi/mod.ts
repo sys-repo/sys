@@ -4,7 +4,7 @@
  * via the `@sys/tools/pi` published surface.
  */
 import { Fs, type t } from '../common.ts';
-import { runWithRootUpgradeAdvisory } from '../u.root/u.upgradeAdvisory.ts';
+import { toolMain } from '../u.root/u.upgradeAdvisory.ts';
 import { cliPiWith } from './u.run.ts';
 
 /**
@@ -14,6 +14,4 @@ import { cliPiWith } from './u.run.ts';
  */
 export const cli: t.PiToolsLib['cli'] = (cwd, argv) => cliPiWith(cwd, argv);
 
-if (import.meta.main) {
-  await runWithRootUpgradeAdvisory(() => cli(Fs.cwd('process'), Deno.args));
-}
+if (import.meta.main) await toolMain((argv) => cli(Fs.cwd('process'), argv));

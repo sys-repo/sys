@@ -34,4 +34,4 @@ export async function runSuite(input: readonly string[], run = Process.inheritSe
   })));
 }
 
-if (import.meta.main) Deno.exitCode = await runSuite(Deno.args);
+if (import.meta.main) await Process.main(runSuite);

@@ -2,7 +2,7 @@
  * @module
  * Endpoint staging and publication through the Deploy CLI and programmatic API.
  */
-import { runWithRootUpgradeAdvisory } from '../u.root/u.upgradeAdvisory.ts';
+import { toolMain } from '../u.root/u.upgradeAdvisory.ts';
 import { Fs, type t } from './common.ts';
 import { cli } from './m.cli.ts';
 import { DeployError } from './u.error.ts';
@@ -23,6 +23,4 @@ export const Deploy: t.DeployTool.Lib = { push, stage, Error: DeployError };
 /**
  * CLI entry-point:
  */
-if (import.meta.main) {
-  await runWithRootUpgradeAdvisory(() => cli(Fs.cwd('terminal'), Deno.args));
-}
+if (import.meta.main) await toolMain((argv) => cli(Fs.cwd('terminal'), argv));

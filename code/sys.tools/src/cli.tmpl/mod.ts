@@ -4,7 +4,7 @@
  * via the `@sys/tools/tmpl` published surface.
  */
 import { Fs, type t } from '../common.ts';
-import { runWithRootUpgradeAdvisory } from '../u.root/u.upgradeAdvisory.ts';
+import { toolMain } from '../u.root/u.upgradeAdvisory.ts';
 import { cliTmplWith } from './u.run.ts';
 
 /**
@@ -14,6 +14,4 @@ import { cliTmplWith } from './u.run.ts';
  */
 export const cli: t.TmplToolsLib['cli'] = (cwd, argv) => cliTmplWith(cwd, argv);
 
-if (import.meta.main) {
-  await runWithRootUpgradeAdvisory(() => cli(Fs.cwd('terminal'), Deno.args));
-}
+if (import.meta.main) await toolMain((argv) => cli(Fs.cwd('terminal'), argv));

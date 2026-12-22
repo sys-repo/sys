@@ -121,5 +121,4 @@ export async function run(
   return 0;
 }
 
-// Only the executable entry is runtime-specific; planning and execution use @sys owners.
-if (import.meta.main) Deno.exitCode = await run(Deno.args);
+if (import.meta.main) await Process.main(run);

@@ -1,3 +1,4 @@
+import { Process } from './common.ts';
 import { main } from './task.vite.u.ts';
 
-await main(Deno.args);
+await Process.main(main);

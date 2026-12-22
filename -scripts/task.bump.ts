@@ -1,3 +1,4 @@
+import { Process } from '@sys/process/process';
 import { type t } from '@sys/workspace';
 import { WorkspaceCli } from '@sys/workspace/cli';
 import { bumpPolicy } from './task.bump.policy.ts';
@@ -11,10 +12,12 @@ export async function mainWith(
   runCli: t.WorkspaceCli.Lib['run'],
   input: t.WorkspaceBump.Args.RunInput = {},
 ) {
-  await runCli({
-    argv: ['bump', ...(input.argv ?? Deno.args)],
-    cwd: input.options?.cwd,
-    bumpPolicy: bumpPolicy(),
+  await Process.main(async (argv) => {
+    await runCli({
+      argv: ['bump', ...(input.argv ?? argv)],
+      cwd: input.options?.cwd,
+      bumpPolicy: bumpPolicy(),
+    });
   });
   return true;
 }

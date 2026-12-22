@@ -15,9 +15,7 @@ export const RootUpgradeAdvisoryPolicy = {
 
   isDisabled(deps: RootUpgradeAdvisoryOptions = {}) {
     if (deps.noUpgradeCheck) return true;
-    if ((deps.argv ?? Deno.args).includes(RootUpgradeAdvisoryPolicy.flag.noUpgradeCheck)) {
-      return true;
-    }
+    if (deps.argv?.includes(RootUpgradeAdvisoryPolicy.flag.noUpgradeCheck)) return true;
     try {
       const env = deps.env ?? ((name: string) => Deno.env.get(name));
       return env(RootUpgradeAdvisoryPolicy.env.noUpgradeCheck)?.trim() === '1';

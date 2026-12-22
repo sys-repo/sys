@@ -2,7 +2,7 @@
  * @module
  * Embedded staged entry templates for DenoDeploy staging.
  */
-import { Fs, Args, TmplEngine } from '../common.ts';
+import { Args, Fs, Process, TmplEngine } from '../common.ts';
 export { renderStageEntrypoints } from './-bundle.ts';
 
 export const FILE = {
@@ -22,8 +22,10 @@ export async function makeBundle() {
 }
 
 if (import.meta.main) {
-  const { bundle } = Args.parse<{ bundle?: boolean }>(Deno.args);
-  if (bundle) await makeBundle();
+  await Process.main(async (argv) => {
+    const { bundle } = Args.parse<{ bundle?: boolean }>(argv);
+    if (bundle) await makeBundle();
+  });
 }
 
 function resolvePaths(url: string) {

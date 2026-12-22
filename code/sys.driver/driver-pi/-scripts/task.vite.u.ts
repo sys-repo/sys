@@ -15,13 +15,13 @@ export const PKG_SUBPATH = 'ui';
 /**
  * Run the package-owned Vite task, preserving its fixed-port refusal presentation.
  */
-export async function main(input: string[]): Promise<void> {
+export async function main(input: string[]): Promise<number | void> {
   const { ViteEntry } = await import('@sys/driver-vite/entry');
   try {
     await mainWith(input, ViteEntry);
   } catch (cause) {
     if (!reportServeInUse(input, cause)) throw cause;
-    Deno.exitCode = 1;
+    return 1;
   }
 }
 

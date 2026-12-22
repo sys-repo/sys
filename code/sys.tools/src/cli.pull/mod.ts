@@ -12,7 +12,7 @@ import { cli } from './m.cli.ts';
 import { GithubPull } from './u.github/u.pull.ts';
 import { resolve } from './u.resolve.ts';
 import { run } from './u.run.ts';
-import { runWithRootUpgradeAdvisory } from '../u.root/u.upgradeAdvisory.ts';
+import { toolMain } from '../u.root/u.upgradeAdvisory.ts';
 
 export { cli, GithubPull };
 export type * from './t.ts';
@@ -25,6 +25,4 @@ export const Pull: t.PullTool.Lib = { resolve, run };
 /**
  * CLI entry-point:
  */
-if (import.meta.main) {
-  await runWithRootUpgradeAdvisory(() => cli(Fs.cwd('terminal'), Deno.args));
-}
+if (import.meta.main) await toolMain((argv) => cli(Fs.cwd('terminal'), argv));
