@@ -12,9 +12,7 @@ await Fs.ensureDir(scratch);
 if (await Fs.realPath(scratch) !== scratch || await Fs.realPath(view) !== view) {
   throw new Error('Expected canonical proof and view roots.');
 }
-const executable = await Browser.Executable.admit(Deno.env.get('CHROME_BIN'), {
-  writableRoots: [scratch],
-});
+const executable = await Browser.Executable.admitFromEnv({ writableRoots: [scratch] });
 const cache = Deno.env.get('DENO_DIR');
 const env: Record<string, string> = cache ? { DENO_DIR: cache } : {};
 const fixtures = './-sample/passkey/-test.external';

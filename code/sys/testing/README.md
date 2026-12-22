@@ -17,11 +17,14 @@ with Deno-only authority. It excludes browser tests.
 
 ### Browser authority
 
-A browser test must start Chrome; it does not need permission to start every program on the host.
-`CHROME_BIN` is trusted orchestration input: one canonical, absolute, regular executable—not a
-symlink. The browser task rejects permission-list delimiters, binds that same path to both Deno's
-sole run grant and the Browser launch argument, then removes `CHROME_BIN` from the proof process.
-The path above is the concrete Darwin form; Linux CI supplies its host's canonical path.
+For browser proof tasks, set `CHROME_BIN` in the environment that starts the task. Use the canonical
+absolute path to a trusted Chrome executable, not a symlink or an application directory. The example
+above shows macOS. Linux CI supplies its host's canonical path. A missing or empty selection stops
+the proof before bundling. Unlike `Browser.load`, proof tasks do not search for Chrome or read
+project environment files.
+
+The browser task rejects permission-list delimiters, binds that same path to both Deno's sole run
+grant and the Browser launch argument, then removes `CHROME_BIN` from the proof process.
 
 Preflight records the selected path. The task runs browser units without subprocess access, then
 prepares the bundle with Deno-only access. The Chrome launcher can run only Deno. It asks a separate
@@ -45,9 +48,10 @@ proof.
 
 Import `Browser` from `@sys/testing/server`.
 
-`Browser.Executable.admit(...)` lets a trusted task wrapper apply Testing's pathname policy before
-constructing a run grant. The wrapper must declare every proof-child writable root; admission does
-not attest the selected binary.
+For a custom launcher, use `Browser.Executable.admitFromEnv({ writableRoots })` to select and
+validate `CHROME_BIN`. In the isolated child, recheck the path passed by the launcher with
+`Browser.Executable.admit(path, { writableRoots })`. This call never reads the environment. Both
+calls require every directory the child can write to. Neither attests the selected binary.
 
 `Browser.load(...)` loads one URL and reports browser errors.
 

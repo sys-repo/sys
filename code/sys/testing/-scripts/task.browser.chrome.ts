@@ -1,4 +1,5 @@
 import { Env, Process } from './common.ts';
+import { loadProofEnv } from '../src/m.server/m.Browser/u/u.proof.env.ts';
 
 if (import.meta.main) await Process.main(run);
 
@@ -6,8 +7,7 @@ if (import.meta.main) await Process.main(run);
 export async function run(argv: string[], io = { env: Env.load, inherit: Process.inherit }) {
   if (argv.length) throw new TypeError('Browser Chrome launcher accepts no arguments.');
 
-  const env = await io.env({ search: 'none' });
-  const chrome = env.get('CHROME_BIN');
+  const { env, chrome } = await loadProofEnv(io.env);
   const cache = env.get('DENO_DIR');
   const cacheEnv: Record<string, string> = cache ? { DENO_DIR: cache } : {};
   const admission = await io.inherit({

@@ -1,4 +1,5 @@
 import { Fs, Json, Time } from './common.ts';
+import { Executable } from '../src/m.server/m.Browser/m.Executable.ts';
 import {
   assertBrowserProofRoot,
   BROWSER_AUTHORITY_FILE,
@@ -7,18 +8,13 @@ import {
   formatBrowserProofResidue,
   inspectBrowserProofResidue,
 } from '../src/m.server/m.Browser/-test/u.browser.proof.ts';
-import { validateChromeExecutable } from '../src/m.server/m.Browser/u/u.chrome.executable.ts';
 
 if (Deno.args.length > 0) throw new TypeError('Browser authority preflight accepts no arguments.');
 
-const input = Deno.env.get('CHROME_BIN');
-const executablePath = await validateChromeExecutable(input, {
-  writableRoots: [BROWSER_PROOF_ROOT],
-});
+const options = { writableRoots: [BROWSER_PROOF_ROOT] };
+const executablePath = await Executable.admitFromEnv(options);
 await prepareProofRoot();
-const reboundPath = await validateChromeExecutable(input, {
-  writableRoots: [BROWSER_PROOF_ROOT],
-});
+const reboundPath = await Executable.admit(executablePath, options);
 if (reboundPath !== executablePath) {
   throw new Error('Chrome executable identity changed during authority preflight.');
 }

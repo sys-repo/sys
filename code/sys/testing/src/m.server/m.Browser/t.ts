@@ -26,7 +26,9 @@ export declare namespace Browser {
    */
   export namespace Executable {
     export type Lib = {
-      /** Admit one canonical executable outside every proof-child writable root. */
+      /** Launcher only: read CHROME_BIN from the process environment and admit that path. */
+      readonly admitFromEnv: (options: Options) => Promise<t.StringAbsolutePath>;
+      /** Admit an explicit path without consulting the environment or discovering Chrome. */
       readonly admit: (
         input: unknown,
         options: Options,

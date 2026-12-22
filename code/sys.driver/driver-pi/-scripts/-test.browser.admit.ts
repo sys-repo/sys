@@ -7,9 +7,7 @@ if (Deno.args.length > 0) {
 
 const cwd = Fs.Path.fromFileUrl(new URL('../', import.meta.url));
 const writableRoot = Fs.resolve(cwd, '.tmp');
-const executablePath = await Browser.Executable.admit(Deno.env.get('CHROME_BIN'), {
-  writableRoots: [writableRoot],
-});
+const executablePath = await Browser.Executable.admitFromEnv({ writableRoots: [writableRoot] });
 
 const executablePermission = await Deno.permissions.query({
   name: 'run',

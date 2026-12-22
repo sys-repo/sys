@@ -1,4 +1,4 @@
-import { validateChromeExecutable } from '../src/m.server/m.Browser/u/u.chrome.executable.ts';
+import { Executable } from '../src/m.server/m.Browser/m.Executable.ts';
 import {
   BROWSER_PROOF_ROOT,
   readBrowserProofAuthority,
@@ -6,7 +6,7 @@ import {
 
 if (Deno.args.length > 0) throw new TypeError('Browser authority admission accepts no arguments.');
 
-const executablePath = await validateChromeExecutable(Deno.env.get('CHROME_BIN'), {
+const executablePath = await Executable.admitFromEnv({
   writableRoots: [BROWSER_PROOF_ROOT],
 });
 const authority = await readBrowserProofAuthority();

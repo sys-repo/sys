@@ -1,4 +1,5 @@
 import { Env, Fs, Is, Process, type t, Testing } from './common.ts';
+import { loadProofEnv } from './u.proof.env.ts';
 
 const BUNDLE = 'page.js';
 const HTML =
@@ -11,7 +12,7 @@ type TaskIO = Pick<typeof Process, 'capture' | 'inherit'> & {
 /** Bundle in the launcher, then grant just the admitted executable to the test process. */
 export async function runProof(
   task: t.Browser.Proof.Task,
-  admission: t.Browser.Executable.Lib,
+  admission: Pick<t.Browser.Executable.Lib, 'admit'>,
   io: TaskIO = { env: Env.load, capture: Process.capture, inherit: Process.inherit },
 ) {
   const { scratch, page, test } = task;
@@ -25,8 +26,8 @@ export async function runProof(
   if (dir.path !== root) throw new Error('Browser proof scratch must be canonical.');
   await checkScratch(root);
 
-  const env = await io.env({ search: 'none' });
-  const chrome = await admission.admit(env.get('CHROME_BIN'), { writableRoots: [root] });
+  const { env, chrome: input } = await loadProofEnv(io.env);
+  const chrome = await admission.admit(input, { writableRoots: [root] });
   const cache = env.get('DENO_DIR');
   const cacheEnv: Record<string, string> = cache ? { DENO_DIR: cache } : {};
   const output = await io.capture({
