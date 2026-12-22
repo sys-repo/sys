@@ -62,6 +62,10 @@ Deno.test('Testing permission lanes → separate unit, preparation, and Chrome a
     read: true,
     env: ['CHROME_BIN'],
   });
+  expect(permissions['test-browser-launch']).to.eql({
+    env: ['CHROME_BIN', 'DENO_DIR'],
+    run: ['deno'],
+  });
   expect(permissions['test-browser-chrome']).to.eql({
     read: true,
     write: ['./.tmp/browser-proof'],
@@ -75,24 +79,21 @@ Deno.test('Testing permission lanes → separate unit, preparation, and Chrome a
   });
 
   expect(testing.tasks?.['test:browser:preflight']).to.eql(
-    'deno run --no-prompt -P=test-browser-preflight ./scripts/task.browser.preflight.ts',
+    'deno run --no-prompt -P=test-browser-preflight ./-scripts/task.browser.preflight.ts',
   );
   expect(testing.tasks?.['test:browser:unit']).to.eql(
     'TMPDIR=./.tmp/browser-proof deno test --no-prompt --deny-run ' +
-      '-P=test-browser-unit --trace-leaks ' +
-      './src/m.server/m.Browser/-test/-internal.test.ts ' +
-      './src/m.server/m.Browser/-test/-u.chrome.executable.test.ts ' +
-      './src/m.server/m.Browser/-test/-u.proof.test.ts --',
+      '-P=test-browser-unit --trace-leaks ./src/m.server/m.Browser/-test.unit --',
   );
   expect(testing.tasks?.['test:browser:prepare']).to.eql(
     'TMPDIR=./.tmp/browser-proof deno run --no-prompt ' +
-      '-P=test-browser-prepare ./scripts/task.browser.prepare.ts',
+      '-P=test-browser-prepare ./-scripts/task.browser.prepare.ts',
   );
   expect(testing.tasks?.['test:browser:admit']).to.eql(
-    'deno run --no-prompt -P=test-browser-admit ./scripts/task.browser.admit.ts',
+    'deno run --no-prompt -P=test-browser-admit ./-scripts/task.browser.admit.ts',
   );
   expect(testing.tasks?.['test:browser:postflight']).to.eql(
-    'deno run --no-prompt -P=test-browser-postflight ./scripts/task.browser.postflight.ts',
+    'deno run --no-prompt -P=test-browser-postflight ./-scripts/task.browser.postflight.ts',
   );
   expect(testing.tasks?.['test:browser']).to.eql(
     'deno task test:browser:preflight && deno task test:browser:unit && ' +
@@ -100,13 +101,7 @@ Deno.test('Testing permission lanes → separate unit, preparation, and Chrome a
       'deno task test:browser:postflight',
   );
   expect(testing.tasks?.['test:browser:chrome']).to.eql(
-    'deno task test:browser:admit && ' +
-      'env -u CHROME_BIN TMPDIR=./.tmp/browser-proof deno test --no-prompt ' +
-      '-P=test-browser-chrome --allow-run="$CHROME_BIN" --trace-leaks ' +
-      './src/m.server/m.Browser/-test/-chrome.authority.process.test.ts ' +
-      './src/m.server/m.Browser/-test/-m.Browser.load.test.ts ' +
-      './src/m.server/m.Browser/-test/-m.Browser.ServiceWorker.test.ts -- ' +
-      '--chrome-executable="$CHROME_BIN"',
+    'deno run --no-prompt -P=test-browser-launch ./-scripts/task.browser.chrome.ts',
   );
 });
 

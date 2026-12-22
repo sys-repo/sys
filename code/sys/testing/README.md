@@ -23,11 +23,14 @@ symlink. The browser task rejects permission-list delimiters, binds that same pa
 sole run grant and the Browser launch argument, then removes `CHROME_BIN` from the proof process.
 The path above is the concrete Darwin form; Linux CI supplies its host's canonical path.
 
-The task separates no-run units, Deno-only bundle preparation, Chrome-only integration, and a
-postflight with only host process-list run authority. No test process can launch both Deno and
-Chrome. Testing still owns the Chrome profile, loopback CDP session, diagnostics, bounded
-termination, and cleanup. A failed run retains its evidence; a later preflight will not overwrite
-it.
+Preflight records the selected path. The task runs browser units without subprocess access, then
+prepares the bundle with Deno-only access. The Chrome launcher can run only Deno. It asks a separate
+process with no run permission to check the path against preflight before granting it to the
+integration tests. Those tests can start Chrome but not Deno.
+
+Postflight can run only the host process-list command. It checks for surviving processes and files
+before releasing the preflight record. If any phase fails, the task stops. Inspect the remaining
+evidence in `./.tmp/browser-proof` before retrying; preflight will not overwrite it.
 
 The boundary is deliberately narrow. It proves which pathname the Deno proof process may execute,
 not what that file is or what Chrome may do. If a trusted caller sets `CHROME_BIN=/bin/sh`, Deno

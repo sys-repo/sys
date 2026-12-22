@@ -1,5 +1,5 @@
 export { Hash } from '@sys/crypto/hash';
-export { Fs } from '@sys/fs';
+export { Env, Fs } from '@sys/fs';
 export { Process } from '@sys/process';
 export { Arr } from '@sys/std/arr';
 export { Err } from '@sys/std/error';

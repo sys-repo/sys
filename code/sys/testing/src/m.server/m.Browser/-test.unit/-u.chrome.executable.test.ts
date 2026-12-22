@@ -10,7 +10,7 @@ import {
   browserProofExecutableInput,
   consumePreparedBrowserBundle,
   readBrowserProofAuthority,
-} from './u.browser.proof.ts';
+} from '../-test/u.browser.proof.ts';
 
 describe('Browser Chrome executable admission', () => {
   it('permission transport → rejects list injection and accepts quoted single-argument values', async () => {
