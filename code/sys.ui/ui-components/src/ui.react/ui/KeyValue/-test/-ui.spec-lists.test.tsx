@@ -69,6 +69,35 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(ids(p.items.value)).to.eql(ids(SAMPLE.items('comprehensive')));
   });
 
+  it('Comprehensive: the label and counter share one cursor location', async () => {
+    storage.seed(storageKey, { sample: 'comprehensive', cursor: true, enabled: true });
+    const debug = createDebugSignals();
+    using res = await TestReact.render(<Root debug={debug} />);
+    const root = cursorRoot(res.container);
+    const view = within(root);
+    const label = view.getByText('counter');
+    const counter = view.getByRole('spinbutton', { name: 'Comprehensive counter' });
+    expect(label.tabIndex).to.equal(0);
+    expect(counter.tabIndex).to.equal(0);
+
+    await act(() => label.focus());
+    expect(document.activeElement).to.equal(label);
+    expect(currentBoundary(root).contains(label)).to.be.true;
+    const model = debug.props.cursorModel.value;
+    expect(keydown(label, 'Tab').defaultPrevented).to.be.false;
+    await act(() => counter.focus());
+    expect(document.activeElement).to.equal(counter);
+    expect(currentBoundary(root).contains(counter)).to.be.true;
+    expect(debug.props.cursorModel.value).to.equal(model);
+
+    keydown(counter, 'ArrowUp');
+    expect(counter.getAttribute('aria-valuenow')).to.equal('43');
+    expect(document.activeElement).to.equal(counter);
+    keydown(counter, 'Escape');
+    expect(document.activeElement).to.equal(root);
+    expect(debug.props.cursorModel.value).to.equal(model);
+  });
+
   it('Links starts on Charlie → both Charlie links share one cursor location', async () => {
     storage.seed(storageKey, { sample: 'links', cursor: true, enabled: true });
     const debug = createDebugSignals();

@@ -193,6 +193,7 @@ function comprehensive(): t.KeyValue.Item[] {
     { k: 'link', v: 'https://fs.db.team', mono, href: true },
     { k: 'theme', v: 'Dark' },
     { k: 'element', v: <Foo /> },
+    { k: <CounterLabel />, v: <Counter label='Comprehensive counter' /> },
     { k: 'chip', v: <Chip.UI>1,234 dB</Chip.UI> },
 
     { kind: 'hr' },
@@ -301,25 +302,31 @@ function reorder(): t.KeyValue.Item[] {
 
 const counterFocus = FocusStyle.outline('--counter-focus');
 
-function Counter() {
-  const [value, setValue] = useState(42);
-  const style = css({
+function counterClass(style?: t.Style.Input) {
+  const base = css({
     '--counter-focus-offset': '1px',
     display: 'inline-block',
-    minWidth: '3ch',
     padding: '0 6px',
     borderRadius: 4,
     backgroundColor: Color.ruby(0.4),
-    fontFamily: 'monospace',
-    textAlign: 'center',
   });
+  return FocusStyle.compose({ ...counterFocus, style: css(base, style) }).class;
+}
+
+function CounterLabel() {
+  return <span tabIndex={0} className={counterClass()}>counter</span>;
+}
+
+function Counter({ label }: { label: string }) {
+  const [value, setValue] = useState(42);
+  const style = css({ minWidth: '3ch', fontFamily: 'monospace', textAlign: 'center' });
   return (
     <div
       role='spinbutton'
-      aria-label='Foxtrot counter'
+      aria-label={label}
       aria-valuenow={value}
       tabIndex={0}
-      className={FocusStyle.compose({ ...counterFocus, style }).class}
+      className={counterClass(style)}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         if (e.defaultPrevented || e.nativeEvent.isComposing) return;
@@ -350,7 +357,7 @@ function links(): t.KeyValue.Item[] {
     },
     { id: 'links:delta', k: 'Delta', v: 'Plain text' },
     { id: 'links:echo', k: 'Echo', v: 'E', href: 'https://example.com/e' },
-    { id: 'links:foxtrot', k: 'Foxtrot', v: <Counter /> },
+    { id: 'links:foxtrot', k: 'Foxtrot', v: <Counter label='Foxtrot counter' /> },
     { kind: 'hr', y: [15, 5] },
     { kind: 'title', v: 'Link Variants' },
     {
