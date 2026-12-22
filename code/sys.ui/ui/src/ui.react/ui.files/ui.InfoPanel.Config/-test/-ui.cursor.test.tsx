@@ -118,7 +118,7 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
         onItemsChange: (e) => emitted = e.next,
         cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
       });
-      const event = dispatchOptionEnter(currentBoundary(res.container));
+      const event = dispatchOptionEnter(focusRoot(res.container));
       await Schedule.micro();
 
       expect(event.defaultPrevented).to.eql(true);
@@ -129,38 +129,96 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
     });
 
     describe('guards', () => {
-      it('does not repeatedly insert after the same current target', async () => {
+      it('enters browsing on the first press and inserts only on a fresh press', async () => {
         const emitted: ConfigItem[][] = [];
-
-        const Probe: React.FC = () => {
-          const [items, setItems] = React.useState<ConfigItem[]>(['title', 'error']);
+        const Probe = () => {
+          const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
           return (
             <InfoPanelConfig.UI
-              items={items}
-              onItemsChange={(e) => {
-                emitted.push(e.next);
-                setItems(e.next);
-              }}
-              cursor={{ model: { current: { path: ['error'] } }, onChange: () => undefined }}
+              items={['title', 'error']}
+              onItemsChange={(e) => emitted.push(e.next)}
+              cursor={{ model, onChange: (e) => setModel(e.next) }}
             />
           );
         };
 
         const res = await TestReact.render(<Probe />, { strict: false });
-        const first = dispatchOptionEnter(currentBoundary(res.container));
+        const root = focusRoot(res.container);
+        const first = dispatchKey(root, 'Enter', { altKey: true });
         await Schedule.micro();
-        const second = dispatchOptionEnter(currentBoundary(res.container));
+        expect(first.defaultPrevented).to.eql(true);
+        expect(currentBoundary(res.container).getAttribute('data-keyvalue-cursor-path')).to.eql(
+          '/group:title',
+        );
+        expect(emitted).to.eql([]);
+
+        const repeated = dispatchKey(root, 'Enter', { altKey: true, repeat: true });
+        releaseOptionEnter(root);
+        expect(repeated.defaultPrevented).to.eql(false);
+        expect(emitted).to.eql([]);
+        expect(dispatchOptionEnter(root).defaultPrevented).to.eql(true);
+        expect(emitted).to.eql([['title', { kind: 'divider', id: 'divider:1' }, 'error']]);
+
+        act(() => res.dispose());
         await Schedule.micro();
-        const repeated = dispatchKey(currentBoundary(res.container), 'Enter', {
-          altKey: true,
-          repeat: true,
+      });
+
+      it('does not retry insertion when the host refuses the proposal', async () => {
+        const emitted: ConfigItem[][] = [];
+        const res = await renderConfig({
+          items: ['title', 'error'],
+          onItemsChange: (e) => emitted.push(e.next),
+          cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
         });
-        await Schedule.micro();
+        const root = focusRoot(res.container);
+        const first = dispatchKey(root, 'Enter', { altKey: true });
+        const repeated = dispatchKey(root, 'Enter', { altKey: true, repeat: true });
+        releaseOptionEnter(root);
 
         expect(first.defaultPrevented).to.eql(true);
-        expect(second.defaultPrevented).to.eql(false);
         expect(repeated.defaultPrevented).to.eql(false);
         expect(emitted).to.eql([['title', 'error', { kind: 'divider', id: 'divider:1' }]]);
+
+        act(() => res.dispose());
+        await Schedule.micro();
+      });
+
+      it('does not insert during composition', async () => {
+        let emitted: ConfigItem[] | undefined;
+        const res = await renderConfig({
+          items: ['title', 'error'],
+          onItemsChange: (e) => emitted = e.next,
+          cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
+        });
+        const root = focusRoot(res.container);
+        const event = dispatchKey(root, 'Enter', { altKey: true, isComposing: true });
+        releaseOptionEnter(root);
+
+        expect(event.defaultPrevented).to.eql(false);
+        expect(emitted).to.eql(undefined);
+
+        act(() => res.dispose());
+        await Schedule.micro();
+      });
+
+      it('does not insert if the visible root loses focus during capture', async () => {
+        let emitted: ConfigItem[] | undefined;
+        const res = await renderConfig({
+          items: ['title', 'error'],
+          onItemsChange: (e) => emitted = e.next,
+          cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
+        });
+        const root = focusRoot(res.container);
+        const button = selectElement(root, 'button');
+        root.ownerDocument.addEventListener('keydown', () => button.focus(), {
+          capture: true,
+          once: true,
+        });
+        const event = dispatchOptionEnter(root);
+
+        expect(document.activeElement).to.equal(button);
+        expect(event.defaultPrevented).to.eql(false);
+        expect(emitted).to.eql(undefined);
 
         act(() => res.dispose());
         await Schedule.micro();
@@ -173,7 +231,7 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
           onItemsChange: (e) => emitted = e.next,
           cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
         });
-        const event = dispatchOptionEnter(currentBoundary(res.container));
+        const event = dispatchOptionEnter(focusRoot(res.container));
         await Schedule.micro();
 
         expect(event.defaultPrevented).to.eql(false);
@@ -183,14 +241,19 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
         await Schedule.micro();
       });
 
-      it('does not insert from a hidden current cursor target', async () => {
+      it('does not insert from the focused hidden root even with a visible current target', async () => {
         let emitted: ConfigItem[] | undefined;
         const res = await renderConfig({
-          items: ['title'],
+          items: ['title', 'error'],
           onItemsChange: (e) => emitted = e.next,
-          cursor: { model: { current: { path: ['status'] } }, onChange: () => undefined },
+          cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
         });
-        const event = dispatchOptionEnter(currentBoundary(res.container));
+        const roots = res.container.querySelectorAll<HTMLElement>(cursorRootSelector);
+        expect(roots).to.have.length(2);
+        const hidden = roots.item(1);
+        act(() => hidden.focus());
+        expect(document.activeElement).to.equal(hidden);
+        const event = dispatchOptionEnter(hidden);
         await Schedule.micro();
 
         expect(event.defaultPrevented).to.eql(false);
@@ -207,7 +270,7 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
           onItemsChange: (e) => emitted = e.next,
           cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
         });
-        const event = dispatchOptionEnter(currentBoundary(res.container));
+        const event = dispatchOptionEnter(focusRoot(res.container));
         await Schedule.micro();
 
         expect(event.defaultPrevented).to.eql(false);
@@ -246,6 +309,7 @@ describe('Files.InfoPanel.Config.UI: cursor', () => {
           cursor: { model: { current: { path: ['error'] } }, onChange: () => undefined },
         });
         const button = selectElement(res.container, 'button');
+        act(() => button.focus());
 
         dispatchOptionEnter(button);
         await Schedule.micro();
@@ -282,6 +346,13 @@ function cursorRoot(container: HTMLElement): HTMLElement {
   return selectElement(container, cursorRootSelector);
 }
 
+function focusRoot(container: HTMLElement): HTMLElement {
+  const root = cursorRoot(container);
+  act(() => root.focus());
+  expect(document.activeElement).to.equal(root);
+  return root;
+}
+
 function componentRoot(container: HTMLElement): HTMLElement {
   return selectElement(container, componentSelector);
 }
@@ -293,7 +364,14 @@ function selectElement(container: HTMLElement, selector: string): HTMLElement {
 }
 
 function dispatchOptionEnter(target: EventTarget): KeyboardEvent {
-  return dispatchKey(target, 'Enter', { altKey: true });
+  const event = dispatchKey(target, 'Enter', { altKey: true });
+  releaseOptionEnter(target);
+  return event;
+}
+
+function releaseOptionEnter(target: EventTarget) {
+  const event = DomMock.Keyboard.keyupEvent('Enter', { bubbles: true, altKey: true });
+  act(() => target.dispatchEvent(event));
 }
 
 function dispatchKey(

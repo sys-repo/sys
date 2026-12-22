@@ -109,10 +109,11 @@ function keyboard(init: Partial<KeyboardEventLike> = {}): KeyboardEventLike {
     altKey: false,
     ctrlKey: false,
     defaultPrevented: false,
+    isComposing: false,
     key: 'Enter',
     metaKey: false,
+    repeat: false,
     shiftKey: false,
-    target: null,
     ...init,
   };
 }

@@ -4,15 +4,17 @@ import { Dom, Is, Keyboard, type t } from './common.ts';
 import { fieldFromItem, isDividerItem, isField, isTitleField } from './u.fields.ts';
 
 type ConfigItem = t.Files.InfoPanel.Config.Item;
-type KeyboardEventLike = {
-  readonly altKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly defaultPrevented: boolean;
-  readonly key: string;
-  readonly metaKey: boolean;
-  readonly shiftKey: boolean;
-  readonly target?: EventTarget | null;
-};
+type KeyboardEventLike = Pick<
+  KeyboardEvent,
+  | 'altKey'
+  | 'ctrlKey'
+  | 'defaultPrevented'
+  | 'isComposing'
+  | 'key'
+  | 'metaKey'
+  | 'repeat'
+  | 'shiftKey'
+>;
 
 type InsertArgs = {
   readonly items: readonly ConfigItem[];
@@ -34,7 +36,11 @@ export function toDividerInsertionHandler(
   if (!args.current) return undefined;
 
   return (event) => {
-    if (!isDividerInsertionKeyboardEvent(event)) return;
+    if (!isDividerInsertionKeyboardEvent(event.nativeEvent)) return;
+
+    // The visible section renders first, and only it enables insertion.
+    const root = event.currentTarget.querySelector(cursorRootSelector);
+    if (!root || event.target !== root || Dom.activeElement(root) !== root) return;
 
     const next = insertDividerAfterCursor({ items: args.items, current: args.current });
     if (!next) return;
@@ -47,16 +53,10 @@ export function toDividerInsertionHandler(
 
 /** True when a keyboard event is the host divider-insertion gesture. */
 export function isDividerInsertionKeyboardEvent(event: KeyboardEventLike): boolean {
-  if (event.defaultPrevented) return false;
+  if (event.defaultPrevented || event.repeat || event.isComposing) return false;
   if (event.key !== 'Enter') return false;
-  if (!event.altKey) return false;
-  if (event.shiftKey) return false;
-  if (isFromInteractiveDescendant(event)) return false;
-
-  const modifiers = Keyboard.modifiers(event);
-  if (Keyboard.Is.command(modifiers)) return false;
-  if (modifiers.ctrl || modifiers.meta) return false;
-  return true;
+  const { alt, ctrl, meta, shift } = Keyboard.modifiers(event);
+  return alt && !ctrl && !meta && !shift;
 }
 
 /** Insert a new divider after the current visible top-level cursor atom. */
@@ -110,20 +110,6 @@ function titleInsertionIndex(items: readonly ConfigItem[]): number {
     if (field && isTitleField(field)) index = i;
   });
   return index;
-}
-
-function isFromInteractiveDescendant(event: KeyboardEventLike): boolean {
-  const target = toElement(event.target);
-  if (!target) return false;
-
-  const cursorRoot = target.closest(cursorRootSelector);
-  return Dom.Interactive.Is.at(target, { ignore: cursorRoot });
-}
-
-function toElement(target: EventTarget | null | undefined): Element | undefined {
-  if (!Is.object(target)) return undefined;
-  const candidate = target as Partial<Element>;
-  return Is.func(candidate.closest) ? candidate as Element : undefined;
 }
 
 function nextDividerId(items: readonly ConfigItem[]): string {

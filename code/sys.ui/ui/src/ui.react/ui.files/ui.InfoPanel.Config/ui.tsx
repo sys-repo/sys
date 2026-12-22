@@ -29,7 +29,7 @@ export const UI: t.FC<P> = (props) => {
     cursor: props.cursor,
   });
   const dividerInsertion = toDividerInsertionHandler({
-    enabled: !!props.items && props.cursor?.enabled !== false,
+    enabled: hasVisible && !!props.items && props.cursor?.enabled !== false,
     items: visibleItems,
     current: props.cursor?.model?.current,
     onItemsChange: props.onItemsChange,
