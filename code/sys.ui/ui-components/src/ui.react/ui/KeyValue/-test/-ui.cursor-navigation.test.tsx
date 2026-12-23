@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import {
   act,
   afterEach,
@@ -15,11 +13,11 @@ import {
 import { CssVar, Is, Style } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import {
+  controlledCursor,
   currentBoundary,
   currentSelector,
   cursorRoot,
   entryChange,
-  firstBoundary,
   focusRoot,
   navigationChange,
   row,
@@ -168,17 +166,6 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(keydown(details, 'Escape').defaultPrevented).to.be.false;
       expect(changes).to.be.empty;
     }
-  });
-
-  it('Option-click → focuses the root, then ArrowDown moves to the next row', async () => {
-    const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')] });
-    using view = await TestReact.render(<Table />);
-    const root = view.container.firstElementChild as HTMLElement;
-    act(() => DomMock.Mouse.click(firstBoundary(root), { altKey: true }));
-    expect(document.activeElement).to.equal(root);
-    expect(entryChange(changes[0]).next.current).to.eql(target('alpha'));
-    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
-    expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
   });
 
   it('leaves horizontal arrows to the browser or host before and after entry', async () => {
@@ -481,32 +468,6 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(changes).to.be.empty;
   });
 });
-
-function controlledCursor(
-  args: Pick<t.KeyValue.Props, 'items' | 'reorder'> & { current?: t.KeyValue.Cursor.Target },
-) {
-  const { items, reorder, current } = args;
-  const changes: t.KeyValue.Cursor.Change[] = [];
-  let clear!: () => void;
-  function Table() {
-    const [model, setModel] = useState<t.KeyValue.Cursor.Model>({ current });
-    clear = () => setModel({});
-    return (
-      <KeyValue.UI
-        items={items}
-        reorder={reorder}
-        cursor={{
-          model,
-          onChange(e) {
-            changes.push(e);
-            setModel(e.next);
-          },
-        }}
-      />
-    );
-  }
-  return { Table, changes, clear: () => act(clear) };
-}
 
 function navigation(changes: readonly t.KeyValue.Cursor.Change[]) {
   return changes.map((change) => {

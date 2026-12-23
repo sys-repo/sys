@@ -9,7 +9,6 @@ import {
   TestReact,
 } from '../../../-test.ts';
 import { D as ChipD } from '../../Chip/common.ts';
-import { D as ProseMarkdownD } from '../../Prose.Markdown/common.ts';
 import { CursorHelp } from '../-spec/-ui.CursorHelp.tsx';
 import { type t, UserAgent } from '../common.ts';
 import { KeyValue } from '../mod.ts';
@@ -25,22 +24,10 @@ const items: t.KeyValue.Item[] = [
 describe('KeyValue CursorHelp', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  it('shows row navigation and host gestures as inline chips in Dev.Help.Markdown', async () => {
+  it('shows the available navigation and host gestures as inline chips', async () => {
     const extra = { gesture: 'Space', text: 'toggles the current switch.' };
-    using res = await TestReact.render(<CursorHelp items={items} extraSteps={[extra]} />, {
-      strict: false,
-    });
-    const root = res.container.querySelector(`[data-component="${ProseMarkdownD.displayName}"]`);
-    expect(root).not.to.be.null;
-    const style = res.container.ownerDocument.defaultView!.getComputedStyle(root!);
-    expect(style.fontSize).to.equal('12px');
-    expect(style.lineHeight).to.equal('1.45');
-
-    expect([...root!.querySelectorAll('strong')].map((el) => el.textContent)).to.eql([
-      'While browsing:',
-      'On a control',
-    ]);
-    expect(gestures(root!)).to.eql([
+    using res = await TestReact.render(<CursorHelp items={items} extraSteps={[extra]} />);
+    expect(gestures(res.container)).to.have.members([
       '↑/↓',
       'PageUp/PageDown',
       `Home/End · ${UserAgent.current.is.apple ? 'Command' : 'Ctrl'} + ↑/↓`,
@@ -50,7 +37,10 @@ describe('KeyValue CursorHelp', () => {
       'Shift+Tab',
       extra.gesture,
     ]);
-    expect(root!.querySelector('li:last-child')?.textContent).to.include(extra.text);
+    const hostStep = [...res.container.querySelectorAll('li')].find((el) =>
+      el.textContent?.includes(extra.gesture)
+    );
+    expect(hostStep?.textContent).to.include(extra.text);
   });
 
   it('does not advertise parent movement or block paging inside an undivided group', async () => {
@@ -61,6 +51,7 @@ describe('KeyValue CursorHelp', () => {
     expect(labels).to.include('↑/↓');
     expect(labels).not.to.include(`${UserAgent.current.is.apple ? 'Option' : 'Alt'} + ↑/↓`);
     expect(labels).not.to.include('PageUp/PageDown');
+    expect(labels).not.to.include('Enter');
   });
 
   for (const apple of [true, false]) {

@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   afterEach,
@@ -7,13 +6,21 @@ import {
   DomMock,
   expect,
   it,
-  Schedule,
   type t,
   TestReact,
 } from '../../../-test.ts';
 import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
-import { currentSelector, cursorRoot, firstBoundary, row, target } from './u.fixture.cursor.ts';
+import {
+  controlledCursor,
+  currentSelector,
+  cursorRoot,
+  entryChange,
+  firstBoundary,
+  navigationChange,
+  row,
+  target,
+} from './u.fixture.cursor.ts';
 import { keydown } from './u.fixture.keyboard.ts';
 
 const items = [row('alpha'), row('bravo'), row('charlie')];
@@ -39,21 +46,18 @@ describe('KeyValue.UI: current cursor boundary', () => {
     expect(currentPaths(res.container)).to.eql(['/group/child']);
   });
 
-  it('enter → navigate → clear the controlled boundary', async () => {
-    function Probe() {
-      const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-      return <KeyValue.UI items={items} cursor={{ model, onChange: (e) => setModel(e.next) }} />;
-    }
-    using res = await TestReact.render(<Probe />);
+  it('Option-click focuses the root → ArrowDown moves the boundary → Escape clears it', async () => {
+    const { Table, changes } = controlledCursor({ items });
+    using res = await TestReact.render(<Table />);
     const root = cursorRoot(res.container);
     act(() => DomMock.Mouse.click(firstBoundary(root), { altKey: true }));
-    await Schedule.micro();
+    expect(document.activeElement).to.equal(root);
+    expect(entryChange(changes[0]).next.current).to.eql(target('alpha'));
     expect(currentPaths(root)).to.eql(['/alpha']);
-    keydown(root, 'ArrowDown');
-    await Schedule.micro();
+    expect(keydown(root, 'ArrowDown').defaultPrevented).to.be.true;
+    expect(navigationChange(changes[1]).next.current).to.eql(target('bravo'));
     expect(currentPaths(root)).to.eql(['/bravo']);
     keydown(root, 'Escape');
-    await Schedule.micro();
     expect(currentPaths(root)).to.eql([]);
   });
 });

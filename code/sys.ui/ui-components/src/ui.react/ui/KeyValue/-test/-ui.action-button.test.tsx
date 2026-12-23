@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterAll, beforeAll, describe, DomMock, expect, it, TestReact } from '../../../-test.ts';
-import { CssVar, type t } from '../common.ts';
+import { Button, CssVar, type t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { firstChild, row, selectElement, target } from './u.fixture.cursor.ts';
 import { keydown, keyup } from './u.fixture.keyboard.ts';
@@ -22,6 +22,14 @@ describe('KeyValue.ActionButton: shared Button integration', () => {
     expect(table.getPropertyValue(CssVar.focusRest).trim()).to.eql(rest);
     expect(table.getPropertyValue(CssVar.focusOffset).trim()).to.eql('3px');
     expect(button.getPropertyValue('--sys-button-focus-offset').trim()).to.eql('1px');
+  });
+
+  it('uses the filled control bounds for keyboard focus paint', () => {
+    type FocusProps = Pick<React.ComponentProps<typeof Button>, 'focusBounds'>;
+    const element = KeyValue.ActionButton({ label: 'Save' });
+    if (!React.isValidElement<FocusProps>(element)) return expect.fail('Expected a Button');
+    expect(element.type).to.equal(Button);
+    expect(element.props.focusBounds).to.equal('control');
   });
 
   it('description IDs update and clear on the same focused action', async () => {

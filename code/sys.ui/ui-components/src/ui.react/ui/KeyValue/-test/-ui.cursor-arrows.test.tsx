@@ -14,7 +14,14 @@ import {
 import { SAMPLE } from '../-spec/-u.sample.items.tsx';
 import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
-import { currentBoundary, cursorRoot, navigationChange, row, target } from './u.fixture.cursor.ts';
+import {
+  controlledCursor,
+  currentBoundary,
+  cursorRoot,
+  navigationChange,
+  row,
+  target,
+} from './u.fixture.cursor.ts';
 import { keydown } from './u.fixture.keyboard.ts';
 
 describe('KeyValue.UI: arrows from focused controls', () => {
@@ -22,26 +29,13 @@ describe('KeyValue.UI: arrows from focused controls', () => {
 
   for (const mode of ['static', 'projection', 'reorder'] as const) {
     it(`${mode}: C2 → ↓ browses Delta → ↑ browses Charlie`, async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      const items = SAMPLE.items('links')!.slice(0, 5);
-      function Host() {
-        const [model, setModel] = useState(SAMPLE.cursor('links'));
-        return (
-          <KeyValue.UI
-            items={items}
-            animation={mode === 'projection'}
-            reorder={mode === 'reorder' ? { onChange() {} } : undefined}
-            cursor={{
-              model,
-              onChange(e) {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-          />
-        );
-      }
-      using view = await TestReact.render(<Host />);
+      const { Table, changes } = controlledCursor({
+        items: SAMPLE.items('links')!.slice(0, 5),
+        current: SAMPLE.cursor('links').current,
+        animation: mode === 'projection',
+        reorder: mode === 'reorder' ? { onChange() {} } : undefined,
+      });
+      using view = await TestReact.render(<Table />);
       const root = cursorRoot(view.container);
       const link = within(root).getByText('C2').closest('a')!;
       act(() => link.focus());
@@ -62,21 +56,13 @@ describe('KeyValue.UI: arrows from focused controls', () => {
   }
 
   it('focus and arrows preserve numeric and escaped string IDs through the DOM', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
     const items: t.KeyValue.Item[] = [{
       id: '123',
       kind: 'group',
       items: [{ id: '0', k: <a href='/first'>First</a> }, row('a/b~c')],
     }];
-    function Host() {
-      const [model, setModel] = useState<t.KeyValue.Cursor.Model>({});
-      const onChange: t.KeyValue.Cursor.ChangeHandler = (e) => {
-        changes.push(e);
-        setModel(e.next);
-      };
-      return <KeyValue.UI items={items} cursor={{ model, onChange }} />;
-    }
-    using view = await TestReact.render(<Host />);
+    const { Table, changes } = controlledCursor({ items });
+    using view = await TestReact.render(<Table />);
     const root = cursorRoot(view.container);
     const link = within(root).getByRole('link');
     act(() => link.focus());

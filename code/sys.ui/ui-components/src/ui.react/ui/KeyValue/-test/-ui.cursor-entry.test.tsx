@@ -1,5 +1,4 @@
-import React from 'react';
-
+import { createRef, useState } from 'react';
 import {
   act,
   afterEach,
@@ -8,143 +7,130 @@ import {
   DomMock,
   expect,
   it,
-  Schedule,
   type t,
   TestReact,
+  within,
 } from '../../../-test.ts';
-import { keydown } from './u.fixture.keyboard.ts';
 import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import {
   boundarySelector,
+  controlledCursor,
+  currentBoundary,
+  currentSelector,
   cursorRoot,
   entryChange,
   firstBoundary,
+  focusRoot,
   row,
+  target,
 } from './u.fixture.cursor.ts';
+import { pressOptionEnter } from './u.fixture.keyboard.ts';
 
 const cursorPathSelector = `[${DataAttr.cursorPath}]`;
 
 describe('KeyValue.UI: cursor entry', () => {
   DomMock.init({ beforeEach, afterEach });
 
-  it('keeps the default KeyValue projection free of cursor entry markers', async () => {
-    const res = await TestReact.render(<KeyValue.UI items={[row('alpha')]} />, { strict: false });
-    expect(res.container.querySelectorAll(boundarySelector).length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+  it('omits cursor boundaries when no cursor is supplied', async () => {
+    using view = await TestReact.render(<KeyValue.UI items={[row('alpha')]} />);
+    expect(view.container.querySelector(boundarySelector)).to.be.null;
   });
 
-  it('enters cursor mode from rows with option-click by default', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
-      <KeyValue.UI items={[row('alpha')]} cursor={{ onChange: (e) => changes.push(e) }} />,
-      { strict: false },
-    );
-    const shell = firstBoundary(res.container);
+  for (const mode of ['static', 'reorder'] as const) {
+    const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
 
-    DomMock.Mouse.click(shell);
-    DomMock.Mouse.click(shell, { altKey: true, shiftKey: true });
-    DomMock.Mouse.click(shell, { altKey: true });
+    it(`${mode}: Option-click enters → plain click retargets or refocuses`, async () => {
+      const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')], reorder });
+      using view = await TestReact.render(<Table />);
+      const root = cursorRoot(view.container);
+      const [alpha, bravo] = boundaries(root);
+      act(() => DomMock.Mouse.click(alpha));
+      act(() => DomMock.Mouse.click(alpha, { altKey: true, shiftKey: true }));
+      expect(root.querySelector(currentSelector)).to.be.null;
+      expect(changes).to.be.empty;
 
-    expect(changes.length).to.eql(1);
-    const change = entryChange(changes[0]);
-    expect(change.entry).to.eql('option-click');
-    expect(change.target.path).to.eql(['alpha']);
-    expect(change.next.current?.path).to.eql(['alpha']);
-    expect(change.command).to.eql({ name: 'cursor:set', payload: { target: { path: ['alpha'] } } });
+      act(() => DomMock.Mouse.click(alpha, { altKey: true }));
+      expect(document.activeElement).to.equal(root);
+      expect(currentBoundary(root)).to.equal(alpha);
+      const entry = entryChange(changes[0]);
+      expect(entry.entry).to.equal('option-click');
+      expect(entry.target).to.eql(target('alpha'));
+      expect(entry.next.current).to.eql(entry.target);
+      expect(entry.command).to.eql({ name: 'cursor:set', payload: { target: entry.target } });
 
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
+      act(() => root.blur());
+      act(() => DomMock.Mouse.click(bravo));
+      expect(document.activeElement).to.equal(root);
+      expect(currentBoundary(root)).to.equal(bravo);
+      const retarget = entryChange(changes[1]);
+      expect(retarget.entry).to.equal('click');
+      expect(retarget.previous).to.eql(entry.next);
+      expect(retarget.target).to.eql(target('bravo'));
+      expect(retarget.command).to.eql({ name: 'cursor:set', payload: { target: retarget.target } });
 
-  it('retargets the cursor with plain click only after cursor mode exists', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    let current: t.KeyValue.Cursor.Target | undefined;
-
-    const Probe: React.FC = () => {
-      const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-      current = model.current;
-      return (
-        <KeyValue.UI
-          items={[row('alpha'), row('bravo')]}
-          cursor={{
-            model,
-            onChange: (e) => {
-              changes.push(e);
-              setModel(e.next);
-            },
-          }}
-        />
-      );
-    };
-
-    const res = await TestReact.render(<Probe />, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const [alpha, bravo] = boundaries(res.container);
-
-    act(() => DomMock.Mouse.click(alpha));
-    await Schedule.micro();
-    expect(current).to.eql(undefined);
-    expect(changes.length).to.eql(0);
-
-    act(() => DomMock.Mouse.click(alpha, { altKey: true }));
-    await Schedule.micro();
-    expect(current).to.eql({ path: ['alpha'] });
-    expect(document.activeElement).to.equal(root);
-    expect(entryChange(changes[0]).entry).to.eql('option-click');
-
-    act(() => root.blur());
-    act(() => DomMock.Mouse.click(bravo));
-    await Schedule.micro();
-    expect(current).to.eql({ path: ['bravo'] });
-    expect(document.activeElement).to.equal(root);
-    expect(changes.length).to.eql(2);
-    const retarget = entryChange(changes[1]);
-    expect(retarget.entry).to.eql('click');
-    expect(retarget.previous.current).to.eql({ path: ['alpha'] });
-    expect(retarget.target).to.eql({ path: ['bravo'] });
-    expect(retarget.command).to.eql({
-      name: 'cursor:set',
-      payload: { target: { path: ['bravo'] } },
+      act(() => root.blur());
+      act(() => DomMock.Mouse.click(bravo));
+      expect(document.activeElement).to.equal(root);
+      expect(currentBoundary(root)).to.equal(bravo);
+      expect(changes).to.have.length(2);
     });
 
-    act(() => root.blur());
-    act(() => DomMock.Mouse.click(bravo));
-    await Schedule.micro();
-    expect(current).to.eql({ path: ['bravo'] });
-    expect(document.activeElement).to.equal(root);
-    expect(changes.length).to.eql(2);
+    it(`${mode}: Option+Enter on the focused root → enter the first row`, async () => {
+      const { Table, changes } = controlledCursor({ items: [row('alpha'), row('bravo')], reorder });
+      using view = await TestReact.render(<Table />);
+      const root = focusRoot(view.container);
+      expect(root.tabIndex).to.equal(0);
+      expect(pressOptionEnter(root).defaultPrevented).to.be.true;
+      expect(document.activeElement).to.equal(root);
+      expect(currentBoundary(root)).to.equal(firstBoundary(root));
+      expect(changes).to.have.length(1);
+      const change = entryChange(changes[0]);
+      expect(change.entry).to.equal('option-enter');
+      expect(change.target).to.eql(target('alpha'));
+    });
 
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
+    it(`${mode}: plain click entry requires unique, nonblank cursor IDs`, async () => {
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      const items = [row('alpha'), { k: 'missing' }, row(' '), row('duplicate'), row('duplicate')];
+      const cursor = {
+        entry: 'click',
+        onChange: (e) => changes.push(e),
+      } satisfies t.KeyValue.Cursor.Props;
+      // Reorder identity must not make an otherwise unaddressable row navigable.
+      const ids = new Map<t.KeyValue.Item, string>(items.map((item, i) => [item, `drag:${i}`]));
+      const drag: t.KeyValue.Reorder | undefined = reorder && {
+        ...reorder,
+        getItemId: (item) => ids.get(item),
+      };
+      using view = await TestReact.render(
+        <KeyValue.UI items={items} cursor={cursor} reorder={drag} />,
+      );
+      const shells = boundaries(view.container);
+      const targets = shells.map((el) => el.matches(cursorPathSelector));
+      expect(targets).to.eql([true, false, false, false, false]);
+      for (const shell of shells) act(() => DomMock.Mouse.click(shell));
+      expect(changes.map((e) => entryChange(e).target.path)).to.eql([['alpha']]);
+      expect(entryChange(changes[0]).entry).to.equal('click');
+    });
+  }
 
   it('focus requests the owning row → clicking its control does not request it again', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
+    const items = [row('alpha'), { ...row('bravo'), v: <button type='button'>toggle</button> }];
+    using view = await TestReact.render(
       <KeyValue.UI
-        items={[row('alpha'), { ...row('bravo'), v: <button type='button'>toggle</button> }]}
-        cursor={{
-          model: { current: KeyValue.Cursor.target(['alpha']) },
-          onChange: (e) => changes.push(e),
-        }}
+        items={items}
+        cursor={{ model: { current: target('alpha') }, onChange: (e) => changes.push(e) }}
       />,
-      { strict: false },
     );
-    const button = res.container.querySelector('button') as HTMLButtonElement;
-
+    const button = within(view.container).getByRole('button');
     act(() => button.focus());
     expect(entryChange(changes[0]).entry).to.equal('focus');
-    expect(changes[0].next.current?.path).to.eql(['bravo']);
+    expect(changes[0].next.current).to.eql(target('bravo'));
     act(() => DomMock.Mouse.click(button));
-
     expect(changes).to.have.length(1);
     expect(document.activeElement).to.equal(button);
-
-    act(() => res.dispose());
-    await Schedule.micro();
   });
 
   it('focus stops at the nearest table and item, even without an address', async () => {
@@ -191,126 +177,14 @@ describe('KeyValue.UI: cursor entry', () => {
         <KeyValue.UI items={items} cursor={{ onChange, navigation: false }} />
       </>,
     );
-    for (const button of view.container.querySelectorAll('button')) {
+    const buttons = view.container.querySelectorAll('button');
+    expect(buttons).to.have.length(4);
+    for (const button of buttons) {
       act(() => button.focus());
       expect(document.activeElement).to.equal(button);
     }
     expect(changes).to.be.empty;
   });
-
-  it('retargets nested child boundaries without leaking plain click to the parent group', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const items: t.KeyValue.Item[] = [
-      { id: 'group', kind: 'group', items: [row('child')] },
-      row('sibling'),
-    ];
-    const res = await TestReact.render(
-      <KeyValue.UI
-        items={items}
-        cursor={{
-          model: { current: KeyValue.Cursor.target(['sibling']) },
-          onChange: (e) => changes.push(e),
-        }}
-      />,
-      { strict: false },
-    );
-    const root = res.container.firstElementChild as HTMLElement;
-    const groupShell = root.children.item(0) as HTMLElement;
-    const childShell = groupShell.querySelector(boundarySelector) as HTMLElement;
-
-    act(() => DomMock.Mouse.click(childShell));
-
-    expect(changes.length).to.eql(1);
-    expect(entryChange(changes[0]).entry).to.eql('click');
-    expect(entryChange(changes[0]).target.path).to.eql(['group', 'child']);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('retargets with plain click after cursor entry in the reorder item shell path', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    let current: t.KeyValue.Cursor.Target | undefined;
-
-    const Probe: React.FC = () => {
-      const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-      current = model.current;
-      return (
-        <KeyValue.UI
-          items={[row('alpha'), row('bravo')]}
-          reorder={{ onChange: () => undefined }}
-          cursor={{
-            model,
-            onChange: (e) => {
-              changes.push(e);
-              setModel(e.next);
-            },
-          }}
-        />
-      );
-    };
-
-    const res = await TestReact.render(<Probe />, { strict: false });
-    const root = res.container.firstElementChild as HTMLElement;
-    const [alpha, bravo] = boundaries(res.container);
-
-    act(() => DomMock.Mouse.click(alpha, { altKey: true }));
-    await Schedule.micro();
-    expect(current).to.eql({ path: ['alpha'] });
-
-    act(() => root.blur());
-    act(() => DomMock.Mouse.click(bravo));
-    await Schedule.micro();
-
-    expect(current).to.eql({ path: ['bravo'] });
-    expect(document.activeElement).to.equal(root);
-    expect(changes.length).to.eql(2);
-    expect(entryChange(changes[1]).entry).to.eql('click');
-    expect(entryChange(changes[1]).target.path).to.eql(['bravo']);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  for (const mode of ['static', 'reorder'] as const) {
-    it(`${mode}: Option+Enter on the focused root → enter the first row`, async () => {
-      const changes: t.KeyValue.Cursor.Change[] = [];
-      let current: t.KeyValue.Cursor.Target | undefined;
-
-      const Probe: React.FC = () => {
-        const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-        current = model.current;
-        return (
-          <KeyValue.UI
-            items={[row('alpha'), row('bravo')]}
-            cursor={{
-              model,
-              onChange: (e) => {
-                changes.push(e);
-                setModel(e.next);
-              },
-            }}
-            reorder={mode === 'reorder' ? { onChange() {} } : undefined}
-          />
-        );
-      };
-
-      using res = await TestReact.render(<Probe />, { strict: false });
-      const root = cursorRoot(res.container);
-      expect(root.tabIndex).to.eql(0);
-      act(() => root.focus());
-      const event = keydown(root, 'Enter', { altKey: true });
-      await Schedule.micro();
-
-      expect(event.defaultPrevented).to.eql(true);
-      expect(document.activeElement).to.equal(root);
-      expect(current).to.eql({ path: ['alpha'] });
-      expect(changes.length).to.eql(1);
-      const change = entryChange(changes[0]);
-      expect(change.entry).to.eql('option-enter');
-      expect(change.target).to.eql({ path: ['alpha'] });
-    });
-  }
 
   it('only a fresh Option+Enter on the focused root requests keyboard entry', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
@@ -318,265 +192,121 @@ describe('KeyValue.UI: cursor entry', () => {
     const cursor = { onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e) };
     using view = await TestReact.render(<KeyValue.UI items={items} cursor={cursor} />);
     const root = cursorRoot(view.container);
-    const control = root.querySelector<HTMLElement>('[tabindex="-1"]')!;
+    const control = within(root).getByText('Details');
     act(() => control.focus());
     expect(changes.map((e) => entryChange(e).entry)).to.eql(['focus']);
-    expect(keydown(control, 'Enter', { altKey: true }).defaultPrevented).to.be.false;
+    expect(pressOptionEnter(control).defaultPrevented).to.be.false;
     act(() => root.focus());
     for (const init of [{ repeat: true }, { isComposing: true }]) {
-      expect(keydown(root, 'Enter', { altKey: true, ...init }).defaultPrevented).to.be.false;
+      expect(pressOptionEnter(root, init).defaultPrevented).to.be.false;
     }
     expect(changes).to.have.length(1);
   });
 
-  it('enters cursor mode from a host keyboard shortcut with the hook-returned ref', async () => {
+  it('host shortcut yields to an input → from outside, enters through the hook ref', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
-    let current: t.KeyValue.Cursor.Target | undefined;
-
-    const Probe: React.FC = () => {
-      const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-      const items = [row('alpha'), row('bravo')];
-      current = model.current;
-      const keyboardEntry = KeyValue.Cursor.Keyboard.useEntry({
+    const items = [row('alpha'), row('bravo')];
+    function Host() {
+      const [model, setModel] = useState<t.KeyValue.Cursor.Model>({});
+      const keyboard = KeyValue.Cursor.Keyboard.useEntry({
         items,
         cursor: {
           model,
-          onChange: (e) => {
+          onChange(e) {
             changes.push(e);
             setModel(e.next);
           },
         },
       });
-
       return (
-        <div ref={keyboardEntry.ref}>
-          <KeyValue.UI items={items} cursor={{ model, onChange: keyboardEntryNoop }} />
+        <div ref={keyboard.ref}>
+          <input aria-label='external input' />
+          <KeyValue.UI items={items} cursor={{ model, onChange() {} }} />
         </div>
       );
-    };
+    }
+    using view = await TestReact.render(<Host />);
+    const root = cursorRoot(view.container);
+    const input = within(view.container).getByRole('textbox');
+    act(() => input.focus());
+    expect(pressOptionEnter(input).defaultPrevented).to.be.false;
+    expect(document.activeElement).to.equal(input);
+    expect(changes).to.be.empty;
 
-    const res = await TestReact.render(<Probe />, { strict: false });
-    const root = cursorRoot(res.container);
-    const event = DomMock.Keyboard.keydownEvent('Enter', { altKey: true, cancelable: true });
-
-    act(() => DomMock.Keyboard.fire(event));
-    await Schedule.micro();
-
-    expect(event.defaultPrevented).to.eql(true);
+    act(() => input.blur());
+    expect(pressOptionEnter(document.body).defaultPrevented).to.be.true;
     expect(document.activeElement).to.equal(root);
-    expect(current).to.eql({ path: ['alpha'] });
-    expect(changes.length).to.eql(1);
+    expect(currentBoundary(root)).to.equal(firstBoundary(root));
+    expect(changes).to.have.length(1);
     const change = entryChange(changes[0]);
-    expect(change.entry).to.eql('option-enter');
-    expect(change.command).to.eql({ name: 'cursor:set', payload: { target: { path: ['alpha'] } } });
-    releaseGlobalEnter();
-    act(() => root.blur());
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    expect(change.entry).to.equal('option-enter');
+    expect(change.command).to.eql({ name: 'cursor:set', payload: { target: target('alpha') } });
   });
 
   it('returns and attaches a supplied host ref', async () => {
-    const suppliedRef = React.createRef<HTMLDivElement>();
-    let returnedRef: React.RefObject<HTMLDivElement | null> | undefined;
-
-    const Probe: React.FC = () => {
-      const keyboardEntry = KeyValue.Cursor.Keyboard.useEntry({ ref: suppliedRef });
-      returnedRef = keyboardEntry.ref;
-      return <div ref={keyboardEntry.ref} />;
-    };
-
-    const res = await TestReact.render(<Probe />, { strict: false });
-
-    expect(returnedRef).to.equal(suppliedRef);
-    expect(suppliedRef.current).to.not.eql(null);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    const ref = createRef<HTMLDivElement>();
+    function Host() {
+      const keyboard = KeyValue.Cursor.Keyboard.useEntry({ ref });
+      expect(keyboard.ref).to.equal(ref);
+      return <div ref={keyboard.ref} />;
+    }
+    using view = await TestReact.render(<Host />);
+    expect(ref.current).to.equal(view.container.firstElementChild);
   });
 
-  it('does not steal host keyboard entry from an active interactive element', async () => {
+  it('disabled entry rejects both Option-click and Option+Enter', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
-
-    const Probe: React.FC = () => {
-      const [model, setModel] = React.useState<t.KeyValue.Cursor.Model>({});
-      const items = [row('alpha')];
-      const keyboardEntry = KeyValue.Cursor.Keyboard.useEntry({
-        items,
-        cursor: {
-          model,
-          onChange: (e) => {
-            changes.push(e);
-            setModel(e.next);
-          },
-        },
-      });
-
-      return (
-        <div ref={keyboardEntry.ref}>
-          <input aria-label='external input' />
-          <KeyValue.UI items={items} cursor={{ model, onChange: keyboardEntryNoop }} />
-        </div>
-      );
-    };
-
-    const res = await TestReact.render(<Probe />, { strict: false });
-    const input = res.container.querySelector('input') as HTMLInputElement;
-    act(() => input.focus());
-
-    const event = DomMock.Keyboard.keydownEvent('Enter', {
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    act(() => input.dispatchEvent(event));
-    await Schedule.micro();
-
-    expect(event.defaultPrevented).to.eql(false);
-    expect(document.activeElement).to.equal(input);
-    expect(changes.length).to.eql(0);
-    releaseGlobalEnter(input);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('does not enter cursor mode from keyboard when row entry is disabled', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
+    using view = await TestReact.render(
       <KeyValue.UI
         items={[row('alpha')]}
         cursor={{ entry: false, onChange: (e) => changes.push(e) }}
       />,
-      { strict: false },
     );
-    const root = res.container.firstElementChild as HTMLElement;
-    act(() => root.focus());
-
-    const event = keydown(root, 'Enter', { altKey: true });
-
-    expect(event.defaultPrevented).to.eql(false);
-    expect(changes.length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    const root = focusRoot(view.container);
+    expect(pressOptionEnter(root).defaultPrevented).to.be.false;
+    act(() => DomMock.Mouse.click(firstBoundary(root), { altKey: true }));
+    expect(changes).to.be.empty;
   });
 
-  it('can enter cursor mode from a plain click when configured', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
-      <KeyValue.UI
-        items={[row('alpha')]}
-        cursor={{ entry: 'click', onChange: (e) => changes.push(e) }}
-      />,
-      { strict: false },
-    );
-
-    DomMock.Mouse.click(firstBoundary(res.container));
-
-    expect(changes.length).to.eql(1);
-    const change = entryChange(changes[0]);
-    expect(change.entry).to.eql('click');
-    expect(change.target.path).to.eql(['alpha']);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('does not enter cursor mode when row entry is disabled', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
-      <KeyValue.UI
-        items={[row('alpha')]}
-        cursor={{ entry: false, onChange: (e) => changes.push(e) }}
-      />,
-      { strict: false },
-    );
-
-    DomMock.Mouse.click(firstBoundary(res.container), { altKey: true });
-
-    expect(changes.length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  for (const mode of ['static', 'reorder'] as const) {
-    it(`uses only unique, nonblank item IDs as cursor targets in ${mode} mode`, async () => {
+  for (const mode of ['entry', 'retarget'] as const) {
+    it(`${mode}: a child click belongs to the child, not its parent group`, async () => {
       const changes: t.KeyValue.Cursor.Change[] = [];
       const items: t.KeyValue.Item[] = [
-        row('alpha'),
-        { k: 'missing' },
-        row(' '),
-        row('duplicate'),
-        row('duplicate'),
+        { id: 'group', kind: 'group', items: [row('child')] },
+        row('sibling'),
       ];
-      const reorder: t.KeyValue.Reorder = {
-        getItemId: (_item, index) => `drag:${index}`,
-        onChange: () => undefined,
+      const cursor: t.KeyValue.Cursor.Props = {
+        entry: mode === 'entry' ? 'click' : undefined,
+        model: mode === 'retarget' ? { current: target('sibling') } : undefined,
+        onChange: (e) => changes.push(e),
       };
-      const res = await TestReact.render(
-        <KeyValue.UI
-          items={items}
-          reorder={mode === 'reorder' ? reorder : undefined}
-          cursor={{ entry: 'click', onChange: (e) => changes.push(e) }}
-        />,
-        { strict: false },
-      );
-      const shells = boundaries(res.container);
-      const targets = shells.map((el) => el.matches(cursorPathSelector));
-      expect(targets).to.eql([true, false, false, false, false]);
-
-      shells.forEach((el) => DomMock.Mouse.click(el));
-      expect(changes.map((e) => entryChange(e).target.path)).to.eql([['alpha']]);
-
-      act(() => res.dispose());
-      await Schedule.micro();
+      using view = await TestReact.render(<KeyValue.UI items={items} cursor={cursor} />);
+      const group = firstBoundary(view.container);
+      act(() => DomMock.Mouse.click(firstBoundary(group)));
+      expect(changes).to.have.length(1);
+      expect(entryChange(changes[0]).entry).to.equal('click');
+      expect(changes[0].next.current).to.eql(target('group', 'child'));
+      act(() => DomMock.Mouse.click(group));
+      const paths = changes.map((e) => entryChange(e).target.path);
+      expect(paths).to.eql([['group', 'child'], ['group']]);
     });
   }
-
-  it('places the cursor on nested child boundaries without leaking the click to the parent group', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const items: t.KeyValue.Item[] = [
-      { id: 'group', kind: 'group', items: [row('child')] },
-    ];
-    const res = await TestReact.render(
-      <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
-      { strict: false },
-    );
-    const root = res.container.firstElementChild as HTMLElement;
-    const groupShell = root.children.item(0) as HTMLElement;
-    const childShell = groupShell.querySelector(boundarySelector) as HTMLElement;
-
-    DomMock.Mouse.click(childShell);
-    DomMock.Mouse.click(groupShell);
-
-    expect(changes.map((e) => entryChange(e).target.path)).to.eql([['group', 'child'], ['group']]);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
 
   it('does not give a nested copy of a root row a target under an ID-less group', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
     const shared = row('shared');
     const items: t.KeyValue.Item[] = [shared, { id: '', kind: 'group', items: [shared] }];
-    const res = await TestReact.render(
+    using view = await TestReact.render(
       <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
-      { strict: false },
     );
-    const root = res.container.firstElementChild as HTMLElement;
-    const [rootRow, group] = Array.from(root.children);
-    const nestedRow = group.querySelector(boundarySelector) as HTMLElement;
-    expect(rootRow.matches(cursorPathSelector)).to.eql(true);
-    expect(nestedRow.matches(cursorPathSelector)).to.eql(false);
-
-    DomMock.Mouse.click(nestedRow);
-    DomMock.Mouse.click(rootRow);
+    const [rootRow, group] = Array.from(cursorRoot(view.container).children);
+    const nestedRow = group.querySelector(boundarySelector)!;
+    expect(rootRow.matches(cursorPathSelector)).to.be.true;
+    expect(nestedRow.matches(cursorPathSelector)).to.be.false;
+    act(() => DomMock.Mouse.click(nestedRow));
+    expect(changes).to.be.empty;
+    act(() => DomMock.Mouse.click(rootRow));
     expect(changes.map((e) => entryChange(e).target.path)).to.eql([['shared']]);
-
-    act(() => res.dispose());
-    await Schedule.micro();
   });
 
   for (const reorder of [false, true]) {
@@ -593,7 +323,7 @@ describe('KeyValue.UI: cursor entry', () => {
         </>
       );
       const cursor = {
-        model: { current: KeyValue.Cursor.target(['edit']) },
+        model: { current: target('edit') },
         onChange: (e: t.KeyValue.Cursor.Change) => changes.push(e),
       };
       using view = await TestReact.render(
@@ -625,56 +355,15 @@ describe('KeyValue.UI: cursor entry', () => {
 
   it('does not steal clicks from interactive row descendants', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
-    const items: t.KeyValue.Item[] = [
-      { id: 'alpha', k: 'alpha', v: <button type='button'>toggle</button> },
-    ];
-    const res = await TestReact.render(
+    const items = [{ ...row('alpha'), v: <button type='button'>toggle</button> }];
+    using view = await TestReact.render(
       <KeyValue.UI items={items} cursor={{ entry: 'click', onChange: (e) => changes.push(e) }} />,
-      { strict: false },
     );
-    const button = res.container.querySelector('button') as HTMLButtonElement;
-
-    DomMock.Mouse.click(button);
-
-    expect(changes.length).to.eql(0);
-
-    act(() => res.dispose());
-    await Schedule.micro();
-  });
-
-  it('supports cursor entry in the reorder item shell path', async () => {
-    const changes: t.KeyValue.Cursor.Change[] = [];
-    const res = await TestReact.render(
-      <KeyValue.UI
-        items={[row('alpha'), row('bravo')]}
-        reorder={{ onChange: () => undefined }}
-        cursor={{ entry: 'click', onChange: (e) => changes.push(e) }}
-      />,
-      { strict: false },
-    );
-
-    DomMock.Mouse.click(firstBoundary(res.container));
-
-    expect(changes.length).to.eql(1);
-    expect(entryChange(changes[0]).target.path).to.eql(['alpha']);
-
-    act(() => res.dispose());
-    await Schedule.micro();
+    act(() => DomMock.Mouse.click(within(view.container).getByRole('button')));
+    expect(changes).to.be.empty;
   });
 });
 
-/**
- * Helpers:
- */
-
-function keyboardEntryNoop(_e: t.KeyValue.Cursor.Change) {
-}
-
-function releaseGlobalEnter(target?: EventTarget) {
-  const event = DomMock.Keyboard.keyupEvent('Enter', { bubbles: true, cancelable: true });
-  act(() => (target ? target.dispatchEvent(event) : DomMock.Keyboard.fire(event)));
-}
-
 function boundaries(container: HTMLElement) {
-  return Array.from(container.querySelectorAll(boundarySelector)) as HTMLElement[];
+  return Array.from(container.querySelectorAll<HTMLElement>(boundarySelector));
 }

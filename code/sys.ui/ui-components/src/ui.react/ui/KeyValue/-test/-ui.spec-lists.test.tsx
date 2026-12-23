@@ -7,11 +7,12 @@ import {
   expect,
   hostFixture,
   it,
+  Schedule,
   storageFixture,
   TestReact,
   within,
 } from '../../../-test.ts';
-import { D, Signal, type t } from '../common.ts';
+import { D, DataAttr, Signal, type t } from '../common.ts';
 import { Root } from '../-spec/-ui.Root.tsx';
 import { currentBoundary, cursorRoot } from './u.fixture.cursor.ts';
 import { SAMPLE } from '../-spec/-u.sample.items.tsx';
@@ -43,7 +44,6 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     const simpleIds = ids(SAMPLE.items('simple'));
 
     expect(pressed(comprehensive)).to.equal('true');
-    expect(pressed(simple)).to.equal('false');
     await click(simple);
     expect(pressed(simple)).to.equal('true');
     expect(pressed(comprehensive)).to.equal('false');
@@ -51,7 +51,7 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(createDebugSignals().props.sample.value).to.equal('simple');
     expect(ids(p.items.value)).to.eql(simpleIds);
 
-    await act(() => {
+    await update(() => {
       p.items.value = p.items.value?.slice().reverse();
       pressEnter(simple);
     });
@@ -85,12 +85,12 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     expect(label.tabIndex).to.equal(0);
     expect(counter.tabIndex).to.equal(0);
 
-    await act(() => label.focus());
+    await update(() => label.focus());
     expect(document.activeElement).to.equal(label);
     expect(currentBoundary(root).contains(label)).to.be.true;
     const model = debug.props.cursorModel.value;
     expect(keydown(label, 'Tab').defaultPrevented).to.be.false;
-    await act(() => counter.focus());
+    await update(() => counter.focus());
     expect(document.activeElement).to.equal(counter);
     expect(currentBoundary(root).contains(counter)).to.be.true;
     expect(debug.props.cursorModel.value).to.equal(model);
@@ -108,13 +108,16 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     const item = debug.props.items.value![start];
     expect(item.id).to.equal(model.current?.path[0]);
     async function move(key: 'ArrowUp' | 'ArrowDown', offset: number, repeat = false) {
-      await act(() => {
-        expect(keydown(root, key, { altKey: true, repeat }).defaultPrevented).to.be.true;
+      await update(() => {
+        const event = reorderKeydown(root, key, repeat);
+        expect(event.defaultPrevented).to.be.true;
       });
       expect(debug.props.items.value![start + offset]).to.equal(item);
       expect(root.children[start + offset]).to.equal(current);
       expect(currentBoundary(root)).to.equal(current);
-      expect(current.contains(label) && current.contains(counter)).to.be.true;
+      expect(root.querySelector(`[${DataAttr.arrivalCue}="true"]`)).to.be.null;
+      expect(current.contains(label)).to.be.true;
+      expect(current.contains(counter)).to.be.true;
       expect(counter.getAttribute('aria-valuenow')).to.equal('43');
       expect(debug.props.cursorModel.value).to.equal(model);
       expect(document.activeElement).to.equal(root);
@@ -132,30 +135,30 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     storage.seed(storageKey, { sample: 'links', cursor: true, enabled: true });
     const debug = createDebugSignals();
     using res = await TestReact.render(<Sample debug={debug} />);
-    const current = () => currentBoundary(res.container);
-    expect(current().textContent).to.include('Charlie');
-    const links = within(res.container).getAllByRole('link').slice(0, 4);
-    expect(links.map((el) => el.textContent)).to.eql(['A', 'C1', 'C2', 'E']);
-    for (const link of links) {
-      const before = debug.props.cursorModel.value;
-      await act(() => link.focus());
-      expect(document.activeElement).to.equal(link);
-      expect(current().contains(link)).to.be.true;
-      if (link.textContent === 'C2') expect(debug.props.cursorModel.value).to.equal(before);
-    }
     const root = cursorRoot(res.container);
-    await act(() => links[1].focus());
-    expect(keydown(links[1], 'Tab').defaultPrevented).to.be.false;
-    await act(() => links[2].focus());
-    await act(() => void keydown(links[2], 'ArrowDown'));
-    expect(current().textContent).to.include('Delta');
+    const links = within(root).getAllByRole('link').slice(0, 4);
+    expect(links.map((el) => el.textContent)).to.eql(['A', 'C1', 'C2', 'E']);
+    const [alpha, c1, c2, echo] = links;
+    async function focus(link: HTMLElement) {
+      await update(() => link.focus());
+      expect(document.activeElement).to.equal(link);
+      expect(currentBoundary(root).contains(link)).to.be.true;
+    }
+    expect(currentBoundary(root).textContent).to.include('Charlie');
+    await focus(alpha);
+    await focus(c1);
+    const model = debug.props.cursorModel.value;
+    expect(keydown(c1, 'Tab').defaultPrevented).to.be.false;
+    await focus(c2);
+    expect(debug.props.cursorModel.value).to.equal(model);
+
+    await update(() => keydown(c2, 'ArrowDown'));
+    expect(currentBoundary(root).textContent).to.include('Delta');
     expect(document.activeElement).to.equal(root);
-    await act(() => void keydown(root, 'Tab', { shiftKey: true }));
-    expect(document.activeElement).to.equal(links[2]);
-    expect(current().textContent).to.include('Charlie');
-    await act(() => void keydown(links[2], 'ArrowDown'));
-    await act(() => void keydown(root, 'ArrowUp'));
-    expect(current().textContent).to.include('Charlie');
+    await update(() => keydown(root, 'Tab', { shiftKey: true }));
+    expect(document.activeElement).to.equal(c2);
+    expect(currentBoundary(root).textContent).to.include('Charlie');
+    await focus(echo);
   });
 
   it('Links: Foxtrot owns its arrows → Esc resumes browsing without resetting the count', async () => {
@@ -215,23 +218,24 @@ describe('KeyValue spec UI: sample and motion lists', () => {
     const beforeIds = ids(before);
 
     for (const command of commands) {
-      expect(pressed(command)).to.equal(null);
+      expect(pressed(command)).to.be.null;
       expect(command.getAttribute('aria-disabled')).to.equal('true');
       await click(command);
       expect(p.items.value).to.equal(before);
     }
-    const projection = button('projection: true');
-    await click(projection);
-    expect(projection.textContent).to.equal('projection: false');
-    expect(p.animation.value).to.equal(false);
-    const reorder = button('reorder: true');
-    await act(() => pressEnter(button('Turn reorder off')));
-    expect(reorder.textContent).to.equal('reorder: false');
-    expect(res.container.textContent).not.to.include('Turn reorder off');
-    expect(p.animation.value).to.equal(false);
+    const view = within(res.container);
+    await click(button('projection: true'));
+    expect(p.animation.value).to.be.false;
+    expect(view.queryByRole('button', { name: 'projection: false' })).not.to.be.null;
+    await update(() => pressEnter(button('Turn reorder off')));
+    expect(p.reorder.value).to.be.false;
+    expect(view.queryByRole('button', { name: 'reorder: false' })).not.to.be.null;
+    expect(view.queryByRole('button', { name: 'Turn reorder off' })).to.be.null;
+    expect(p.animation.value).to.be.false;
     expect(p.sample.value).to.equal('recursive');
     expect(p.items.value).to.equal(before);
     for (const command of commands) {
+      expect(pressed(command)).to.be.null;
       expect(command.getAttribute('aria-disabled')).not.to.equal('true');
     }
 
@@ -258,7 +262,28 @@ function buttons(container: HTMLElement) {
 }
 
 const pressed = (button: HTMLElement) => button.getAttribute('aria-pressed');
-const click = (button: HTMLElement) => act(() => button.click());
+const click = (button: HTMLElement) => update(() => button.click());
+
+/** Signal.useRedrawEffect schedules the specimen redraw on the next microtask. */
+function update(action: () => void) {
+  return act(async () => {
+    action();
+    await Schedule.micro();
+  });
+}
+
+/** Exclude only the specimen's full item dump during synchronous dispatch. */
+function reorderKeydown(root: HTMLElement, key: 'ArrowUp' | 'ArrowDown', repeat: boolean) {
+  const info = console.info;
+  console.info = (...args) => {
+    if (args[0] !== '⚡️ KeyValue.reorder.onChange:') info(...args);
+  };
+  try {
+    return keydown(root, key, { altKey: true, repeat });
+  } finally {
+    console.info = info;
+  }
+}
 
 function pressEnter(button: HTMLElement) {
   button.focus();

@@ -43,10 +43,9 @@ describe('KeyValue spec UI: HR insertion', () => {
       </>
     );
     const items = [{ id: 'alpha', k: 'A', v }, row('bravo')];
+    using host = await TestReact.render(null);
+    const shadow = host.container.attachShadow({ mode: 'open' });
     using ctx = await renderRoot({ items, current: 'alpha' });
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const shadow = host.attachShadow({ mode: 'open' });
     shadow.appendChild(ctx.container);
     const root = cursorRoot(ctx.container);
     const controls = root.querySelectorAll<HTMLElement>('button, [tabindex="-1"]');
@@ -58,18 +57,17 @@ describe('KeyValue spec UI: HR insertion', () => {
       expect(shadow.activeElement).to.equal(control);
       expect(ctx.ids()).to.eql(['alpha', 'bravo']);
     }
-    const outside = document.createElement('input');
-    document.body.appendChild(outside);
+    using external = await TestReact.render(<input />);
+    const outside = external.container.querySelector('input')!;
     act(() => outside.focus());
     expect(press(outside).defaultPrevented).to.be.false;
     expect(document.activeElement).to.equal(outside);
-    outside.remove();
+    act(() => outside.blur());
     expect(press(document.body).defaultPrevented).to.be.true;
     expect(shadow.activeElement).to.equal(root);
     expect(ctx.ids()).to.eql(['alpha', 'bravo']);
     expect(press(root).defaultPrevented).to.be.true;
     expect(ctx.ids()).to.eql(['alpha', 'inserted:hr:1', 'bravo']);
-    host.remove();
   });
 
   it('moving focus during capture cannot turn a descendant key into insertion', async () => {
@@ -113,22 +111,17 @@ describe('KeyValue spec UI: HR insertion', () => {
     expect(ctx.ids()).to.eql(['alpha']);
   });
 
-  it('inserts one hr through the host-owned Option+Enter insertion path', async () => {
-    using ctx = await renderRoot({
-      items: [
-        { id: 'alpha', k: 'alpha' },
-        { id: 'bravo', k: 'bravo' },
-      ],
-      current: 'alpha',
-    });
-
+  it('skips IDs used inside groups → a second press cannot add an adjacent divider', async () => {
+    const group: t.KeyValue.Item.Group = {
+      id: 'group',
+      kind: 'group',
+      items: [{ id: 'inserted:hr:1', kind: 'hr' }],
+    };
+    using ctx = await renderRoot({ items: [row('alpha'), group], current: 'alpha' });
     const root = ctx.focus();
-    const first = press(root);
-    const second = press(root);
-
-    expect(first.defaultPrevented).to.eql(true);
-    expect(second.defaultPrevented).to.eql(false);
-    expect(ctx.ids()).to.eql(['alpha', 'inserted:hr:1', 'bravo']);
+    expect(press(root).defaultPrevented).to.be.true;
+    expect(press(root).defaultPrevented).to.be.false;
+    expect(ctx.ids()).to.eql(['alpha', 'inserted:hr:2', 'group']);
   });
 
   it('does not insert adjacent to an existing current hr', async () => {

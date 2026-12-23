@@ -8,6 +8,7 @@ import {
   it,
   type t,
   TestReact,
+  within,
 } from '../../../-test.ts';
 import { Time } from '../common.ts';
 import { KeyValue } from '../mod.ts';
@@ -23,46 +24,58 @@ function availableLinks(root: HTMLElement) {
 describe('KeyValue.UI: Tab from the browsed row', () => {
   DomMock.init({ beforeEach, afterEach });
 
+  const charlie = { id: 'links:charlie', back: 'A', forward: 'C1' };
+  const delta = { id: 'links:delta', back: 'C2', forward: 'E' };
+  const traversal = [
+    { id: 'links:alpha', back: undefined, forward: 'A' },
+    { id: 'links:bravo', back: 'A', forward: 'C1' },
+    charlie,
+    delta,
+    { id: 'links:echo', back: 'C2', forward: 'E' },
+    { id: 'last', back: 'E', forward: undefined },
+  ];
+
   for (const mode of ['static', 'projection', 'reorder'] as const) {
-    it(`${mode}: Shift+Tab finds the last stop before the item or leaves the table`, async () => {
+    // Motion shells must preserve both a multi-stop row and a row without stops.
+    const cases = mode === 'static' ? traversal : [charlie, delta];
+    function table(id: string) {
       const items = [...SAMPLE.items('links')!.slice(0, 5), row('last')];
-      const stops = [undefined, 'A', 'A', 'C2', 'C2', 'E'];
-      for (const [index, item] of items.entries()) {
-        const changes: t.KeyValue.Cursor.Change[] = [];
-        const model = { current: target(item.id!) };
-        using view = await TestReact.render(
-          <KeyValue.UI
-            items={items}
-            cursor={{ model, onChange: (e) => changes.push(e) }}
-            animation={mode === 'projection'}
-            reorder={mode === 'reorder' ? { onChange() {} } : undefined}
-          />,
-        );
+      const changes: t.KeyValue.Cursor.Change[] = [];
+      const cursor: t.KeyValue.Cursor.Props = {
+        model: { current: target(id) },
+        onChange: (e) => changes.push(e),
+      };
+      const animation = mode === 'projection';
+      const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
+      return { changes, element: <KeyValue.UI {...{ items, cursor, animation, reorder }} /> };
+    }
+
+    it(`${mode}: Shift+Tab finds the last stop before the item or leaves the table`, async () => {
+      for (const { id, back } of cases) {
+        const { element, changes } = table(id);
+        using view = await TestReact.render(element);
         const root = focusRoot(view.container);
-        const stop = availableLinks(root).find((link) => link.textContent === stops[index]);
         const event = keydown(root, 'Tab', { shiftKey: true });
-        expect(event.defaultPrevented).to.equal(!!stops[index]);
-        expect(document.activeElement).to.equal(stop ?? root);
-        expect(root.querySelector('[inert]')).to.equal(null);
-        expect(changes.map((e) => e.reason)).to.eql(stop ? ['cursor:entry'] : []);
-        if (stop) expect(keydown(stop, 'Tab', { shiftKey: true }).defaultPrevented).to.be.false;
+        expect(event.defaultPrevented, id).to.equal(!!back);
+        expect(root.querySelector('[inert]')).to.be.null;
+        if (back) {
+          const stop = within(root).getByRole('link', { name: back });
+          expect(document.activeElement, id).to.equal(stop);
+          expect(changes.map((e) => e.reason), id).to.eql(['cursor:entry']);
+          expect(keydown(stop, 'Tab', { shiftKey: true }).defaultPrevented).to.be.false;
+        } else {
+          expect(document.activeElement).to.equal(root);
+          expect(changes).to.be.empty;
+        }
       }
     });
 
     it(`${mode}: forward Tab starts at the current item → control focus restores all links`, async () => {
-      const items = [...SAMPLE.items('links')!.slice(0, 5), row('last')];
-      const starts = ['A', 'C1', 'C1', 'E', 'E', undefined];
-      for (const [index, item] of items.entries()) {
-        const changes: t.KeyValue.Cursor.Change[] = [];
-        const model = { current: target(item.id!) };
+      for (const { id, forward } of cases) {
+        const { element, changes } = table(id);
         using view = await TestReact.render(
           <>
-            <KeyValue.UI
-              items={items}
-              cursor={{ model, onChange: (e) => changes.push(e) }}
-              animation={mode === 'projection'}
-              reorder={mode === 'reorder' ? { onChange() {} } : undefined}
-            />
+            {element}
             <button type='button'>Outside</button>
           </>,
         );
@@ -72,10 +85,10 @@ describe('KeyValue.UI: Tab from the browsed row', () => {
         expect(document.activeElement).to.equal(root);
         expect(changes).to.be.empty;
         const [first] = availableLinks(root);
-        expect(first?.textContent).to.equal(starts[index]);
+        expect(first?.textContent, id).to.equal(forward);
         act(() => (first ?? outside).focus());
         expect(availableLinks(root).map((el) => el.textContent)).to.eql(['A', 'C1', 'C2', 'E']);
-        if (item.id === 'links:charlie') {
+        if (id === charlie.id) {
           const c2 = availableLinks(root)[2];
           act(() => c2.focus());
           expect(keydown(c2, 'Escape').defaultPrevented).to.be.true;

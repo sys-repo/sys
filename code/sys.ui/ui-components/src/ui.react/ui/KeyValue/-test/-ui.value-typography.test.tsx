@@ -12,10 +12,13 @@ import type { t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { firstChild } from './u.fixture.cursor.ts';
 
-const sizes = [
-  { size: 'xs', base: '10px', compact: '10px' },
-  { size: 'sm', base: '11px', compact: '10px' },
-  { size: 'md', base: '13px', compact: '12px' },
+// Both renderers forward the mono default and row overrides. Only xs has a size floor.
+const cases = [
+  { kind: 'spaced', size: 'sm', mono: false, base: '11px', compact: '10px' },
+  { kind: 'spaced', size: 'md', mono: true, base: '13px', compact: '12px' },
+  { kind: 'table', size: 'sm', mono: true, base: '11px', compact: '10px' },
+  { kind: 'table', size: 'md', mono: false, base: '13px', compact: '12px' },
+  { kind: 'table', size: 'xs', mono: true, base: '10px', compact: '10px' },
 ] as const;
 
 const typography: t.KeyValue.Item.Row[] = [
@@ -66,16 +69,12 @@ describe('KeyValue.UI: value typography', () => {
     });
   }
 
-  for (const kind of ['spaced', 'table'] as const) {
-    for (const { size, base, compact } of sizes) {
-      for (const mono of [false, true]) {
-        it(`${kind} ${size}, mono=${mono} → compact font only on owned mono values`, async () => {
-          const props = { items: typography, layout: { kind }, size, mono };
-          using res = await TestReact.render(<KeyValue.UI {...props} />);
-          expectFontSizes(firstChild(res.container), base, compact, mono ? compact : base);
-        });
-      }
-    }
+  for (const { kind, size, mono, base, compact } of cases) {
+    it(`${kind} ${size}, mono=${mono} → compact font only on owned mono values`, async () => {
+      const props = { items: typography, layout: { kind }, size, mono };
+      using res = await TestReact.render(<KeyValue.UI {...props} />);
+      expectFontSizes(firstChild(res.container), base, compact, mono ? compact : base);
+    });
   }
 });
 

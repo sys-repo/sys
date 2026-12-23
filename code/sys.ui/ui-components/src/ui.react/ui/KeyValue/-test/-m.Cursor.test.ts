@@ -164,6 +164,12 @@ describe('KeyValue.Cursor', () => {
       expect(Cursor.first({ current: two }, items).current).to.eql(one);
       expect(Cursor.last({ current: one }, items).current).to.eql(two);
     });
+
+    it('first and last on an empty projection → preserve the remembered cursor', () => {
+      const model = { current: alpha };
+      expect(Cursor.first(model, [])).to.equal(model);
+      expect(Cursor.last(model, [])).to.equal(model);
+    });
   });
 
   describe('movement: blocks', () => {
@@ -172,6 +178,7 @@ describe('KeyValue.Cursor', () => {
         { id: 'alpha', k: 'alpha' },
         { kind: 'hr' },
         { id: 'bravo', k: 'bravo' },
+        { id: 'middle', k: 'middle' },
         { id: 'charlie', k: 'charlie' },
         { kind: 'hr' },
         { id: 'title', kind: 'title', v: 'Title' },
@@ -180,8 +187,12 @@ describe('KeyValue.Cursor', () => {
       const edges = ['alpha', 'bravo', 'charlie', 'title', 'delta'];
       for (const [i, id] of edges.entries()) {
         const model = { current: target(id) };
-        expect(Cursor.nextBlock(model, blockItems).current).to.eql(target(edges[i + 1] ?? id));
-        expect(Cursor.previousBlock(model, blockItems).current).to.eql(target(edges[i - 1] ?? id));
+        expect(Cursor.nextBlock(model, blockItems).current, `next from ${id}`).to.eql(
+          target(edges[i + 1] ?? id),
+        );
+        expect(Cursor.previousBlock(model, blockItems).current, `previous from ${id}`).to.eql(
+          target(edges[i - 1] ?? id),
+        );
       }
     });
 
@@ -229,6 +240,8 @@ describe('KeyValue.Cursor', () => {
       expect(Cursor.nextBlock({ current: group }, blockItems).current).to.eql(charlie);
       expect(Cursor.nextBlock({ current: first }, blockItems).current).to.eql(last);
       expect(Cursor.previousBlock({ current: last }, blockItems).current).to.eql(first);
+      const end = { current: last };
+      expect(Cursor.nextBlock(end, blockItems)).to.equal(end);
     });
 
     it('does not move by block edges from empty or unresolved cursor targets', () => {

@@ -1,4 +1,5 @@
-import { act, expect, type t } from '../../../-test.ts';
+import { createElement, useState } from 'react';
+import { act, type t } from '../../../-test.ts';
 import { DataAttr } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 
@@ -12,6 +13,27 @@ export function row(id: string): t.KeyValue.Item.Row {
 
 export function target(...path: t.ObjectPath): t.KeyValue.Cursor.Target {
   return KeyValue.Cursor.target(path);
+}
+
+/** A host that adopts every cursor request in the same update. */
+export function controlledCursor(
+  args: Pick<t.KeyValue.Props, 'items' | 'reorder' | 'animation'> & {
+    current?: t.KeyValue.Cursor.Target;
+  },
+) {
+  const { current, ...props } = args;
+  const changes: t.KeyValue.Cursor.Change[] = [];
+  let clear!: () => void;
+  function Table() {
+    const [model, setModel] = useState<t.KeyValue.Cursor.Model>({ current });
+    clear = () => setModel({});
+    const onChange: t.KeyValue.Cursor.ChangeHandler = (e) => {
+      changes.push(e);
+      setModel(e.next);
+    };
+    return createElement(KeyValue.UI, { ...props, cursor: { model, onChange } });
+  }
+  return { Table, changes, clear: () => act(clear) };
 }
 
 export function firstChild(container: HTMLElement) {
@@ -61,13 +83,13 @@ export function visibleBackground(el: HTMLElement | undefined) {
 export function entryChange(
   change: t.KeyValue.Cursor.Change | undefined,
 ): t.KeyValue.Cursor.EntryChange {
-  expect(change?.reason).to.eql('cursor:entry');
-  return change as t.KeyValue.Cursor.EntryChange;
+  if (change?.reason === 'cursor:entry') return change;
+  throw new Error(`Expected cursor:entry, got ${change?.reason}`);
 }
 
 export function navigationChange(
   change: t.KeyValue.Cursor.Change | undefined,
 ): t.KeyValue.Cursor.NavigationChange {
-  expect(change?.reason).to.eql('cursor:navigation');
-  return change as t.KeyValue.Cursor.NavigationChange;
+  if (change?.reason === 'cursor:navigation') return change;
+  throw new Error(`Expected cursor:navigation, got ${change?.reason}`);
 }

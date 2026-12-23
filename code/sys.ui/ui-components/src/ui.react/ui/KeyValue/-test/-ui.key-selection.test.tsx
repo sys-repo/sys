@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   act,
@@ -10,7 +11,7 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
-import { Signal, type t } from '../common.ts';
+import type { t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 
 const items: t.KeyValue.Item[] = [{ k: 'Name', v: 'Example service', userSelect: 'all' }];
@@ -28,10 +29,11 @@ describe('KeyValue.UI: key text selection', () => {
 
   for (const kind of ['spaced', 'table'] as const) {
     it(`${kind}: omit key selection after an override → only the key returns to the cascade`, async () => {
-      const policy = Signal.create<boolean | undefined>();
+      let update!: (value: boolean | undefined) => void;
       function Table() {
-        Signal.useRedrawEffect(() => void policy.value);
-        return <KeyValue.UI layout={{ kind }} items={items} keySelectable={policy.value} />;
+        const [policy, setPolicy] = useState<boolean>();
+        update = setPolicy;
+        return <KeyValue.UI layout={{ kind }} items={items} keySelectable={policy} />;
       }
       using res = await TestReact.render(<Table />);
       const view = within(res.container);
@@ -46,9 +48,7 @@ describe('KeyValue.UI: key text selection', () => {
 
       expectPolicy('');
       for (const [next, expected] of [[false, 'none'], [true, 'text'], [undefined, '']] as const) {
-        await act(() => {
-          policy.value = next;
-        });
+        act(() => update(next));
         expectPolicy(expected);
       }
     });
