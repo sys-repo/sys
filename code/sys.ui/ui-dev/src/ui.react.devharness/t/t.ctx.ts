@@ -22,7 +22,7 @@ export type DevContext = t.Lifecycle & {
 export type DevRedrawTarget = 'all' | 'subject' | 'harness' | 'debug';
 /** Fill mode for sizing the spec subject within the host. */
 export type DevFillMode = 'fill' | 'fill-x' | 'fill-y';
-/** Optional width/height tuple for the spec subject. */
+/** Optional subject width and height. Trace lines mark this allocation, not a clipping boundary. */
 export type DevSubjectSize = [NumberOrNil, NumberOrNil];
 /** CSS display modes supported by the subject shell. */
 export type DevPropDisplay = 'flex' | 'grid' | undefined;

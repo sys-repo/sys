@@ -2,6 +2,25 @@
 
 Development harness for visual specs: render layout, spec execution, and runtime context.
 
+## Subject geometry and trace lines
+
+Trace lines mark the space allocated to the subject. They are guides, not clipping boundaries.
+
+If a control sits outside the subject, leave room for it and its focus ring in the surrounding host.
+The host can still clip them. Don’t shrink the subject to fit the control inside the guides.
+
+**Example: a copy button (⧉) beside a row.** The row keeps all 280px. The button sits beyond the
+right guide in LTR, the left guide in RTL.
+
+```text
+│←────── 280px ──────→│
+│ primary content     │ ⧉
+│ ─────────────────── │
+```
+
+Compare the same content with and without the external control. Check that the bounds, alignment and
+truncation of the content stay the same and that the control is visible and clickable.
+
 ## Spec-owned state
 
 Renderers receive `{ id, size }`. Keep state in the spec or component. If the subject renderer reads
