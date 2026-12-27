@@ -1,36 +1,23 @@
 import { useState } from 'react';
 import { KeyValue } from '../KeyValue/mod.ts';
 import type { t } from './common.ts';
+import { CopyTable } from './ui.Copy.tsx';
 
-type Snapshot = readonly t.EventWithKind[];
-type Selection = {
-  readonly current: t.KeyValue.Cursor.Target;
-  readonly snapshot?: Snapshot;
-};
 type Props = Pick<t.EventsView.Props, 'mono' | 'debug' | 'theme'> & {
   readonly rows: t.KeyValue.Item.Row[];
-  readonly snapshot?: Snapshot;
 };
 
 /** Cursor changes rerender the table without re-projecting the supplied events. */
-export function Browse({ rows, snapshot, mono, debug, theme }: Props) {
-  const [selection, setSelection] = useState<Selection>();
-  const current = selection?.snapshot === snapshot ? selection?.current : undefined;
+export function Browse({ rows, mono, debug, theme }: Props) {
+  const [current, setCurrent] = useState<t.KeyValue.Cursor.Target>();
   const model = KeyValue.Cursor.set({}, rows, current);
-  if (selection && !model.current) setSelection(undefined);
+  if (current && !model.current) setCurrent(undefined);
 
   return (
-    <KeyValue.UI
-      items={rows}
+    <CopyTable
+      rows={rows}
       layout={{ kind: 'table', keyAlign: 'right', columnGap: 8 }}
-      keySelectable={false}
-      cursor={{
-        model,
-        onChange(e) {
-          const current = e.next.current;
-          setSelection(current ? { current, snapshot } : undefined);
-        },
-      }}
+      cursor={{ model, onChange: (e) => setCurrent(e.next.current) }}
       {...{ mono, debug, theme }}
     />
   );

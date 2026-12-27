@@ -14,25 +14,12 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
+import { keydown } from '../../KeyValue/-test/u.fixture.keyboard.ts';
+import { current, history, number, openDisclosure } from './u.fixture.ts';
 
 const observed = { kind: 'sample:observed' } as const;
 const finished = { kind: 'sample:finished', result: 'Complete' } as const;
 const button = 'button, [role="button"]';
-const number = new Intl.NumberFormat();
-
-function pressArrow(
-  target: HTMLElement,
-  key: 'ArrowRight' | 'ArrowLeft',
-  init?: KeyboardEventInit,
-) {
-  const event = DomMock.Keyboard.keydownEvent(key, {
-    bubbles: true,
-    cancelable: true,
-    ...init,
-  });
-  act(() => target.dispatchEvent(event));
-  return event.defaultPrevented;
-}
 
 /** Read the content supplied by the test renderer, independent of the viewer's row markup. */
 function rendered(root: Element) {
@@ -104,14 +91,11 @@ describe('EventsView', () => {
     for (const n of [1000, 999, 998, 997, 996]) within(panel).getByText(number.format(n));
     expect(container.querySelector('[role="status"], [aria-live]')).to.eql(null); // Host announces.
     const projections = keyed.length;
-    const root = panel.querySelector<HTMLElement>('[tabindex="0"]')!;
-    act(() => {
-      root.focus();
-      root.dispatchEvent(DomMock.Keyboard.keydownEvent('ArrowDown', { bubbles: true }));
-    });
-    expect(root.querySelector('[data-keyvalue-cursor-current="true"]')?.textContent).to.include(
-      'Complete',
-    );
+    const { panel: visiblePanel, root } = history(container);
+    expect(visiblePanel).to.equal(panel);
+    act(() => root.focus());
+    keydown(root, 'ArrowDown');
+    expect(current(root)?.textContent).to.include('Complete');
     expect(keyed.length).to.eql(projections);
     act(() => {
       count.focus();
@@ -128,25 +112,26 @@ describe('EventsView', () => {
     const view = within(res.container);
     const count = view.getByRole('button', { name: number.format(2) });
 
-    expect(pressArrow(count, 'ArrowRight')).to.eql(false);
+    expect(keydown(count, 'ArrowRight').defaultPrevented).to.be.false;
     act(() => count.focus());
     for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'isComposing'] as const) {
-      expect(pressArrow(count, 'ArrowRight', { [modifier]: true }), modifier).to.eql(false);
+      const event = keydown(count, 'ArrowRight', { [modifier]: true });
+      expect(event.defaultPrevented, modifier).to.be.false;
     }
     const caption = within(count).getByText(number.format(2));
-    expect(pressArrow(caption, 'ArrowRight')).to.eql(false);
-    expect(pressArrow(count, 'ArrowLeft')).to.eql(false);
+    expect(keydown(caption, 'ArrowRight').defaultPrevented).to.be.false;
+    expect(keydown(count, 'ArrowLeft').defaultPrevented).to.be.false;
     expect(count.getAttribute('aria-expanded')).to.eql('false');
-    expect(pressArrow(count, 'ArrowRight')).to.eql(true);
+    expect(keydown(count, 'ArrowRight').defaultPrevented).to.be.true;
     expect(count.getAttribute('aria-expanded')).to.eql('true');
     expect(document.activeElement).to.equal(count);
-    const history = view.getByRole('region', { name: 'Event history' });
-    expect(history.querySelector('[data-keyvalue-cursor-current="true"]')).to.eql(null);
-    expect(pressArrow(count, 'ArrowRight')).to.eql(false);
-    expect(pressArrow(count, 'ArrowLeft', { shiftKey: true })).to.eql(false);
-    expect(pressArrow(count, 'ArrowLeft')).to.eql(true);
+    const { panel } = history(res.container);
+    expect(current(panel)).to.eql(null);
+    expect(keydown(count, 'ArrowRight').defaultPrevented).to.be.false;
+    expect(keydown(count, 'ArrowLeft', { shiftKey: true }).defaultPrevented).to.be.false;
+    expect(keydown(count, 'ArrowLeft').defaultPrevented).to.be.true;
     expect(count.getAttribute('aria-expanded')).to.eql('false');
-    expect(history.hidden).to.eql(true);
+    expect(panel.hidden).to.eql(true);
     expect(document.activeElement).to.equal(count);
   });
 
@@ -163,13 +148,13 @@ describe('EventsView', () => {
       const view = within(res.container);
       const embedded = view.getByRole('button', { name: number.format(1) });
       act(() => embedded.focus());
-      expect(pressArrow(embedded, key)).to.eql(false);
+      expect(keydown(embedded, key).defaultPrevented).to.be.false;
       expect(requests).to.eql([]);
 
       const count = view.getByRole('button', { name: number.format(2) });
       act(() => count.focus());
-      expect(pressArrow(count, key)).to.eql(true);
-      expect(pressArrow(count, key, { repeat: true })).to.eql(true);
+      expect(keydown(count, key).defaultPrevented).to.be.true;
+      expect(keydown(count, key, { repeat: true }).defaultPrevented).to.be.true;
       expect(requests).to.eql([!expanded]);
       expect(count.getAttribute('aria-expanded')).to.eql(String(expanded));
       const panel = document.getElementById(count.getAttribute('aria-controls')!);
@@ -228,7 +213,7 @@ describe('EventsView', () => {
     expect(requests).to.eql([true, false]);
   });
 
-  it('disclosure lifetime changes preserve the focused caller-owned label', async () => {
+  it('disclosure and Copy availability change → preserve focused summary labels and count', async () => {
     const items = [observed];
     const binding = { expanded: false, onToggle: () => {} };
     type Phase = 'empty' | 'local' | 'host';
@@ -238,19 +223,31 @@ describe('EventsView', () => {
       change = setPhase;
       return (
         <EventsView.UI
-          labels={{ latest: <button type='button'>Inspect latest</button> }}
+          labels={{
+            latest: <button type='button'>Inspect latest</button>,
+            events: <button type='button'>Inspect events</button>,
+          }}
+          copy={phase !== 'host'}
           items={phase === 'empty' ? [] : items}
           disclosure={phase === 'host' ? binding : undefined}
         />
       );
     }
     using res = await TestReact.render(<Host />);
-    const label = within(res.container).getByRole('button', { name: 'Inspect latest' });
-    act(() => label.focus());
-    for (const phase of ['local', 'host', 'local', 'empty'] as const) {
-      act(() => change(phase));
-      expect(document.activeElement === label, `same focused node in ${phase}`).to.eql(true);
+    const view = within(res.container);
+    function check(name: string, phases: Phase[]) {
+      const control = view.getByRole('button', { name });
+      act(() => control.focus());
+      for (const phase of phases) {
+        act(() => change(phase));
+        expect(view.getByRole('button', { name }) === control, `${name} in ${phase}`).to.be.true;
+        expect(document.activeElement).to.equal(control);
+      }
     }
+    check('Inspect latest', ['local', 'host', 'local', 'empty']);
+    check('Inspect events', ['local', 'host', 'local', 'empty']);
+    act(() => change('local'));
+    check(number.format(1), ['host', 'local']);
   });
 
   it('open history with mono values → keep both count captions sans-serif', async () => {
@@ -335,7 +332,7 @@ describe('EventsView', () => {
     using res = await TestReact.render(
       <>
         <EventsView.UI items={[observed]} labels={{ events: 'History' }} />
-        <EventsView.Value items={[finished]} disclosure={{ expanded: true, onToggle: () => {} }} />
+        <EventsView.Value items={[finished]} disclosure={openDisclosure} />
       </>,
     );
     const view = within(res.container);

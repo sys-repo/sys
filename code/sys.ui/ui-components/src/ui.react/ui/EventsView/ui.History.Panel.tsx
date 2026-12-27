@@ -7,24 +7,30 @@ type Props = {
   readonly children?: t.ReactNode;
 };
 
-/** Keep the disclosure target mounted. Recover focus when collapse removes a focused history row. */
-export class HistoryPanel extends Component<Props, object, boolean> {
+/** Return stranded focus to open history, or to its count after collapse. */
+export class HistoryPanel extends Component<Props, object, Element | null> {
   readonly #ref = createRef<HTMLElement>();
 
   override getSnapshotBeforeUpdate(prev: Props) {
-    if (!prev.panel?.expanded || this.props.panel?.expanded) return false;
-    // Sample focus before React removes the open history and the browser blurs it.
     const panel = this.#ref.current;
-    return panel ? panel.contains(Dom.activeElement(panel)) : false;
+    if (!prev.panel?.expanded || !panel) return null;
+    // Sample before React removes the focused row and the browser blurs it.
+    const active = Dom.activeElement(panel);
+    return active && panel.contains(active) ? active : null;
   }
 
-  override componentDidUpdate(_: Props, _state: object, recoverFocus: boolean) {
+  override componentDidUpdate(_: Props, _state: object, previous: Element | null) {
     const panel = this.props.panel;
-    const viewer = this.#ref.current?.parentElement;
-    if (!recoverFocus || !panel || !viewer) return;
-    // Check the document here: focus can have moved to a different DOM tree during collapse.
+    const section = this.#ref.current;
+    const viewer = section?.parentElement;
+    if (!previous || previous.isConnected || !panel || !viewer) return;
+    // Focus may have moved to a different DOM tree during the commit.
     const { activeElement, body } = viewer.ownerDocument;
     if (activeElement && activeElement !== body) return;
+    if (panel.expanded) {
+      section.querySelector<HTMLElement>(':scope > *')?.focus({ preventScroll: true });
+      return;
+    }
     const toggle = [...viewer.querySelectorAll<HTMLElement>('[aria-controls]')]
       .find((el) => el.getAttribute('aria-controls') === panel.controls);
     toggle?.focus({ preventScroll: true });

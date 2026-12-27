@@ -6,12 +6,15 @@ import { ContinuationMarker } from './ui.History.Continuation.tsx';
 type Props<E extends t.EventWithKind> =
   & t.ItemsProps<E>
   & Pick<t.EventsView.Props<E>, 'getOccurrenceKey' | 'mono' | 'debug' | 'theme'>
-  & { readonly shown: number };
+  & {
+    readonly shown: number;
+    readonly revision: number;
+    readonly onCopy?: t.EventsView.OnCopy<E>;
+  };
 
 /** Project the visible tail without tying the cursor to a displayed ordinal. */
 export function History<E extends t.EventWithKind>(props: Props<E>) {
-  const { items, getOccurrenceKey, renderItem, shown, mono, debug, theme } = props;
-  const snapshot = getOccurrenceKey ? undefined : items;
+  const { items, getOccurrenceKey, renderItem, shown, mono, debug, theme, onCopy } = props;
   const inset: t.KeyValue.Item.Spacing = [13, 0];
   const divider: t.KeyValue.Item.Divider = { edge: 'bottom', opacity: 0.12, dash: [3, 3] };
   const ordinalStyle = css({
@@ -24,11 +27,19 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
   const last = visible.length - 1;
   const rows = visible.map((event, index): t.KeyValue.Item.Row => {
     const ordinal = items.length - index;
+    const number = Num.toString(ordinal);
     const label = renderItem ? renderItem(event) : event.kind;
-    const id = getOccurrenceKey ? toOccurrenceId(getOccurrenceKey(event)) : `position:${ordinal}`;
+    const id = getOccurrenceKey
+      ? toOccurrenceId(getOccurrenceKey(event))
+      : `position:${props.revision}:${ordinal}`;
+    const copy = onCopy && {
+      'aria-label': `Copy event #${number}`,
+      onCopy: () => onCopy({ scope: 'event', event }),
+    };
     return {
       id,
-      k: <span className={ordinalStyle.class}>{Num.toString(ordinal)}</span>,
+      copy,
+      k: <span className={ordinalStyle.class}>{number}</span>,
       v: label,
       x: inset,
       divider: index < last ? divider : undefined,
@@ -41,7 +52,7 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
     rows.push({ k, x: inset });
   }
 
-  return <Browse {...{ rows, snapshot, mono, debug, theme }} />;
+  return <Browse {...{ rows, mono, debug, theme }} />;
 }
 
 /** Keep occurrence IDs distinct from KeyValue's numeric fallback keys. */

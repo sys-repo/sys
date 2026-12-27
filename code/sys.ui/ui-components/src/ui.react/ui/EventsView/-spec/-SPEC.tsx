@@ -34,6 +34,7 @@ export default Spec.describe(D.displayName, (e) => {
     return (
       <EventsView.UI
         items={items}
+        copy
         disclosure={disclosure}
         tail={v.tail}
         renderItem={renderItem}

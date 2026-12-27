@@ -11,31 +11,20 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
+import { keydown } from '../../KeyValue/-test/u.fixture.keyboard.ts';
+import {
+  appended,
+  changingItems,
+  current,
+  history,
+  newer,
+  number,
+  older,
+  openDisclosure,
+  openHistory,
+} from './u.fixture.ts';
 
-const older = { kind: 'sample:repeat', key: 'older' };
-const newer = { kind: 'sample:repeat', key: 'newer' };
-const appended = { kind: 'sample:append', key: 'appended' };
-const number = new Intl.NumberFormat();
-const current = (root: HTMLElement) => root.querySelector('[data-keyvalue-cursor-current="true"]');
 const ordinal = (root: HTMLElement) => current(root)?.querySelector('span')?.textContent;
-
-function keydown(target: HTMLElement, key: string, init?: KeyboardEventInit) {
-  const e = DomMock.Keyboard.keydownEvent(key, { bubbles: true, cancelable: true, ...init });
-  act(() => target.dispatchEvent(e));
-  return e.defaultPrevented;
-}
-
-function openHistory(container: HTMLElement, total = 2) {
-  act(() => within(container).getByRole('button', { name: number.format(total) }).click());
-  return history(container);
-}
-
-function history(container: HTMLElement) {
-  const panel = within(container).getByRole('region', { name: 'Event history' });
-  const roots = panel.querySelectorAll<HTMLElement>('[tabindex="0"]');
-  expect(roots.length).to.eql(1);
-  return { panel, root: roots[0] };
-}
 
 /** Locate the two value cells independently of the content supplied by the event renderer. */
 function eventValueCells(container: HTMLElement) {
@@ -62,11 +51,10 @@ describe('EventsView history', () => {
 
   it('Left on the focused history root → close and return focus with or without a current row', async () => {
     using res = await TestReact.render(<EventsView.UI items={[older, newer]} />);
-    const count = within(res.container).getByRole('button', { name: number.format(2) });
-    const { panel, root } = openHistory(res.container);
+    const { count, panel, root } = openHistory(res.container);
     act(() => root.focus());
     expect(current(root)).to.eql(null);
-    expect(keydown(root, 'ArrowLeft')).to.eql(true);
+    expect(keydown(root, 'ArrowLeft').defaultPrevented).to.be.true;
     expect(panel.hidden).to.eql(true);
     expect(document.activeElement).to.equal(count);
 
@@ -74,7 +62,7 @@ describe('EventsView history', () => {
     act(() => reopened.root.focus());
     keydown(reopened.root, 'Enter');
     expect(current(reopened.root)).not.to.eql(null);
-    expect(keydown(reopened.root, 'ArrowLeft')).to.eql(true);
+    expect(keydown(reopened.root, 'ArrowLeft').defaultPrevented).to.be.true;
     expect(panel.hidden).to.eql(true);
     expect(document.activeElement).to.equal(count);
   });
@@ -87,12 +75,11 @@ describe('EventsView history', () => {
     const shadow = host.container.attachShadow({ mode: 'open' });
     using res = await TestReact.render(<EventsView.UI items={[older]} />);
     shadow.append(res.container);
-    const count = within(res.container).getByRole('button', { name: number.format(1) });
-    const { panel, root } = openHistory(res.container, 1);
+    const { count, panel, root } = openHistory(res.container, 1);
     act(() => root.focus());
     expect(shadow.activeElement).to.equal(root);
 
-    expect(keydown(root, 'ArrowLeft', { composed: true })).to.eql(true);
+    expect(keydown(root, 'ArrowLeft', { composed: true }).defaultPrevented).to.be.true;
     expect(panel.hidden).to.eql(true);
     expect(shadow.activeElement).to.equal(count);
   });
@@ -129,7 +116,7 @@ describe('EventsView history', () => {
       act(() => root.focus());
       expect(shadow.activeElement).to.equal(root);
 
-      expect(keydown(root, 'ArrowLeft', { composed: true })).to.eql(true);
+      expect(keydown(root, 'ArrowLeft', { composed: true }).defaultPrevented).to.be.true;
       expect(panel.hidden).to.eql(true);
       const focused = destination === 'inside' ? shadow.activeElement : document.activeElement;
       expect(focused, destination).to.equal(destination === 'inside' ? inside : outside);
@@ -152,12 +139,12 @@ describe('EventsView history', () => {
     const view = within(panel);
     for (const control of [view.getByRole('link'), view.getByRole('button')]) {
       act(() => control.focus());
-      expect(keydown(control, 'ArrowLeft')).to.eql(false);
-      expect(keydown(root, 'ArrowLeft')).to.eql(false);
+      expect(keydown(control, 'ArrowLeft').defaultPrevented).to.be.false;
+      expect(keydown(root, 'ArrowLeft').defaultPrevented).to.be.false;
       expect(document.activeElement).to.equal(control);
     }
     act(() => root.focus());
-    expect(keydown(root, 'ArrowRight')).to.eql(false);
+    expect(keydown(root, 'ArrowRight').defaultPrevented).to.be.false;
     const handled = DomMock.Keyboard.keydownEvent('ArrowLeft', { bubbles: true, cancelable: true });
     handled.preventDefault();
     act(() => root.dispatchEvent(handled));
@@ -165,14 +152,14 @@ describe('EventsView history', () => {
     keydown(root, 'Enter');
     keydown(root, 'ArrowDown');
     expect(current(root)?.textContent).to.include(older.key);
-    expect(keydown(root, 'ArrowLeft')).to.eql(true);
+    expect(keydown(root, 'ArrowLeft').defaultPrevented).to.be.true;
     expect(requests).to.eql([false]);
-    expect(keydown(root, 'ArrowLeft', { repeat: true })).to.eql(true);
+    expect(keydown(root, 'ArrowLeft', { repeat: true }).defaultPrevented).to.be.true;
     expect(requests).to.eql([false]);
     expect(current(root)?.textContent).to.include(older.key);
     expect(document.activeElement).to.equal(root);
     for (const key of ['ArrowLeft', 'ArrowRight']) {
-      expect(keydown(root, key, { altKey: true })).to.eql(false);
+      expect(keydown(root, key, { altKey: true }).defaultPrevented).to.be.false;
     }
     expect(requests).to.eql([false]);
     for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'isComposing'] as const) {
@@ -246,14 +233,13 @@ describe('EventsView history', () => {
 
   it('open a partial tail → report only older supplied events in standalone count history', async () => {
     const items = Array.from({ length: 1_000 }, () => older);
-    const closed = { expanded: false, onToggle: () => {} };
-    const open = { ...closed, expanded: true };
+    const closed = { ...openDisclosure, expanded: false };
     const cases = [
       [() => <EventsView.UI items={items} tail={5} disclosure={closed} />, 0],
-      [() => <EventsView.UI items={items} tail={0} disclosure={open} />, 0],
-      [() => <EventsView.UI items={[]} tail={5} disclosure={open} />, 0],
-      [() => <EventsView.Value items={items} tail={5} disclosure={open} />, 0],
-      [() => <EventsView.UI items={items} tail={5} disclosure={open} />, 1],
+      [() => <EventsView.UI items={items} tail={0} disclosure={openDisclosure} />, 0],
+      [() => <EventsView.UI items={[]} tail={5} disclosure={openDisclosure} />, 0],
+      [() => <EventsView.Value items={items} tail={5} disclosure={openDisclosure} />, 0],
+      [() => <EventsView.UI items={items} tail={5} disclosure={openDisclosure} />, 1],
     ] as const;
     const message = `${number.format(995)} earlier events not shown`;
     for (const [render, expected] of cases) {
@@ -288,23 +274,22 @@ describe('EventsView history', () => {
   });
 
   it('browse repeated events → keep the selected key on append, clear it on eviction', async () => {
-    let replace!: (next: readonly typeof older[]) => void;
-    function Host() {
-      const [items, set] = useState<readonly typeof older[]>([older, newer]);
-      replace = set;
-      return <EventsView.UI items={items} tail={3} getOccurrenceKey={(e) => e.key} />;
-    }
+    const { Host, replace } = changingItems(EventsView.UI, {
+      items: [older, newer],
+      tail: 3,
+      getOccurrenceKey: (event) => event.key,
+    });
     using res = await TestReact.render(<Host />);
     const { root } = openHistory(res.container);
     act(() => root.focus());
     expect(current(root)).to.eql(null);
-    expect(keydown(root, 'Enter')).to.eql(true);
+    expect(keydown(root, 'Enter').defaultPrevented).to.be.true;
     expect(ordinal(root)).to.eql(number.format(2));
     keydown(root, 'ArrowDown');
     expect(ordinal(root)).to.eql(number.format(1));
-    act(() => replace([older, newer, appended]));
+    await replace([older, newer, appended]);
     expect(ordinal(root)).to.eql(number.format(1));
-    act(() => replace([newer, appended]));
+    await replace([newer, appended]);
     expect(current(root)).to.eql(null);
     expect(document.activeElement === root).to.eql(true);
     keydown(root, 'ArrowUp');
@@ -312,6 +297,44 @@ describe('EventsView history', () => {
     keydown(root, 'Escape');
     expect(current(root)).to.eql(null);
     expect(document.activeElement === root).to.eql(true);
+  });
+
+  it('replace a focused keyless link → recover to history unless the host already moved focus', async () => {
+    let replace!: (event: typeof older) => void;
+    function Host() {
+      const [event, set] = useState(older);
+      replace = set;
+      return (
+        <>
+          <button
+            type='button'
+            ref={(el) => {
+              if (event === appended) el?.focus();
+            }}
+          >
+            Outside
+          </button>
+          <EventsView.UI
+            items={[event]}
+            renderItem={(event) => <a href={`#${event.key}`}>{event.key}</a>}
+          />
+        </>
+      );
+    }
+    using res = await TestReact.render(<Host />);
+    const { root } = openHistory(res.container, 1);
+    const link = () => within(root).getByRole('link');
+    act(() => link().focus());
+    expect(ordinal(root)).to.eql(number.format(1));
+    act(() => replace(newer));
+    expect(document.activeElement).to.equal(root);
+    expect(current(root)).to.eql(null);
+    expect(keydown(root, 'Enter').defaultPrevented).to.be.true;
+    expect(document.activeElement).to.equal(root);
+    act(() => link().focus());
+    act(() => replace(appended));
+    const outside = within(res.container).getByRole('button', { name: 'Outside' });
+    expect(document.activeElement).to.equal(outside);
   });
 
   it('replace a snapshot or lose a unique key → do not restore the retired selection', async () => {
@@ -323,25 +346,20 @@ describe('EventsView history', () => {
       { updated: [older, { ...newer, key: ' ' }], getOccurrenceKey, firstOrdinal: 1 },
     ];
     for (const { updated, getOccurrenceKey, firstOrdinal } of cases) {
-      let replace!: (next: readonly typeof older[]) => void;
-      const Host = () => {
-        const [snapshot, set] = useState<readonly typeof older[]>(items);
-        replace = set;
-        return <EventsView.UI items={snapshot} getOccurrenceKey={getOccurrenceKey} />;
-      };
+      const { Host, replace } = changingItems(EventsView.UI, { items, getOccurrenceKey });
       using res = await TestReact.render(<Host />);
       const { root } = openHistory(res.container);
       act(() => root.focus());
       keydown(root, 'ArrowDown');
       expect(ordinal(root)).to.eql(number.format(2));
-      act(() => replace(updated));
+      await replace(updated);
       expect(current(root)).to.eql(null);
       if (firstOrdinal !== undefined) {
         keydown(root, 'ArrowDown');
         expect(ordinal(root)).to.eql(number.format(firstOrdinal));
         keydown(root, 'Escape');
       }
-      act(() => replace(items));
+      await replace(items);
       expect(current(root)).to.eql(null);
       expect(document.activeElement === root).to.eql(true);
     }
@@ -349,7 +367,6 @@ describe('EventsView history', () => {
 
   it('render a kind or scalar → both latest and history delegate hints to the cell', async () => {
     const items = [older];
-    const disclosure = { expanded: true, onToggle: () => {} };
     for (const value of [undefined, 'Rendered label', 0] as const) {
       const rendered: typeof older[] = [];
       const renderItem = value === undefined ? undefined : (event: typeof older) => {
@@ -357,7 +374,7 @@ describe('EventsView history', () => {
         return value;
       };
       using res = await TestReact.render(
-        <EventsView.UI {...{ items, disclosure, renderItem }} mono />,
+        <EventsView.UI items={items} disclosure={openDisclosure} renderItem={renderItem} mono />,
         { strict: false },
       );
       const cells = eventValueCells(res.container);
@@ -386,11 +403,7 @@ describe('EventsView history', () => {
   it('render an empty result → do not substitute the event kind', async () => {
     for (const value of ['', null, undefined] as const) {
       using res = await TestReact.render(
-        <EventsView.UI
-          items={[older]}
-          disclosure={{ expanded: true, onToggle: () => {} }}
-          renderItem={() => value}
-        />,
+        <EventsView.UI items={[older]} disclosure={openDisclosure} renderItem={() => value} />,
       );
       const cells = eventValueCells(res.container);
       expect(cells.map((cell) => cell.textContent)).to.eql(['', '']);
@@ -422,7 +435,7 @@ describe('EventsView history', () => {
     const descendant = within(panel).getByRole('button', { name: 'older' });
     act(() => descendant.focus());
     expect(ordinal(root)).to.eql(number.format(1));
-    expect(keydown(descendant, 'ArrowDown')).to.eql(false);
+    expect(keydown(descendant, 'ArrowDown').defaultPrevented).to.be.false;
     expect(current(root)?.contains(descendant)).to.be.true;
     expect(document.activeElement).to.equal(descendant);
     act(() => expand(false));

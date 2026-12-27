@@ -1,6 +1,7 @@
 /**
  * @module
- * A readout for displaying status and inspecting events.
+ * Inspect the latest event and browse history. `tail` limits what you see, not what
+ * the host retains or what Copy all writes.
  */
 import type { t } from './common.ts';
 import { EventsView as UI } from './ui.tsx';
