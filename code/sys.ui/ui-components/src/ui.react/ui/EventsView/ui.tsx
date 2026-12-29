@@ -52,7 +52,7 @@ function toRows<E extends t.EventWithKind>(
   const { items, renderItem, labels, theme, tail } = props;
   const latest = items.at(-1);
   const copy = onCopy && {
-    'aria-label': 'Copy all events',
+    label: 'Copy all events',
     onCopy: () => onCopy({ scope: 'all', items: items.slice() }),
   };
 

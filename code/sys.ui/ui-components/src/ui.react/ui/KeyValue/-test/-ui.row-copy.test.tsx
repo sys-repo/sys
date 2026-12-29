@@ -42,7 +42,7 @@ describe('KeyValue row layout and Copy', () => {
         k: 'Document',
         v: 'Sample document',
         href: url,
-        copy: { 'aria-label': label, onCopy },
+        copy: { label, onCopy },
       }];
       using view = await TestReact.render(
         <KeyValue.UI
@@ -103,7 +103,7 @@ describe('KeyValue row layout and Copy', () => {
     const v = <input aria-label='Draft' onPointerDown={() => draftPresses++} />;
     const items: t.KeyValue.Item[] = [
       { ...row('draft'), userSelect: 'text', v },
-      { ...row('sample'), copy: { 'aria-label': 'Copy sample', onCopy: noWrite } },
+      { ...row('sample'), copy: { label: 'Copy sample', onCopy: noWrite } },
     ];
     using view = await TestReact.render(
       <div onPointerDown={(e) => hostPresses.push(e.target)}>
@@ -162,7 +162,7 @@ describe('KeyValue row layout and Copy', () => {
     function Editor() {
       const [show, setShow] = useState(false);
       setCopy = setShow;
-      const copy = show ? { 'aria-label': 'Copy draft', onCopy: noWrite } : undefined;
+      const copy = show ? { label: 'Copy draft', onCopy: noWrite } : undefined;
       const v = <input aria-label='Draft' defaultValue='original' />;
       return <KeyValue.UI items={[{ id: 'editor', k: 'Editor', v, copy }]} />;
     }
@@ -191,7 +191,7 @@ describe('KeyValue row layout and Copy', () => {
       writes++;
       return Promise.resolve();
     }
-    const items = [{ k: 'Reference', copy: { 'aria-label': 'Copy reference', onCopy } }];
+    const items = [{ k: 'Reference', copy: { label: 'Copy reference', onCopy } }];
     using on = await TestReact.render(<KeyValue.UI items={items} />);
     using off = await TestReact.render(<KeyValue.UI items={items} enabled={false} />);
     const available = within(on.container).getByRole<HTMLElement>('button');
@@ -205,10 +205,10 @@ describe('KeyValue row layout and Copy', () => {
 
   it('only the row with a host-supplied status reports a copy outcome', async () => {
     const items: t.KeyValue.Item.Row[] = [
-      { k: 'Plain', copy: { 'aria-label': 'Copy plain', onCopy: noWrite } },
+      { k: 'Plain', copy: { label: 'Copy plain', onCopy: noWrite } },
       {
         k: 'Confirmed',
-        copy: { 'aria-label': 'Copy result', onCopy: noWrite, status: { kind: 'copied', id: 1 } },
+        copy: { label: 'Copy result', onCopy: noWrite, status: { kind: 'copied', id: 1 } },
       },
     ];
     using view = await TestReact.render(<KeyValue.UI items={items} />);

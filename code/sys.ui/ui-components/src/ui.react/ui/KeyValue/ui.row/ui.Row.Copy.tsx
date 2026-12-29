@@ -46,7 +46,9 @@ export function RowCopy({ copy, enabled, theme, size = D.size }: Props) {
     <div className={styles.anchor.class}>
       <div className={styles.gutter.class} {...{ [DataAttr.copySlot]: settled ? 'settled' : '' }}>
         <Buttons.Copy.UI
-          {...copy}
+          aria-label={copy.label}
+          onCopy={copy.onCopy}
+          status={copy.status}
           tabIndex={-1}
           enabled={enabled}
           theme={theme}

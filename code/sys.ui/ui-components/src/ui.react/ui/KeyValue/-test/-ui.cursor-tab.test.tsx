@@ -152,7 +152,7 @@ describe('KeyValue.UI: Tab from the browsed row', () => {
         <KeyValue.UI items={nested} />
       </>
     );
-    const copy = { 'aria-label': 'Copy', onCopy: () => Promise.resolve() };
+    const copy = { label: 'Copy', onCopy: () => Promise.resolve() };
     const items: t.KeyValue.Item[] = [
       { id: 'label', k: <button type='button'>Label</button>, v: skip, copy },
       { kind: 'group', id: 'group', items: [row('plain'), row('here')] },

@@ -33,7 +33,7 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
       ? toOccurrenceId(getOccurrenceKey(event))
       : `position:${props.revision}:${ordinal}`;
     const copy = onCopy && {
-      'aria-label': `Copy event #${number}`,
+      label: `Copy event #${number}`,
       onCopy: () => onCopy({ scope: 'event', event }),
     };
     return {

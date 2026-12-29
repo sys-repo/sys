@@ -182,7 +182,7 @@ describe('KeyValue.UI: arrows from focused controls', () => {
         <KeyValue.UI items={inner} cursor={{ ...cursor, enabled: false }} />
       </>
     );
-    const copy = { 'aria-label': 'Copy', onCopy: () => Promise.resolve() };
+    const copy = { label: 'Copy', onCopy: () => Promise.resolve() };
     const items: t.KeyValue.Item[] = [
       { ...row('outer'), copy, v },
       {

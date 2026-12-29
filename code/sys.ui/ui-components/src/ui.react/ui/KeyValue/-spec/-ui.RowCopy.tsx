@@ -113,7 +113,7 @@ function useSampleCopy(
 ): t.KeyValue.Item.Copy {
   const name = `${label} · ${Str.capitalize(item)}`;
   const { activate, status } = Buttons.Copy.useAction(() => write(name, text));
-  return { 'aria-label': `Copy ${item}`, onCopy: activate, status };
+  return { label: `Copy ${item}`, onCopy: activate, status };
 }
 
 type FooterProps = Props & {

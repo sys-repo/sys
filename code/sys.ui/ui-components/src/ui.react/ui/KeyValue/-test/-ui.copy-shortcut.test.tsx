@@ -23,7 +23,7 @@ function copyRow(
   onCopy: t.CopyButton.OnCopy,
   status?: t.CopyButton.Status,
 ): t.KeyValue.Item.Row {
-  return { ...row(id), copy: { 'aria-label': `Copy ${id}`, onCopy, status } };
+  return { ...row(id), copy: { label: `Copy ${id}`, onCopy, status } };
 }
 
 describe('KeyValue Copy shortcut', () => {

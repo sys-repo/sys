@@ -58,7 +58,8 @@ the same update as `onChange` to return focus to the table. A later update moves
 
 ## Copy a row
 
-You choose what Copy writes. Here the link shows a short ID, but Copy writes the full URL.
+Use `copy.label` to give the icon button an accessible name that describes what it copies. Here the
+link shows a short ID, but Copy writes the full URL.
 
 ```tsx
 import { useState } from 'react';
@@ -74,7 +75,7 @@ function DocumentRow({ shortId, url }: { shortId: string; url: string }) {
     k: 'Document',
     v: shortId,
     href: url,
-    copy: { 'aria-label': 'Copy document URL', onCopy: activate, status },
+    copy: { label: 'Copy document URL', onCopy: activate, status },
   };
   return (
     <div style={{ paddingInlineEnd: 20 }}>

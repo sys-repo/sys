@@ -50,7 +50,8 @@ export declare namespace KeyValue {
 
     /** A caller-owned Copy action, independent of the displayed value. */
     export type Copy = {
-      readonly 'aria-label': string;
+      /** Accessible name describing what this action copies. */
+      readonly label: string;
       /** Perform the write. Plain actions handle their own failures. */
       readonly onCopy: t.CopyButton.OnCopy;
       /** Optional feedback from a stable `Buttons.Copy.useAction` owner. */
