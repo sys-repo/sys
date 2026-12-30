@@ -26,6 +26,7 @@ const defaults: Storage = {
   sample: 'basic',
   values: { ...SAMPLE.defaultValues },
 };
+const samples = ['basic', 'mixed', 'grouped'] as const satisfies readonly SampleKind[];
 
 /**
  * Debug component props.
@@ -149,24 +150,26 @@ export const Debug: React.FC<DebugProps> = (props) => {
         onClick={() => Signal.toggle(p.reorder)}
       />
       <CursorDebug.ToggleButton enabled={p.cursor.enabled} model={p.cursor.model} />
-      {p.cursor.enabled.value && (
-        <>
-          <CursorDebug.ArrivalButton arrival={p.cursor.arrival} />
-          <CursorDebug.Help
-            theme={theme.name}
-            items={Switches.toItems(v.items)}
-            current={v.cursor.model.current}
-            reorder={v.enabled && v.reorder}
-            extraSteps={extraSteps}
-          />
-        </>
-      )}
+      {v.cursor.enabled && <CursorDebug.ArrivalButton arrival={p.cursor.arrival} />}
 
       <hr />
       <div className={Styles.title.class}>Samples</div>
-      <Dev.Button block label={() => `sample: basic`} onClick={() => selectSample('basic')} />
-      <Dev.Button block label={() => `sample: mixed`} onClick={() => selectSample('mixed')} />
-      <Dev.Button block label={() => `sample: grouped`} onClick={() => selectSample('grouped')} />
+      <Dev.List
+        theme={theme.name}
+        columns={1}
+        style={{ marginBottom: v.cursor.enabled ? 16 : 0 }}
+        selected={v.sample ?? defaults.sample}
+        items={samples.map((id) => ({ id, label: id, onActivate: () => selectSample(id) }))}
+      />
+      {v.cursor.enabled && (
+        <CursorDebug.Help
+          theme={theme.name}
+          items={Switches.toItems(v.items)}
+          current={v.cursor.model.current}
+          reorder={v.enabled && v.reorder}
+          extraSteps={extraSteps}
+        />
+      )}
 
       <hr />
       <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
