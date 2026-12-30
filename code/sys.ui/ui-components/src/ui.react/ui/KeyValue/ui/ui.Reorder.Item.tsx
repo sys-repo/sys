@@ -3,7 +3,11 @@ import { DataAttr, Reorder as ReorderBase, useDragControls } from '../common.ts'
 import { toRowGestureTarget } from '../m.Cursor/u/u.dom.ts';
 
 type DragControls = ReturnType<typeof useDragControls>;
-export type ReorderPress = { readonly controls: DragControls; readonly cancel: () => void };
+export type ReorderPress = {
+  readonly controls: DragControls;
+  readonly cancel: () => void;
+  readonly pointerId: number;
+};
 
 type ItemProps = React.ComponentProps<typeof ReorderBase.Item<string, 'div'>> & {
   press: React.RefObject<ReorderPress | undefined>;
@@ -60,7 +64,7 @@ function startPress(event: React.PointerEvent, press: ItemProps['press'], contro
   const { pointerId } = event;
   const win = event.currentTarget.ownerDocument.defaultView;
   if (!win) return;
-  press.current = { controls, cancel };
+  press.current = { controls, cancel, pointerId };
   controls.start(event);
   // Observe after Motion queues movement or handles a normal release, even outside the table.
   win.addEventListener('pointermove', move, true);

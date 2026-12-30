@@ -136,7 +136,9 @@ its row. From a nested row, press Esc until the top-level group is current.
 
 Each native key repeat proposes at most one step from the order you’ve rendered. If you leave that
 order unchanged, the next repeat requests the same move. A hold never transfers to another item.
-Keyboard moves make no cursor request. Only pointer drags call `onStart` and `onEnd`.
+Keyboard moves make no cursor request. Only pointer drags call `onStart` and `onEnd`. Once a drag
+starts, releasing the pointer won’t activate the row or toggle its switch, even if you drag it back
+to its original position.
 
 Give every top-level item a unique, stable reorder ID. It defaults to `item.id`. Use
 `reorder.getItemId` to supply a different ID that follows the item, not its array index. Keyboard

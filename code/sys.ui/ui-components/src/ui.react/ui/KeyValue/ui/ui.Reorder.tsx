@@ -1,6 +1,7 @@
 import React from 'react';
 import { Reorder as ReorderBase, type t } from '../common.ts';
 import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
+import { toRowGestureTarget } from '../m.Cursor/u/u.dom.ts';
 import { toNavigationRootProps } from '../m.Cursor/u/u.navigation.ts';
 import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
 import { type ReorderModel, sameIds, toReorderChange, toReorderedItems } from '../u/mod.ts';
@@ -44,6 +45,10 @@ export const ReorderList: React.FC<P> = (props) => {
   const { dataComponent, layout, model, onChange, onEnd, onStart, renderItem } = props;
   const startIdsRef = React.useRef<ItemIds | undefined>(undefined);
   const currentIdsRef = React.useRef<ItemIds | undefined>(undefined);
+  const dragPointerId = React.useRef<number | undefined>(undefined);
+  const { cursorKeydown, cursorRootRef, movableItem } = props;
+  const keyboard = useKeyboardReorder(model, movableItem, onChange);
+  const { roots, press, onPress, pointerBusy } = useReorderPress(cursorRootRef, keyboard.release);
 
   const itemRef = (id: ItemId, ids: ItemIds): t.KeyValue.Reorder.ItemRef | undefined => {
     const index = ids.indexOf(id);
@@ -53,6 +58,8 @@ export const ReorderList: React.FC<P> = (props) => {
   };
 
   const onDragStart = (id: ItemId) => {
+    // A click can precede onDragEnd, or even pointerup when another mouse button is held.
+    dragPointerId.current = press.current?.pointerId;
     startIdsRef.current = [...model.ids];
     currentIdsRef.current = [...model.ids];
     const active = itemRef(id, model.ids);
@@ -82,9 +89,17 @@ export const ReorderList: React.FC<P> = (props) => {
     onChange({ next: change.next });
   };
 
-  const { cursorKeydown, cursorRootRef, movableItem } = props;
-  const keyboard = useKeyboardReorder(model, movableItem, onChange);
-  const { roots, press, onPress, pointerBusy } = useReorderPress(cursorRootRef, keyboard.release);
+  const onClickCapture: React.MouseEventHandler<HTMLDivElement> = (event) => {
+    const pointerId = dragPointerId.current;
+    if (pointerId === undefined || event.detail === 0) return;
+    const native = event.nativeEvent;
+    if ('pointerId' in native && native.pointerId !== pointerId) return;
+    if (!toRowGestureTarget(event)) return;
+    dragPointerId.current = undefined;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const onKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
     if (!pointerBusy() && keyboard.move(event)) return;
     cursorKeydown?.(event);
@@ -112,6 +127,7 @@ export const ReorderList: React.FC<P> = (props) => {
         press={press}
         onPress={onPress}
         {...shell}
+        onClickCapture={onClickCapture}
         onDragStart={() => onDragStart(id)}
         onDragEnd={() => onDragEnd(id)}
       >
@@ -130,6 +146,10 @@ export const ReorderList: React.FC<P> = (props) => {
       className={props.className}
       data-component={dataComponent}
       {...navigationProps}
+      onPointerDownCapture={() => {
+        // A drag may produce no click. Don’t suppress the next press instead.
+        if (!press.current) dragPointerId.current = undefined;
+      }}
       onKeyUpCapture={keyboard.onKeyUp}
       onBlur={keyboard.release}
       onCompositionStartCapture={keyboard.release}
