@@ -19,6 +19,7 @@ export type HandlerArgs = {
   readonly items: t.KeyValue.Item[];
   readonly cursor?: t.KeyValue.Cursor.Props;
   readonly enabled: boolean;
+  readonly hasLocalCurrent: boolean;
   readonly currentCopy: CurrentCopy;
   readonly prepareHandoff: (request: Handoff) => void;
   readonly onTab: Handler;
@@ -46,13 +47,15 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
 
   return (event) => {
     const model = cursor.model ?? {};
+    // A shared cursor can retain another table's path without giving this root a position.
+    const current = args.hasLocalCurrent ? model.current : undefined;
     const { currentTarget: root, target, key } = event;
     if (key === 'Tab') {
-      if (canHandoff && model.current) onTab(event);
+      if (canHandoff && current) onTab(event);
       return;
     }
     if (key === 'Escape') {
-      if (!model.current || event.defaultPrevented || event.nativeEvent.isComposing) return;
+      if (!current || event.defaultPrevented || event.nativeEvent.isComposing) return;
       if (Keyboard.Is.modified(Keyboard.modifiers(event))) return;
       if (target !== root) {
         if (!canHandoff || event.repeat || hasNativeEscape(event)) return;
@@ -73,10 +76,10 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
     }
 
     let intent = toNavigationIntent(event, cursor.navigation);
-    if (!intent) return;
+    if (!intent || (model.current && !isRowTarget(model.current))) return;
 
     if (target !== root) {
-      if (!canHandoff || (model.current && !isRowTarget(model.current))) return;
+      if (!canHandoff) return;
       const path = focusedContent(root, target)?.getAttribute(DataAttr.cursorPath);
       if (!path) return;
       const origin = findItem(items, decodeCursorTarget(path))?.target;
@@ -95,7 +98,7 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
       return;
     }
 
-    if (!model.current) {
+    if (!current) {
       if (cursor.entry === false || !isCursorRootFocused(root)) return;
 
       const { name } = intent.command;
@@ -106,12 +109,12 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
 
     const paging = key === 'PageUp' || key === 'PageDown';
     if (paging) {
-      if (!model.current || !ownsRootShortcut(event)) return;
-      const path = Obj.Path.slice(model.current.path, 0, -1);
+      if (!current || !ownsRootShortcut(event)) return;
+      const path = Obj.Path.slice(current.path, 0, -1);
       if (!hasPageBlocks(itemsAtScope(items, path))) return;
     }
-    const change = toNavigationChange({ model, items, intent });
-    if (change || (model.current && !paging)) event.preventDefault();
+    const change = toNavigationChange({ model, items, intent, origin: current });
+    if (change || (current && !paging)) event.preventDefault();
     if (change) cursor.onChange?.(change);
   };
 }

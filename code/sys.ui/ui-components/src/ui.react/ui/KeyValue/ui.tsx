@@ -49,6 +49,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
   const currentCopy = React.useRef<t.CopyButton.Action['activate'] | null>(null);
   const cursorKeydown = toCursorKeyHandler({
     currentCopy,
+    hasLocalCurrent,
     items,
     cursor,
     enabled,

@@ -348,12 +348,8 @@ export declare namespace KeyValue {
     export type EntryInput = EntryMode | 'option-enter' | 'focus';
 
     /**
-     * Keyboard navigation (default) or `false` to disable it. With entry enabled and no current
-     * item, Enter or ↓ requests the first navigable item and ↑ the last (`cursor:navigation`).
-     * PageUp/PageDown navigate blocks separated by standalone horizontal rules.
-     * While browsing, Tab starts at the current item or the next stop; Shift+Tab looks before it.
-     * On a control, unclaimed Esc can return to the current item and plain ↑/↓ on simple actions
-     * can resume browsing at a sibling. Controls keep their own keys.
+     * Keyboard navigation (default), or `false` to disable it. An item is current only where
+     * its path resolves. Esc leaves the host cursor unchanged if this table has no current item.
      */
     export type Navigation = false | NavigationMode;
 
@@ -391,8 +387,9 @@ export declare namespace KeyValue {
     };
 
     /**
-     * `previous` is the host model, even when an arrow starts from a different focused item.
-     * In that case `command` uses `cursor:set` so replaying it from `previous` yields `next`.
+     * `previous` is the host model. `Cursor.cmd(previous, items, command)` yields `next` with
+     * the same `items`. If the starting target differs from `previous.current`, the command
+     * is `cursor:set`.
      */
     export type NavigationChange = {
       readonly reason: 'cursor:navigation';

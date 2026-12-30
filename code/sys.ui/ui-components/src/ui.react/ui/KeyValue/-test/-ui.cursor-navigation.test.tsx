@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   act,
   afterEach,
@@ -30,7 +31,7 @@ describe('KeyValue.UI: cursor navigation', () => {
   DomMock.init({ beforeEach, afterEach });
 
   for (const mode of ['static', 'reorder'] as const) {
-    it(`${mode}: keeps the root outline when the current row belongs to another table`, async () => {
+    it(`${mode}: shared cursor → keep root focus and leave another table’s row alone`, async () => {
       const changes: t.KeyValue.Cursor.Change[] = [];
       const cursor: t.KeyValue.Cursor.Props = {
         model: { current: target('status') },
@@ -55,8 +56,16 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(document.activeElement).to.equal(first);
       expect(first.querySelector(currentSelector)).to.equal(null);
       expect(settledOutlineColor(first)).to.be.ok.and.not.equal('transparent');
+      for (const shiftKey of [false, true]) {
+        expect(keydown(first, 'Tab', { shiftKey }).defaultPrevented).to.be.false;
+      }
+      expect(keydown(first, 'Escape').defaultPrevented).to.be.false;
+      expect(changes).to.be.empty;
+      expect(document.activeElement).to.equal(first);
 
+      // The host declines focus entry. Escape still has no local row to resume.
       act(() => action.focus());
+      expect(keydown(action, 'Escape').defaultPrevented).to.be.false;
       expect(document.activeElement).to.equal(action);
       expect(settledOutlineColor(action, '--sys-button-focus-rest')).to.be.ok.and.not.equal(
         'transparent',
@@ -104,6 +113,77 @@ describe('KeyValue.UI: cursor navigation', () => {
       expect(change.next.current).to.eql(target('bravo'));
     });
   }
+
+  it('shared nested cursor → enter locally only when the host adopts the request', async () => {
+    const items = [row('first'), row('last')];
+    const group: t.KeyValue.Item.Group = { kind: 'group', id: 'g', items: [row('child')] };
+    const previous = { current: target('g', 'child') };
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    let adopt = false;
+    function Host() {
+      const [model, setModel] = useState<t.KeyValue.Cursor.Model>(previous);
+      const cursor: t.KeyValue.Cursor.Props = {
+        model,
+        onChange(e) {
+          changes.push(e);
+          if (adopt) setModel(e.next);
+        },
+      };
+      return (
+        <>
+          <KeyValue.UI items={items} cursor={cursor} />
+          <KeyValue.UI items={[group]} cursor={cursor} />
+        </>
+      );
+    }
+    using view = await TestReact.render(<Host />);
+    const first = focusRoot(view.container);
+    const second = first.nextElementSibling as HTMLElement;
+    const remembered = currentBoundary(second);
+    expect(keydown(first, 'Escape').defaultPrevented).to.be.false;
+    expect(keydown(first, 'Home').defaultPrevented).to.be.false;
+    expect(changes).to.be.empty;
+    for (const key of ['Enter', 'ArrowDown', 'ArrowUp']) {
+      expect(keydown(first, key).defaultPrevented, key).to.be.true;
+      expect(changes, key).to.have.length(1);
+      const change = navigationChange(changes.shift());
+      expect(change.previous).to.equal(previous);
+      expect(change.next.current).to.eql(target(key === 'ArrowUp' ? 'last' : 'first'));
+      expect(change.command.name).to.equal('cursor:set');
+      expect(KeyValue.Cursor.cmd(previous, items, change.command)).to.eql(change.next);
+      expect(currentBoundary(second)).to.equal(remembered);
+      expect(first.querySelector(currentSelector)).to.equal(null);
+      expect(document.activeElement).to.equal(first);
+    }
+
+    adopt = true;
+    keydown(first, 'ArrowUp');
+    expect(currentBoundary(first).textContent).to.include('last');
+    expect(second.querySelector(currentSelector)).to.equal(null);
+    keydown(first, 'ArrowUp');
+    expect(currentBoundary(first).textContent).to.include('first');
+  });
+
+  it('unresolved cursor → no entry when disabled, unaddressable or given a saved cell', async () => {
+    const changes: t.KeyValue.Cursor.Change[] = [];
+    const onChange = (e: t.KeyValue.Cursor.Change) => changes.push(e);
+    const cursor = { model: { current: target('other', 'child') }, onChange };
+    const cell = { current: { path: ['first'], part: 'key' } };
+    const items = [row('first')];
+    const cases: t.KeyValue.Props[] = [
+      { items, cursor: { ...cursor, entry: false } },
+      { items: [{ k: 'No ID' }], cursor },
+      { items, cursor: { model: cell, onChange } },
+    ];
+    for (const props of cases) {
+      using view = await TestReact.render(<KeyValue.UI {...props} />);
+      const root = focusRoot(view.container);
+      for (const key of ['Enter', 'ArrowDown', 'ArrowUp']) {
+        expect(keydown(root, key).defaultPrevented, key).to.be.false;
+      }
+      expect(changes).to.be.empty;
+    }
+  });
 
   it('empty cursor → consumes only entry keys on a focused root with a target', async () => {
     const changes: t.KeyValue.Cursor.Change[] = [];
@@ -408,6 +488,52 @@ describe('KeyValue.UI: cursor navigation', () => {
     expect(keydown(button, 'Escape').defaultPrevented).to.be.true;
     expect(document.activeElement).to.equal(cursorRoot(root));
     expect(changes.map((e) => e.next.current)).to.eql([target('bravo')]);
+  });
+
+  it('host moves focus A → B → C → B → A: Escape resumes only the nearest table', async () => {
+    const C = controlledCursor({
+      items: [{ id: 'first', k: <button type='button'>Inspect</button> }, row('last')],
+    });
+    const B = controlledCursor({
+      items: [row('first'), { id: 'last', k: <button type='button'>C</button>, v: <C.Table /> }],
+    });
+    const A = controlledCursor({
+      items: [{ id: 'first', k: <button type='button'>B</button>, v: <B.Table /> }, row('last')],
+    });
+    using view = await TestReact.render(<A.Table />);
+    const a = focusRoot(view.container);
+    const b = cursorRoot(a);
+    const c = cursorRoot(b);
+    const press = (key: string) => keydown(document.activeElement!, key);
+
+    // Supply focus explicitly: entering a separate table is not entering a group.
+    press('Enter');
+    act(() => b.focus());
+    expect(B.changes).to.be.empty;
+    press('ArrowUp');
+    act(() => c.focus());
+    expect(C.changes).to.be.empty;
+    press('ArrowDown');
+
+    // The host returns to a control. Escape must resume only its nearest table.
+    const resume = (name: string, root: HTMLElement) => {
+      const control = within(root).getByRole('button', { name });
+      expect(currentBoundary(root).contains(control)).to.be.true;
+      act(() => control.focus());
+      expect(press('Escape').defaultPrevented).to.be.true;
+      expect(document.activeElement).to.equal(root);
+    };
+    resume('Inspect', c);
+    press('ArrowDown');
+    resume('C', b);
+    press('ArrowUp');
+    resume('B', a);
+    press('ArrowDown');
+
+    const moves = ({ changes }: typeof A) => changes.map((e) => navigationChange(e).next.current);
+    expect(moves(A)).to.eql([target('first'), target('last')]);
+    expect(moves(B)).to.eql([target('last'), target('first')]);
+    expect(moves(C)).to.eql([target('first'), target('last')]);
   });
 
   it('Enter descends through groups → Escape exits one scope at a time', async () => {

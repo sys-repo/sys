@@ -157,10 +157,12 @@ export function toNavigationChange(args: {
   readonly model: t.KeyValue.Cursor.Model;
   readonly items: t.KeyValue.Item[];
   readonly intent: NavigationIntent;
-  readonly origin?: t.KeyValue.Cursor.Target;
+  /** Local starting row, or undefined for entry even when the host remembers another table. */
+  readonly origin: t.KeyValue.Cursor.Target | undefined;
 }): t.KeyValue.Cursor.NavigationChange | undefined {
   const { model: previous, origin, intent } = args;
-  const from = origin && !Cursor.eql(previous.current, origin) ? { current: origin } : previous;
+  const same = origin === previous.current || Cursor.eql(previous.current, origin);
+  const from = same ? previous : { current: origin };
   const next = Cursor.cmd(from, args.items, intent.command);
   if (from === next || Cursor.eql(from.current, next.current)) return undefined;
   return {

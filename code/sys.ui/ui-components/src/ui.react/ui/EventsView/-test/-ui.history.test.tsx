@@ -16,6 +16,7 @@ import {
   appended,
   changingItems,
   current,
+  cursorRoot,
   history,
   newer,
   number,
@@ -65,6 +66,69 @@ describe('EventsView history', () => {
     expect(keydown(reopened.root, 'ArrowLeft').defaultPrevented).to.be.true;
     expect(panel.hidden).to.eql(true);
     expect(document.activeElement).to.equal(count);
+  });
+
+  it('nested history → Left returns one level, eviction returns to the surviving table', async () => {
+    const details = (
+      <EventsView.UI items={[appended]} renderItem={(e) => <a href='#info'>{e.kind}</a>} />
+    );
+    const { Host, replace } = changingItems(EventsView.UI, {
+      items: [older, newer],
+      getOccurrenceKey: (event) => event.key,
+      copy: () => Promise.resolve(),
+      renderItem: (event) => event === older ? details : event.kind,
+    });
+    using res = await TestReact.render(<Host />);
+    const view = within(res.container);
+    const count = view.getByRole('button', { name: number.format(2) });
+    const summary = count.closest<HTMLElement>(cursorRoot)!;
+    act(() => count.focus());
+    keydown(count, 'ArrowRight');
+    expect(document.activeElement).to.equal(count);
+    const panel = view.getByRole('region', { name: 'Event history' });
+    const parent = panel.querySelector<HTMLElement>(cursorRoot)!;
+    act(() => parent.focus());
+    expect(current(parent)).to.equal(null);
+    keydown(parent, 'ArrowUp');
+    const row = current(parent)!;
+    const trigger = within(parent).getByRole('button', { name: number.format(1) });
+    expect(row.contains(trigger)).to.be.true;
+
+    const enterChild = () => {
+      act(() => trigger.focus());
+      keydown(trigger, 'ArrowRight');
+      expect(document.activeElement).to.equal(trigger);
+      const { root } = history(parent);
+      act(() => root.focus());
+      expect(current(root)).to.equal(null);
+      keydown(root, 'Enter');
+      expect(current(root)?.textContent).to.include(appended.kind);
+      expect(current(parent)).to.equal(row);
+      expect(current(summary)?.contains(count)).to.be.true;
+      return root;
+    };
+
+    const child = enterChild();
+    const link = within(child).getByRole('link');
+    act(() => link.focus());
+    expect(keydown(link, 'ArrowLeft').defaultPrevented).to.be.false;
+    expect(document.activeElement).to.equal(link);
+    keydown(link, 'Escape');
+    expect(document.activeElement).to.equal(child);
+    keydown(child, 'ArrowLeft');
+    expect(document.activeElement).to.equal(trigger);
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+    expect(panel.hidden).to.be.false;
+    expect(current(parent)).to.equal(row);
+
+    enterChild();
+    await replace([newer]);
+    expect(document.activeElement).to.equal(parent);
+    expect(current(parent)).to.equal(null);
+    keydown(parent, 'ArrowLeft');
+    expect(panel.hidden).to.be.true;
+    expect(document.activeElement).to.equal(count);
+    expect(current(summary)?.contains(count)).to.be.true;
   });
 
   it('Left closes history in a shadow root → return focus to the count', async () => {

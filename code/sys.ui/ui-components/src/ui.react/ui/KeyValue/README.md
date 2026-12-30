@@ -7,13 +7,14 @@ value (`v`).
 
 **The cursor says where I am. Focus says what I’m operating.**
 
-With a [controlled cursor](#controlling-the-cursor), Tab to a link. Its row becomes current, but
-focus stays on the link. Enter follows the link. Esc lets you browse the row without opening it.
+Tab to a link and Enter follows it. If the link’s item is current, Esc can return to browsing
+without opening it. The [host decides what becomes current](#controlling-the-cursor).
 
 ### While browsing
 
-The table itself has focus. With no current item, ↓ or Enter starts at the first navigable item; ↑
-starts at the last. With a current item:
+The table itself has focus. With entry enabled and no current item in this table, ↓ or Enter
+requests the first navigable item at the top level; ↑ requests the last. Esc leaves the cursor
+unchanged. With a current item:
 
 - **↑/↓** move between siblings. **Home/End** or **Command + ↑/↓** (Ctrl elsewhere) jump to the
   first or last sibling.
@@ -44,17 +45,21 @@ handles Space, a counter uses ↑/↓ to change its value, and a popup can use E
 
 ### Controlling the cursor
 
-Pass a [cursor](./t.ts) with `model` and `onChange`. Accept a move by setting `model` to `e.next`.
-Give each navigable item and enclosing group a stable, nonblank ID unique among siblings. Titles and
-standalone dividers with IDs participate too.
+Pass a [cursor](./t.ts) with `model` and `onChange`. Accept a request by setting `model` to
+`e.next`. Give each navigable item and enclosing group a stable, nonblank ID unique among siblings.
+Titles and standalone dividers with IDs participate too.
+
+A shared cursor remembers one path. Each table resolves that path against its own items, so a path
+that exists in both tables can be current in both. Use separate models to remember a different
+position in each table.
 
 With entry and keyboard navigation enabled, focusing a control in another item requests that item
 (`reason: 'cursor:entry'`, `entry: 'focus'`). Moving between controls in the current item makes no
 new request. In a custom control, call `preventDefault()` in `onKeyDown` for keys it handles.
 
-An arrow from a control starts at its own item. If that differs from `model.current`, the change
-keeps your model as `previous` and uses `cursor:set` so you can replay the move. Accept `e.next` in
-the same update as `onChange` to return focus to the table. A later update moves only the cursor.
+When a control yields an arrow, the move starts from its item, even if that item isn’t current.
+Accept `e.next` in the same update as `onChange` to return focus to the table. A later update moves
+only the cursor.
 
 ## Copy a row
 
