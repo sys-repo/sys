@@ -31,8 +31,6 @@ keyvalue-keyboard-reorder.plan.md
 - [ ] test(ui): prove keyboard reorder across Switches and InfoPanel
 
 
-
-
 @sys.ui-components
 event-view.plan.md
 - [x] e139fc230 chore(ui-components): scaffold EventView with the @sys/tmpl UI template
@@ -68,11 +66,19 @@ event-view.plan.md
 - [x] c7b35be02 feat(ui-components): mark omitted older EventsView rows
 - [x] aded3a236 feat(ui-components): open and close EventsView history with arrow keys
 - [x] 067d8fba6 feat(ui-components): show overflow hints on plain KeyValue text
-- [ ] feat(ui-components): let Left close focused EventsView history regardless of row selection
-- [ ] feat(KeyValue): offer an opt-in Copy action on a row
-- [ ] feat(ui-components): offer host-owned Copy all for supplied EventsView events
-- [ ] feat(passkey): use EventsView in the Action callbacks readout
-- [ ] test(ui-components): prove entry and one-level return across composed KeyValue roots
+- [x] 81a50f4a7 feat(ui-components): let Left close focused EventsView history regardless of row selection
+- [x] 3eda097b2 fix(ui-components): distinguish focused and remembered KeyValue rows with color
+- [x] 924068528 refactor(ui-components)!: remove EventsView list mode
+- [x] 43bc90290 feat(eventsview): divide adjacent history rows
+- [x] [keyvalue-row-copy.plan.md](./keyvalue-row-copy.plan.md)
+- [x] 22783a2da feat(eventsview): copy all supplied events or one history occurrence
+- [x] d2016790a refactor(KeyValue)!: rename row Copy aria-label to label
+- [x] 5f3472770 refactor(KeyValue)!: own confirmed row Copy actions and migrate EventsView
+- [x] 08df8d53a feat(KeyValue.Switches): use a root onToggle unless the row supplies its own
+- [x] 1dd9b2706 fix(KeyValue): suppress row activation after a reorder drag
+- [x] 4c66aa9e5 refactor(KeyValue.Switches): use Dev.List for sample selection
+- [x] 15e56639a feat(passkey): use EventsView in the Action callbacks readout
+- [x] 5c95b5828 test(ui-components): prove entry and one-level return across composed KeyValue roots
 
 
 
