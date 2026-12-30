@@ -61,10 +61,11 @@ describe('Passkey specimens', () => {
     cleanup.defer(view.dispose);
     view.props.theme.value = 'Light';
     view.actions.onSignIn();
+    const history = view.props.callbackHistory.value;
     integration.props.theme.value = 'Light';
     integration.reset();
     expect(integration.props.theme.value).to.eql('Dark');
-    expect(view.props.callbackHistory.value).to.eql({ items: [{ kind: 'sign-in' }], total: 1 });
+    expect(view.props.callbackHistory.value).to.equal(history);
     expect(view.props.theme.value).to.eql('Light');
     const stored = LocalStorage.immutable<Preferences>(VIEW_STORAGE.DEV, initial);
     expect(stored.current).to.eql({ theme: 'Light', debug: false });

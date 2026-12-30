@@ -1,9 +1,20 @@
 import type React from 'react';
+import { actionLabel } from '../u.actions.ts';
 import { Fixtures } from './-u.fixtures.ts';
-import { Intent } from './-ui.Intent.tsx';
 import { SpecLink } from './-ui.Links.tsx';
 import { ViewPicker } from './-ui.ViewPicker.tsx';
-import { Color, css, D, Dev, LocalStorage, Signal, STORAGE_KEY, type t } from './common.ts';
+import {
+  Color,
+  css,
+  D,
+  Dev,
+  EventsView,
+  LocalStorage,
+  Signal,
+  slug,
+  STORAGE_KEY,
+  type t,
+} from './common.ts';
 
 type P = t.Passkey.Props;
 type Storage = Pick<P, 'debug' | 'theme'>;
@@ -52,8 +63,11 @@ export function createDebugSignals() {
 
   function capture(action: t.Passkey.Action) {
     const { items, total } = p.callbackHistory.value;
+    // A new call must not inherit the identity of the call it evicts.
+    let id = slug();
+    while (items.some((item) => item.id === id)) id = slug();
     const retained = items.length < CALLBACK_LIMIT ? items : items.slice(1);
-    p.callbackHistory.value = { items: [...retained, { kind: action }], total: total + 1 };
+    p.callbackHistory.value = { items: [...retained, { id, kind: action }], total: total + 1 };
   }
 
   function select(fixture: t.PasskeyFixture) {
@@ -104,9 +118,9 @@ const Styles = {
 export const Debug: React.FC<DebugProps> = (props) => {
   const { debug } = props;
   const p = debug.props;
-  const { callbackHistory, ...v } = Signal.toObject(p);
-  const latest = callbackHistory.items.at(-1);
-  const intent = latest && { action: latest.kind, count: callbackHistory.total };
+  const v = Signal.toObject(p);
+  const { items: calls, total } = v.callbackHistory;
+  const latest = calls.at(-1);
   Signal.useRedrawEffect(debug.listen);
 
   const items = Fixtures.map((fixture) => ({
@@ -121,6 +135,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
   const theme = Color.theme();
   const styles = {
     base: css({ color: theme.fg }),
+    status: css({ position: 'absolute', Size: 1, overflow: 'hidden', clipPath: 'inset(50%)' }),
   };
 
   return (
@@ -143,17 +158,42 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <div className={Styles.title.class}>Action callbacks</div>
       <Dev.Button
         block
-        label={() => `callbacks: ${v.callbacksEnabled ? 'record intent only' : 'not supplied'}`}
+        label={() => v.callbacksEnabled ? 'Disable callbacks' : 'Enable callbacks'}
         onClick={() => Signal.toggle(p.callbacksEnabled)}
       />
-      <Intent intent={intent} />
+      <EventsView.UI
+        theme={theme.name}
+        style={{ marginTop: 8, marginInlineStart: '15px', marginInlineEnd: '20px' }}
+        items={calls}
+        tail={5}
+        copy
+        labels={{
+          latest: 'Last called',
+          events: v.callbacksEnabled ? 'Callbacks: supplied' : 'Callbacks: not supplied',
+        }}
+        getOccurrenceKey={(event) => event.id}
+        renderItem={(event) => actionLabel(event.kind)}
+      />
+      <span
+        role='status'
+        aria-label='Latest callback'
+        aria-atomic='true'
+        className={styles.status.class}
+      >
+        {latest && `Call ${total}: ${actionLabel(latest.kind)}`}
+      </span>
 
       <hr />
       <div className={Styles.title.class}>
         <div>Presentation</div>
         <div>(View)</div>
       </div>
-      <ViewPicker view={v.view} theme={theme.name} onSelect={(view) => p.view.value = view} />
+      <ViewPicker
+        view={v.view}
+        theme={theme.name}
+        style={v.view === 'panel' ? { marginBottom: 8 } : undefined}
+        onSelect={(view) => p.view.value = view}
+      />
       {v.view === 'panel' && (['actions', 'status', 'context'] as const).map((name) => {
         return (
           <Dev.Button
@@ -174,7 +214,7 @@ export const Debug: React.FC<DebugProps> = (props) => {
       <Dev.Button block label={() => `debug: ${v.debug}`} onClick={() => Signal.toggle(p.debug)} />
       <SpecLink to='sample' />
       <Dev.Button block label={() => `(reset)`} onClick={debug.reset} />
-      <Dev.ObjectView name='debug' data={{ ...v, intent }} expand={0} style={{ marginTop: 20 }} />
+      <Dev.ObjectView name='debug' data={v} expand={0} style={{ marginTop: 20 }} />
     </div>
   );
 };

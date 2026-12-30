@@ -319,16 +319,23 @@ describe('passkey specimen ownership', () => {
     const note = element(container, selector);
     const create = actionButton(container, 'create-account');
     expect(create.getAttribute('aria-describedby')).to.eql(note.id);
-    const count = () => valueCell(container, 'events:').textContent;
-    expect(count()).to.eql('0');
+    const count = () => valueCell(container, 'Callbacks: supplied');
+    const announcement = element(container, '[role="status"][aria-label="Latest callback"]');
+    expect(count().textContent).to.eql('—');
     expect(valueCell(container, 'Authentication').textContent).to.eql('Signed out');
     for (const total of ['1', '2']) {
       await activate(actionButton(container, 'sign-in'));
-      expect(count()).to.eql(total);
+      expect(count().textContent).to.eql(total);
+      expect(announcement.textContent).to.eql(`Call ${total}: Sign In`);
     }
+    await activateDebug(container, '2');
+    expect(button(container, '2').getAttribute('aria-expanded')).to.eql('true');
+    const history = element(container, '[aria-label="Event history"]');
+    expect(history.textContent?.match(/Sign In/g)).to.have.length(2);
+    expect(history.closest('[role="status"], [aria-live]')).to.eql(null);
+    expect(announcement.textContent).to.eql('Call 2: Sign In');
     await activateDebug(container, 'Status');
-    expect(count()).to.eql('2');
-    expect(valueCell(container, 'last intent: ⚡️').textContent).to.eql('sign-in');
+    expect(count().textContent).to.eql('2');
     expect(valueCell(container, 'Authentication').textContent).to.eql('Signed out');
     expect(server.fetchCount).to.eql(0);
   });

@@ -10,11 +10,12 @@ const views = [
 type Props = {
   view: t.Passkey.View;
   theme: t.CommonTheme;
+  style?: t.Style.Input;
   onSelect: (view: t.Passkey.View) => void;
 };
 
 /** Shared DevHarness control; the caller owns the selected view. */
-export const ViewPicker: t.FC<Props> = ({ view, theme, onSelect }) => {
+export const ViewPicker: t.FC<Props> = ({ view, theme, style, onSelect }) => {
   const items = views.map(([id, label]) => ({ id, label, onActivate: () => onSelect(id) }));
-  return <Dev.List theme={theme} selected={view} items={items} />;
+  return <Dev.List theme={theme} style={style} selected={view} items={items} />;
 };

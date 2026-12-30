@@ -18,16 +18,7 @@ export type PasskeyFixture = {
 /** Callback history for one pure specimen instance; never persisted. */
 export type PasskeyCallbackHistory = {
   /** The newest retained callbacks, ordered oldest to newest. */
-  readonly items: readonly { readonly kind: t.Passkey.Action }[];
+  readonly items: readonly { readonly id: string; readonly kind: t.Passkey.Action }[];
   /** All callbacks since fixture selection or reset, including those no longer retained. */
   readonly total: number;
 };
-
-/** Existing readout projection, not an authentication outcome. */
-export type PasskeyIntent = {
-  readonly action: t.Passkey.Action;
-  readonly count: number;
-};
-
-/** Debug-only feedback for the latest intent and total captured event count. */
-export type PasskeyIntentProps = { intent?: PasskeyIntent };
