@@ -48,14 +48,17 @@ export declare namespace KeyValue {
       readonly dash?: readonly [ink: t.Pixels, gap: t.Pixels];
     };
 
-    /** A caller-owned Copy action, independent of the displayed value. */
+    /** Copy caller-supplied data with feedback owned by the row. */
     export type Copy = {
       /** Accessible name describing what this action copies. */
       readonly label: string;
-      /** Perform the write. Plain actions handle their own failures. */
-      readonly onCopy: t.CopyButton.OnCopy;
-      /** Optional feedback from a stable `Buttons.Copy.useAction` owner. */
-      readonly status?: t.CopyButton.Status;
+      /** Return the actual write promise. Reject to report failure. */
+      readonly write: t.CopyButton.OnCopy;
+      /**
+       * Change when a row or reused position copies a new subject. Retires a held press and
+       * feedback without replacing cells or cancelling a write already in progress.
+       */
+      readonly revision?: number;
     };
 
     /** A single key/value row. */
@@ -169,11 +172,9 @@ export declare namespace KeyValue {
   }
 
   /**
-   * Opt-in animation settings for static direct-child item projection.
-   *
-   * Projection animation requires stable, unique IDs on the root direct-child
-   * item list. When controlled reorder mode is active, Motion Reorder owns item
-   * motion and this projection path is not used.
+   * Animate surviving top-level items when you insert, remove or reorder siblings.
+   * Give every top-level item a stable, nonblank ID. Missing or duplicate IDs disable
+   * projection without replacing other rows. Controlled reorder uses Motion Reorder instead.
    */
   export type Animation = boolean | Animation.Options;
 
@@ -186,7 +187,7 @@ export declare namespace KeyValue {
     export type Options = {
       /** Master enable flag; `false` disables all KeyValue animation options. */
       readonly enabled?: boolean;
-      /** Animate static root direct-child insert/remove/order layout projection. */
+      /** Animate vertical movement unless the user prefers reduced motion. */
       readonly projection?: boolean | Projection;
     };
 
@@ -196,7 +197,7 @@ export declare namespace KeyValue {
       readonly enabled?: boolean;
       /** Transition duration in milliseconds. */
       readonly duration?: t.Msecs;
-      /** Motion easing preset. */
+      /** Easing preset for the move. */
       readonly ease?: Ease;
     };
   }

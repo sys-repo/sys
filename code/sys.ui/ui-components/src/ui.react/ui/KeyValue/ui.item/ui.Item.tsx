@@ -9,12 +9,19 @@ import { type RenderContext, toItemContext } from './u.context.ts';
 export function renderLeaf(
   item: Exclude<t.KeyValue.Item, t.KeyValue.Item.Group>,
   context: RenderContext,
+  current?: boolean,
 ) {
   const itemProps: t.KeyValue.ItemProps = { ...toItemContext(context), item };
 
   if (isRow(item)) {
     const rowProps: t.KeyValue.ItemProps = { ...itemProps, mono: item.mono ?? context.mono };
-    return <Row {...rowProps} />;
+    return (
+      <Row
+        {...rowProps}
+        currentCopy={current ? context.currentCopy : undefined}
+        reorderItemId={context.reorderItemId}
+      />
+    );
   }
   if (item.kind === 'title') return <Title {...itemProps} />;
   if (item.kind === 'hr') return <Hr {...itemProps} />;

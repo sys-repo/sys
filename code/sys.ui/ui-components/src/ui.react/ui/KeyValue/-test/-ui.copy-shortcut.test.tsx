@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   act,
   afterAll,
@@ -9,7 +10,7 @@ import {
   TestReact,
   within,
 } from '../../../-test.ts';
-import { Buttons, type t } from '../common.ts';
+import { Schedule, type t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { cursorRootSelector, focusRoot, row, target } from './u.fixture.cursor.ts';
 import { commandKey, keydown, nonCommandKey } from './u.fixture.keyboard.ts';
@@ -18,66 +19,98 @@ function pressCopy(el: HTMLElement, init?: KeyboardEventInit) {
   return keydown(el, 'c', { ...commandKey(), ...init });
 }
 
-function copyRow(
-  id: string,
-  onCopy: t.CopyButton.OnCopy,
-  status?: t.CopyButton.Status,
-): t.KeyValue.Item.Row {
-  return { ...row(id), copy: { label: `Copy ${id}`, onCopy, status } };
+function copyRow(id: string, write: t.CopyButton.OnCopy): t.KeyValue.Item.Row {
+  return { ...row(id), copy: { label: `Copy ${id}`, write } };
 }
 
 describe('KeyValue Copy shortcut', () => {
   DomMock.init({ beforeAll, afterAll });
 
-  it('the shortcut keeps root focus and shares a pending write with the icon', async () => {
-    const write = Promise.withResolvers<void>();
-    let activations = 0;
-    let writes = 0;
-    let otherWrites = 0;
-    let changes = 0;
-    const cursor = {
-      model: { current: target('group', 'sample') },
-      onChange: () => changes++,
-    };
-    function Fixture() {
-      const { activate, status } = Buttons.Copy.useAction(() => {
-        writes++;
-        return write.promise;
-      });
-      const onCopy = () => {
-        activations++;
-        return activate();
-      };
-      const item = copyRow('sample', onCopy, status);
-      const other = copyRow('sample', () => {
-        otherWrites++;
+  for (const first of ['shortcut', 'icon']) {
+    it(`${first} first → join across redraw, then retry with the latest writer`, async () => {
+      const pending = Promise.withResolvers<void>();
+      const writes: number[] = [];
+      let refresh!: () => void;
+      function Table() {
+        const [version, setVersion] = useState(1);
+        refresh = () => setVersion(2);
+        const item = copyRow('sample', () => {
+          writes.push(version);
+          return version === 1 ? pending.promise : Promise.resolve();
+        });
+        const cursor = { model: { current: target('sample') }, onChange() {} };
+        return <KeyValue.UI items={[item]} cursor={cursor} />;
+      }
+      using view = await TestReact.render(<Table />);
+      const root = focusRoot(view.container);
+      const ui = within(root);
+      const status = ui.getByRole('status');
+      const icon = () => act(() => DomMock.Mouse.activate(ui.getByRole('button')));
+      const shortcut = () => expect(pressCopy(root).defaultPrevented).to.be.true;
+      if (first === 'shortcut') shortcut();
+      else icon();
+      expect(writes).to.eql([1]);
+      act(refresh);
+      if (first === 'shortcut') icon();
+      else shortcut();
+      expect(writes).to.eql([1]);
+      expect(status.textContent).to.eql('');
+      await act(() => pending.reject(new Error('Refused')));
+      expect(status.textContent).to.eql('Copy failed');
+      expect(pressCopy(root, { repeat: true }).defaultPrevented).to.be.true;
+      expect(writes).to.eql([1]);
+      shortcut();
+      await act(() => Schedule.micro());
+      expect(writes).to.eql([1, 2]);
+      expect(status.textContent).to.eql('Copied');
+      expect(document.activeElement).to.equal(root);
+    });
+  }
+
+  it('shared model → only the focused root and adopted group path supply an action', async () => {
+    const writes: string[] = [];
+    const requests: t.KeyValue.Cursor.Change[] = [];
+    const group = (id: string, name: string): t.KeyValue.Item.Group => ({
+      kind: 'group',
+      id,
+      items: [copyRow('same', () => {
+        writes.push(name);
         return Promise.resolve();
-      });
-      return (
-        <>
-          <KeyValue.UI items={[{ kind: 'group', id: 'group', items: [item] }]} cursor={cursor} />
-          <KeyValue.UI items={[{ kind: 'group', id: 'group', items: [other] }]} cursor={cursor} />
-        </>
-      );
+      })],
+    });
+    let adopt!: (id: string) => void;
+    function Tables() {
+      const [id, setId] = useState('a');
+      adopt = setId;
+      const cursor: t.KeyValue.Cursor.Props = {
+        model: { current: target(id, 'same') },
+        onChange: (e) => requests.push(e),
+      };
+      const nested = <KeyValue.UI items={[group('a', 'nested')]} cursor={cursor} />;
+      const items = [group('a', 'first'), group('b', 'second'), { k: 'child', v: nested }];
+      return <KeyValue.UI items={items} cursor={cursor} />;
     }
-    using view = await TestReact.render(<Fixture />);
-    const [root, second] = view.container.querySelectorAll<HTMLElement>(cursorRootSelector);
-    const ui = within(root);
-    const status = ui.getByRole('status');
-    act(() => root.focus());
-
-    expect(pressCopy(second).defaultPrevented).to.be.false;
+    using view = await TestReact.render(<Tables />);
+    const root = focusRoot(view.container);
+    const nested = root.querySelector<HTMLElement>(cursorRootSelector)!;
+    expect(pressCopy(nested).defaultPrevented).to.be.false;
+    await act(() => within(root).getAllByRole('button')[1].click());
+    expect(requests).to.be.empty;
+    keydown(root, 'Escape'); // Host declines the requested exit.
+    expect(requests[0].next.current).to.eql(target('a'));
     expect(pressCopy(root).defaultPrevented).to.be.true;
-    expect([activations, writes]).to.eql([1, 1]);
-    expect(root.ownerDocument.activeElement).to.equal(root);
-
-    expect(pressCopy(root, { repeat: true }).defaultPrevented).to.be.true;
-    expect(activations).to.eql(1);
-    await act(() => ui.getByRole('button', { name: 'Copy sample' }).click());
-    expect([activations, writes, otherWrites, changes]).to.eql([2, 1, 0, 0]);
-    expect(status.textContent).to.eql('');
-    await act(() => write.resolve());
-    expect(status.textContent).to.eql('Copied');
+    act(() => nested.focus());
+    expect(pressCopy(nested).defaultPrevented).to.be.true;
+    await act(() => Schedule.micro());
+    expect(writes).to.eql(['second', 'first', 'nested']);
+    act(() => adopt('b'));
+    expect(pressCopy(nested).defaultPrevented).to.be.false;
+    act(() => root.focus());
+    expect(pressCopy(root).defaultPrevented).to.be.true;
+    await act(() => Schedule.micro());
+    expect(writes).to.eql(['second', 'first', 'nested', 'second']);
+    act(() => adopt('gone'));
+    expect(pressCopy(root).defaultPrevented).to.be.false;
   });
 
   it('leaves other shortcuts, composition, handled events and descendants alone', async () => {
@@ -146,12 +179,12 @@ describe('KeyValue Copy shortcut', () => {
   it('a range takes precedence over Copy but only protects intersecting rows from clicks', async () => {
     let copies = 0;
     const changes: t.KeyValue.Cursor.Change[] = [];
-    const onCopy = () => {
+    const write = () => {
       copies++;
       return Promise.resolve();
     };
     const items: t.KeyValue.Item[] = [
-      { ...copyRow('sample', onCopy), v: 'Sample text', userSelect: 'text' },
+      { ...copyRow('sample', write), v: 'Sample text', userSelect: 'text' },
       { ...row('other'), v: 'Other text', userSelect: 'text' },
     ];
     const cursor: t.KeyValue.Cursor.Props = {

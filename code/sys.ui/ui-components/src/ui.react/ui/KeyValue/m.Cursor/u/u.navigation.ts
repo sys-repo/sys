@@ -2,7 +2,7 @@ import type React from 'react';
 import { DataAttr, Keyboard, Obj, type t } from '../../common.ts';
 import { focusedContent, type Handoff, resumeCursorRoot } from './u.affordance.ts';
 import { hasPageBlocks } from './u.block.ts';
-import { copyCurrentRow } from './u.copy.ts';
+import { copyCurrentRow, type CurrentCopy } from './u.copy.ts';
 import { decodeCursorTarget, isCursorRootFocused, ownsRootShortcut } from './u.dom.ts';
 import {
   hasNativeEscape,
@@ -19,6 +19,7 @@ export type HandlerArgs = {
   readonly items: t.KeyValue.Item[];
   readonly cursor?: t.KeyValue.Cursor.Props;
   readonly enabled: boolean;
+  readonly currentCopy: CurrentCopy;
   readonly prepareHandoff: (request: Handoff) => void;
   readonly onTab: Handler;
 };
@@ -62,7 +63,7 @@ export function toCursorKeyHandler(args: HandlerArgs): Handler | undefined {
       // Holding the same key must not also exit the row or its enclosing groups.
       if (event.repeat) return event.preventDefault();
     }
-    if (enabled && copyCurrentRow(event, items, model.current)) return;
+    if (enabled && copyCurrentRow(event, args.currentCopy)) return;
 
     const entry = toKeyboardEntryChange({ event, entry: cursor.entry, model, items });
     if (entry) {

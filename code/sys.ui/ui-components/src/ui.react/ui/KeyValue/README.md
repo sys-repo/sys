@@ -63,23 +63,26 @@ link shows a short ID, but Copy writes the full URL.
 
 ```tsx
 import { useState } from 'react';
-import { Buttons } from 'jsr:@sys/ui-components/react/button';
 import { KeyValue } from 'jsr:@sys/ui-components/react/key-value';
 import type * as t from 'jsr:@sys/ui-components/t';
 
-function DocumentRow({ shortId, url }: { shortId: string; url: string }) {
+type Doc = { id: string; name: string; shortId: string; url: string };
+
+function Documents({ documents }: { documents: readonly Doc[] }) {
   const [model, setModel] = useState<t.KeyValue.Cursor.Model>({});
-  const { activate, status } = Buttons.Copy.useAction(() => navigator.clipboard.writeText(url));
-  const row = {
-    id: 'document',
-    k: 'Document',
-    v: shortId,
-    href: url,
-    copy: { label: 'Copy document URL', onCopy: activate, status },
-  };
+  const items = documents.map((doc) => ({
+    id: doc.id,
+    k: doc.name,
+    v: doc.shortId,
+    href: doc.url,
+    copy: {
+      label: `Copy URL for ${doc.name}`,
+      write: () => navigator.clipboard.writeText(doc.url),
+    },
+  }));
   return (
     <div style={{ paddingInlineEnd: 20 }}>
-      <KeyValue.UI items={[row]} cursor={{ model, onChange: (e) => setModel(e.next) }} />
+      <KeyValue.UI items={items} cursor={{ model, onChange: (e) => setModel(e.next) }} />
     </div>
   );
 }
@@ -94,10 +97,18 @@ the current row. If the shortcut is unavailable, provide a visible, keyboard-acc
 
 ### Feedback
 
-Return the write promise to `useAction`. Let it reject on failure or Copy will report success. If
-the document can change, set `key={documentId}` on `DocumentRow` to keep feedback with its document.
+Return the actual write promise. Let it reject on failure or Copy will report success. When
+migrating from `onCopy` and `status`, pass the original writer, not `activate`: activation resolves
+even on failure. The icon and shortcut share one pending write. Each row reports its own outcome.
 
-Without [feedback](../Button/README.md), omit `status` and handle failures in `onCopy`.
+Give each row and enclosing group a stable `id` unique among siblings. Without one, a held press,
+pending write or feedback may stay with a position. Pressing on one row and releasing after a
+replacement can copy the replacement’s data.
+
+Recreating `write` does not interrupt a pending attempt. The next attempt uses the latest writer.
+
+When **the same row starts copying a different subject**, change `copy.revision`. This discards any
+held press and clears feedback without replacing the cells or cancelling a write in progress.
 
 ### Placement
 
@@ -133,6 +144,10 @@ navigation still requires `item.id` and a [controlled cursor](#controlling-the-c
 
 Setting `enabled={false}` blocks keyboard reordering but not dragging. To disable both, set
 `reorder.enabled` to `false` or omit `reorder`.
+
+Switching into or out of reorder mode replaces the table, including focused controls and unsaved
+cell state. Missing or duplicate reorder IDs can also trigger this fallback. Keep drafts in the host
+if you need them to survive. Toggling projection animation alone preserves the rows.
 
 ### Selecting text while dragging is enabled
 

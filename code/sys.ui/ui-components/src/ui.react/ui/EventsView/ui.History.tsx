@@ -1,3 +1,4 @@
+import { KeyValue } from '../KeyValue/mod.ts';
 import { css, Is, Num, type t } from './common.ts';
 import { newest } from './u.ts';
 import { Browse } from './ui.History.Browse.tsx';
@@ -34,7 +35,7 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
       : `position:${props.revision}:${ordinal}`;
     const copy = onCopy && {
       label: `Copy event #${number}`,
-      onCopy: () => onCopy({ scope: 'event', event }),
+      write: () => onCopy({ scope: 'event', event }),
     };
     return {
       id,
@@ -46,6 +47,14 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
     };
   });
 
+  // Offer individual Copy only where the keyboard cursor can reach it.
+  if (onCopy && getOccurrenceKey) {
+    const eligible = new Set(KeyValue.Cursor.scope(rows).items.map(({ id }) => id));
+    rows.forEach((row, index) => {
+      if (!row.id || !eligible.has(row.id)) rows[index] = { ...row, copy: undefined };
+    });
+  }
+
   const omitted = items.length - shown;
   if (shown > 0 && omitted > 0) {
     const k = <ContinuationMarker {...{ omitted, ordinalStyle }} />;
@@ -55,7 +64,7 @@ export function History<E extends t.EventWithKind>(props: Props<E>) {
   return <Browse {...{ rows, mono, debug, theme }} />;
 }
 
-/** Keep occurrence IDs distinct from KeyValue's numeric fallback keys. */
+/** Prefix host keys so they cannot collide with generated position IDs. */
 function toOccurrenceId(key: string) {
   if (!Is.string(key) || Is.blank(key)) return;
   return `event:${key}`;

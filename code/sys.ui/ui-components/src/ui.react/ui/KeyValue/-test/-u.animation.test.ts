@@ -1,5 +1,5 @@
 import { describe, expect, it, type t } from '../../../-test.ts';
-import { hasStableProjectionIdentity, toProjectionAnimation } from '../u/u.animation.ts';
+import { toProjectionAnimation } from '../u/u.animation.ts';
 
 const items: t.KeyValue.Item[] = [
   { id: 'a', k: 'alpha' },
@@ -16,7 +16,7 @@ describe('KeyValue.u.animation', () => {
 
   it('resolves default direct-child projection animation', () => {
     const res = toProjectionAnimation(true, items);
-    expect(res).to.eql({ transition: { duration: 0.18, ease: 'easeOut' } });
+    expect(res?.transition).to.eql({ duration: 180, easing: 'ease-out' });
   });
 
   it('normalizes custom projection transition options', () => {
@@ -24,13 +24,13 @@ describe('KeyValue.u.animation', () => {
       { projection: { duration: 250 as t.Msecs, ease: 'linear' } },
       items,
     );
-    expect(res).to.eql({ transition: { duration: 0.25, ease: 'linear' } });
+    expect(res?.transition).to.eql({ duration: 250, easing: 'linear' });
   });
 
-  it('clamps negative projection durations to zero seconds', () => {
+  it('clamps negative projection durations to zero', () => {
     const res = toProjectionAnimation({ projection: { duration: -10 as t.Msecs } }, items);
     expect(res?.transition.duration).to.eql(0);
-    expect(res?.transition.ease).to.eql('easeOut');
+    expect(res?.transition.easing).to.eql('ease-out');
   });
 
   it('requires stable root direct-child identity', () => {
@@ -40,10 +40,6 @@ describe('KeyValue.u.animation', () => {
       { id: 'a', k: 'alpha' },
       { id: 'a', k: 'duplicate id' },
     ];
-    expect(hasStableProjectionIdentity(items)).to.eql(true);
-    expect(hasStableProjectionIdentity(missing)).to.eql(false);
-    expect(hasStableProjectionIdentity(blank)).to.eql(false);
-    expect(hasStableProjectionIdentity(duplicate)).to.eql(false);
     expect(toProjectionAnimation(true, missing)).to.eql(undefined);
     expect(toProjectionAnimation(true, blank)).to.eql(undefined);
     expect(toProjectionAnimation(true, duplicate)).to.eql(undefined);
@@ -54,9 +50,6 @@ describe('KeyValue.u.animation', () => {
       { id: 'group:status', kind: 'group', items: [{ k: 'nested row without id' }] },
       { id: 'events', k: 'events' },
     ];
-    expect(hasStableProjectionIdentity(grouped)).to.eql(true);
-    expect(toProjectionAnimation(true, grouped)).to.eql({
-      transition: { duration: 0.18, ease: 'easeOut' },
-    });
+    expect(toProjectionAnimation(true, grouped)?.order).to.eql(['group:status', 'events']);
   });
 });

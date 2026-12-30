@@ -25,6 +25,17 @@ describe('KeyValue: public types', () => {
     expectTypeOf(link.display).toEqualTypeOf<t.KeyValue.Link.Display | undefined>();
   });
 
+  it('row Copy → require the write, not a host-owned action or status', () => {
+    const copy: t.KeyValue.Item.Copy = { label: 'Copy URL', write: () => Promise.resolve() };
+    const row: Pick<t.KeyValue.Item.Row, 'copy'> = { copy };
+    expectTypeOf(row).toEqualTypeOf<{ readonly copy?: t.KeyValue.Item.Copy }>();
+    expectTypeOf(copy).toEqualTypeOf<{
+      readonly label: string;
+      readonly write: () => Promise<void>;
+      readonly revision?: number;
+    }>();
+  });
+
   it('exposes the action, conversion and projection contracts', () => {
     expectTypeOf(KeyValue.ActionButton).toEqualTypeOf<React.FC<t.KeyValue.ActionButton.Props>>();
     expectTypeOf(KeyValue.fromObject).toEqualTypeOf<t.KeyValue.FromObject>();
@@ -68,6 +79,7 @@ describe('KeyValue: public types', () => {
     } satisfies t.KeyValue.Cursor.Props;
     React.createElement(KeyValue.UI, { cursor });
     expectTypeOf(KeyValue.Cursor.scope([])).toEqualTypeOf<t.KeyValue.Cursor.Scope>();
+    KeyValue.Cursor.cmd(cursor.model, [], { name: 'cursor:next-block', payload: {} });
     // @ts-expect-error A block move derives its destination from the current scope.
     KeyValue.Cursor.cmd(cursor.model, [], { name: 'cursor:next-block', payload: { target } });
   });
@@ -87,17 +99,13 @@ describe('KeyValue: public types', () => {
 
   it('keyboard adapters support default div refs and concrete insertion items', () => {
     const { useEntry, useInsertAfter } = KeyValue.Cursor.Keyboard;
-    type Entry = (
-      args?: t.KeyValue.Cursor.Keyboard.EntryArgs,
-    ) => t.KeyValue.Cursor.Keyboard.EntryHook;
-    type InsertAfter = (
-      args?: t.KeyValue.Cursor.Keyboard.InsertAfterArgs,
-    ) => t.KeyValue.Cursor.Keyboard.InsertAfterHook;
-    expectTypeOf(useEntry<HTMLDivElement>).toEqualTypeOf<Entry>();
-    expectTypeOf(useInsertAfter<HTMLDivElement>).toEqualTypeOf<InsertAfter>();
-    expectTypeOf({ createItem: { kind: 'hr', id: 'cut' } } as const).toMatchTypeOf<
-      t.KeyValue.Cursor.Keyboard.InsertAfterArgs
-    >();
+    function useDefaults() {
+      const entry = useEntry();
+      const insert = useInsertAfter({ createItem: { kind: 'hr', id: 'cut' } });
+      return [entry.ref, insert.ref] as const;
+    }
+    type Ref = React.RefObject<HTMLDivElement | null>;
+    expectTypeOf(useDefaults).toEqualTypeOf<() => readonly [Ref, Ref]>();
   });
 
   it('drag lifecycle supplies readonly snapshots; order changes supply next', () => {

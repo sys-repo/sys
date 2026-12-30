@@ -82,6 +82,47 @@ describe('KeyValue.UI: item boundaries', () => {
     expect(root.querySelector(projected)).to.eql(null);
   });
 
+  it('a second move → restart from the visible position, then stop when disabled', async () => {
+    const rows = [row('a'), row('b')];
+    let redraw!: (animation: boolean) => void;
+    function Probe() {
+      const [props, setProps] = React.useState({ animation: true });
+      redraw = (animation) => setProps({ animation });
+      return <KeyValue.UI items={rows} {...props} />;
+    }
+    using res = await TestReact.render(<Probe />);
+    const root = firstChild(res.container);
+    const a = firstChild(root);
+    const { DOMRect } = a.ownerDocument.defaultView!;
+    const moves: (PropertyIndexedKeyframes | 'cancel')[] = [];
+    let offset = 0;
+    // Two 20px rows. Only A has simulated geometry; its animation can be interrupted.
+    a.getBoundingClientRect = () => new DOMRect(0, (root.firstChild === a ? 0 : 20) + offset);
+    Object.assign(a, {
+      animate(frames: PropertyIndexedKeyframes) {
+        moves.push(frames);
+        return {
+          cancel() {
+            offset = 0;
+            moves.push('cancel');
+          },
+        };
+      },
+    });
+
+    rows.reverse();
+    act(() => redraw(true));
+    expect(moves).to.eql([{ translate: ['0 -20px', 'none'] }]);
+    offset = -8;
+    act(() => redraw(true));
+    expect(moves).to.have.length(1);
+    rows.reverse();
+    act(() => redraw(true));
+    expect(moves.slice(1)).to.eql(['cancel', { translate: ['0 12px', 'none'] }]);
+    act(() => redraw(false));
+    expect(moves.at(-1)).to.eql('cancel');
+  });
+
   it('insert, reorder, remove → projected shells follow the current items', async () => {
     const a = row('a'), b = row('b'), c = row('c');
     let setItems: React.Dispatch<React.SetStateAction<t.KeyValue.Item[]>>;

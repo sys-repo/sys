@@ -13,7 +13,7 @@ import {
 import { Schedule, type t } from '../common.ts';
 import { KeyValue } from '../mod.ts';
 import { touch } from '../../Button/-test/u.fixture.ts';
-import { row, target } from './u.fixture.cursor.ts';
+import { currentBoundary, row, target } from './u.fixture.cursor.ts';
 import { pointer } from './u.fixture.reorder.ts';
 
 const noWrite = () => Promise.resolve();
@@ -33,7 +33,7 @@ describe('KeyValue row layout and Copy', () => {
       const label = 'Copy document';
       const changes: t.KeyValue.Cursor.Change[] = [];
       let copies = 0;
-      function onCopy() {
+      function write() {
         copies++;
         return Promise.resolve();
       }
@@ -42,7 +42,7 @@ describe('KeyValue row layout and Copy', () => {
         k: 'Document',
         v: 'Sample document',
         href: url,
-        copy: { label, onCopy },
+        copy: { label, write },
       }];
       using view = await TestReact.render(
         <KeyValue.UI
@@ -67,7 +67,7 @@ describe('KeyValue row layout and Copy', () => {
       expect(gutter.insetInlineStart).to.eql('100%');
       expect(gutter.inlineSize).to.eql('20px');
 
-      act(() => {
+      await act(() => {
         DomMock.Mouse.activate(copy);
         copy.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
       });
@@ -76,6 +76,7 @@ describe('KeyValue row layout and Copy', () => {
 
       touch(copy, 'touchstart');
       touch(copy, 'touchend');
+      await act(() => Schedule.micro());
       expect(document.activeElement).to.equal(copy);
       expect(copies).to.eql(2);
       expect(changes).to.eql([]);
@@ -103,7 +104,7 @@ describe('KeyValue row layout and Copy', () => {
     const v = <input aria-label='Draft' onPointerDown={() => draftPresses++} />;
     const items: t.KeyValue.Item[] = [
       { ...row('draft'), userSelect: 'text', v },
-      { ...row('sample'), copy: { label: 'Copy sample', onCopy: noWrite } },
+      { ...row('sample'), copy: { label: 'Copy sample', write: noWrite } },
     ];
     using view = await TestReact.render(
       <div onPointerDown={(e) => hostPresses.push(e.target)}>
@@ -162,7 +163,7 @@ describe('KeyValue row layout and Copy', () => {
     function Editor() {
       const [show, setShow] = useState(false);
       setCopy = setShow;
-      const copy = show ? { label: 'Copy draft', onCopy: noWrite } : undefined;
+      const copy = show ? { label: 'Copy draft', write: noWrite } : undefined;
       const v = <input aria-label='Draft' defaultValue='original' />;
       return <KeyValue.UI items={[{ id: 'editor', k: 'Editor', v, copy }]} />;
     }
@@ -187,11 +188,11 @@ describe('KeyValue row layout and Copy', () => {
 
   it('Tab skips ID-less row Copy, but only disabling KeyValue blocks activation', async () => {
     let writes = 0;
-    function onCopy() {
+    function write() {
       writes++;
       return Promise.resolve();
     }
-    const items = [{ k: 'Reference', copy: { label: 'Copy reference', onCopy } }];
+    const items = [{ k: 'Reference', copy: { label: 'Copy reference', write } }];
     using on = await TestReact.render(<KeyValue.UI items={items} />);
     using off = await TestReact.render(<KeyValue.UI items={items} enabled={false} />);
     const available = within(on.container).getByRole<HTMLElement>('button');
@@ -203,15 +204,152 @@ describe('KeyValue row layout and Copy', () => {
     expect(writes).to.eql(1);
   });
 
-  it('only the row with a host-supplied status reports a copy outcome', async () => {
-    const items: t.KeyValue.Item.Row[] = [
-      { k: 'Plain', copy: { label: 'Copy plain', onCopy: noWrite } },
-      {
-        k: 'Confirmed',
-        copy: { label: 'Copy result', onCopy: noWrite, status: { kind: 'copied', id: 1 } },
-      },
-    ];
-    using view = await TestReact.render(<KeyValue.UI items={items} />);
-    expect(within(view.container).getByRole('status').textContent).to.eql('Copied');
+  it('projection toggles and fallback → keep the current editor and its pending Copy', async () => {
+    const pending = Promise.withResolvers<void>();
+    let writes = 0;
+    const write = () => {
+      writes++;
+      return pending.promise;
+    };
+    const copy = { label: 'Copy draft', write };
+    const draftRow = { id: 'draft', k: 'Draft', v: <input defaultValue='original' />, copy };
+    const cursor = { model: { current: target('draft') }, onChange() {} };
+    let update!: (animation: boolean, ...siblings: t.KeyValue.Item[]) => void;
+    function Table() {
+      const [props, setProps] = useState<t.KeyValue.Props>({ items: [draftRow] });
+      update = (animation, ...siblings) => setProps({ animation, items: [...siblings, draftRow] });
+      return <KeyValue.UI {...props} cursor={cursor} />;
+    }
+    using view = await TestReact.render(<Table />);
+    const editor = () => within(currentBoundary(view.container));
+    const button = editor().getByRole('button');
+    const draft = editor().getByRole<HTMLInputElement>('textbox');
+    act(() => draft.focus());
+    draft.value = 'edited';
+    act(() => button.click());
+    function check(animation: boolean, ...siblings: t.KeyValue.Item[]) {
+      act(() => update(animation, ...siblings));
+      const current = editor().getByRole('button');
+      act(() => current.click());
+      expect(writes).to.eql(1);
+      expect(current).to.equal(button);
+      expect(editor().getByRole('textbox')).to.equal(draft);
+      expect(document.activeElement).to.equal(draft);
+      expect(draft.value).to.eql('edited');
+    }
+    check(true);
+    check(true, { k: 'Anonymous' });
+    check(true);
+    check(true, row('a'), row('a'));
+    check(true);
+    check(false);
+    await act(() => pending.resolve());
+    expect(editor().getByRole('status').textContent).to.eql('Copied');
   });
+
+  for (const mode of ['static', 'projection', 'reorder']) {
+    it(`${mode} → identical rows move with independent attempts and settle locally`, async () => {
+      const a = { id: 'a' }, b = { id: 'b' };
+      const pending = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+      const calls: typeof a[] = [];
+      function write(source: typeof a) {
+        calls.push(source);
+        return pending[source === a ? 0 : 1].promise;
+      }
+      let reads = 0;
+      let renders = 0;
+      function Value() {
+        renders++;
+        return <span>Same value</span>;
+      }
+      let move!: () => void;
+      function Table() {
+        const [sources, setSources] = useState([a, b]);
+        move = () => setSources([b, a]);
+        const items = sources.map((source) => ({
+          id: source.id,
+          k: 'Document',
+          v: <Value />,
+          get copy() {
+            reads++;
+            return { label: 'Copy URL', write: () => write(source) };
+          },
+        }));
+        const reorder: t.KeyValue.Reorder | undefined = mode === 'reorder'
+          ? { getItemId: (item) => `drag:${item.id}`, onChange() {} }
+          : undefined;
+        return <KeyValue.UI items={items} animation={mode === 'projection'} reorder={reorder} />;
+      }
+      using view = await TestReact.render(<Table />);
+      const ui = within(view.container);
+      const [first, second] = ui.getAllByRole('button');
+      const statuses = () => ui.getAllByRole('status').map((el) => el.textContent);
+      act(() => first.click());
+      act(() => second.click());
+      expect(calls[0]).to.equal(a);
+      expect(calls[1]).to.equal(b);
+      act(move);
+      expect(ui.getAllByRole('button')[0]).to.equal(second);
+      expect(ui.getAllByRole('button')[1]).to.equal(first);
+      act(() => first.click());
+      expect(calls).to.have.length(2);
+      const before = { reads, renders };
+      await act(() => pending[0].resolve());
+      expect(statuses()).to.eql(['', 'Copied']);
+      await act(() => pending[1].reject(new Error('Refused')));
+      expect(statuses()).to.eql(['Copy failed', 'Copied']);
+      expect({ reads, renders }).to.eql(before);
+    });
+  }
+
+  for (const mode of ['static', 'reorder', 'group', 'revision']) {
+    it(`${mode} → replacing the Copy subject discards a held press`, async () => {
+      const first = row('first');
+      const writes: string[] = [];
+      let replace!: () => void;
+      function Table() {
+        const [id, setId] = useState<string>();
+        replace = () => setId('1');
+        const write = () => {
+          writes.push(id ?? 'slot');
+          return Promise.resolve();
+        };
+        const revision = mode === 'revision' && id ? 1 : undefined;
+        const copy = { label: 'Copy reference', write, revision };
+        const v = <input defaultValue='original' />;
+        const leaf = { k: 'Reference', v, copy };
+        // Explicit ID "1" must not collide with fallback slot 1, even in a stable drag shell.
+        const item: t.KeyValue.Item = mode === 'group'
+          ? { kind: 'group', id: id ?? 'old', items: [{ ...leaf, id: 'same' }] }
+          : { ...leaf, id: mode === 'revision' ? undefined : id };
+        const reorder: t.KeyValue.Reorder | undefined = mode === 'reorder' || mode === 'group'
+          ? { getItemId: (item) => item === first ? 'first' : 'reference', onChange() {} }
+          : undefined;
+        return <KeyValue.UI items={[first, item]} reorder={reorder} />;
+      }
+      using view = await TestReact.render(<Table />);
+      const button = () => within(view.container).getByRole('button');
+      const original = button();
+      const draft = within(view.container).getByRole<HTMLInputElement>('textbox');
+      act(() => draft.focus());
+      draft.value = 'edited';
+      act(() => DomMock.Mouse.down(original));
+      act(replace);
+      await act(() => {
+        DomMock.Mouse.up(button());
+        return Schedule.micro();
+      });
+      expect(writes).to.be.empty;
+      expect(button()).not.to.equal(original);
+      if (mode !== 'static') {
+        expect(document.activeElement === draft).to.be.true;
+        expect(draft.value).to.eql('edited');
+      }
+      await act(() => {
+        button().click();
+        return Schedule.micro();
+      });
+      expect(writes).to.eql(['1']);
+    });
+  }
 });

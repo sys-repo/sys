@@ -1,26 +1,35 @@
+import { useImperativeHandle } from 'react';
 import {
   Buttons,
   Color,
   css,
   D,
   DataAttr,
+  Dom,
   keyValueRootSelector,
+  Schedule,
   Style,
   type t,
 } from '../common.ts';
+import type { CurrentCopy } from '../m.Cursor/u/u.copy.ts';
 
 type Props = Pick<t.KeyValue.ItemProps, 'enabled' | 'theme' | 'size'> & {
   copy: t.KeyValue.Item.Copy;
+  currentCopy?: CurrentCopy;
 };
 
-/** The entire gutter touches the row, so crossing its edge keeps the row hovered. */
-export function RowCopy({ copy, enabled, theme, size = D.size }: Props) {
+/** The row button and keyboard shortcut share one Copy attempt and its feedback. */
+export function RowCopy({ copy, currentCopy, enabled, theme, size = D.size }: Props) {
+  const { activate, status } = Buttons.Copy.useAction(copy.write);
+  useImperativeHandle(currentCopy, () => activate, [activate]);
+
   const styles = {
     // Adding an absolute child directly to a WebKit subgrid can detach its columns.
     anchor: css({ gridArea: '1 / 2', Size: 0 }),
     // Reveal the painted box. Fading the zero-size anchor can leave stale pixels on blur.
     gutter: css({
       position: 'absolute',
+      // Leave no gap where the pointer could lose row hover on its way to Copy.
       insetInlineStart: '100%',
       insetBlock: 0,
       inlineSize: `${D.copy.gutter}px`,
@@ -39,16 +48,16 @@ export function RowCopy({ copy, enabled, theme, size = D.size }: Props) {
       '--sys-button-focus-rest': Color.BLUE,
     }),
   };
-  registerReveal();
+  registerCopyReveal();
 
-  const settled = copy.status && copy.status.kind !== 'idle';
+  const settled = status.kind !== 'idle';
   return (
-    <div className={styles.anchor.class}>
+    <div ref={recoverFocusOnRemoval} className={styles.anchor.class}>
       <div className={styles.gutter.class} {...{ [DataAttr.copySlot]: settled ? 'settled' : '' }}>
         <Buttons.Copy.UI
           aria-label={copy.label}
-          onCopy={copy.onCopy}
-          status={copy.status}
+          onCopy={activate}
+          status={status}
           tabIndex={-1}
           enabled={enabled}
           theme={theme}
@@ -60,7 +69,26 @@ export function RowCopy({ copy, enabled, theme, size = D.size }: Props) {
   );
 }
 
-function registerReveal() {
+/**
+ * Helpers:
+ */
+
+/** Return focus to the table if removing Copy leaves focus nowhere else. */
+function recoverFocusOnRemoval(anchor: HTMLDivElement) {
+  return () => {
+    const active = Dom.activeElement(anchor);
+    if (!active || !anchor.contains(active)) return;
+    const root = anchor.closest<HTMLElement>(keyValueRootSelector);
+    // Let the host move focus before deciding whether the table needs it back.
+    Schedule.micro(() => {
+      if (active.isConnected || !root?.isConnected || !root.hasAttribute(DataAttr.root)) return;
+      const { activeElement, body } = root.ownerDocument;
+      if (!activeElement || activeElement === body) root.focus({ preventScroll: true });
+    });
+  };
+}
+
+function registerCopyReveal() {
   const slot = `[${DataAttr.copySlot}]`;
   const gutter = `> * > ${slot}`;
   const row = `[${DataAttr.copyRow}]`;

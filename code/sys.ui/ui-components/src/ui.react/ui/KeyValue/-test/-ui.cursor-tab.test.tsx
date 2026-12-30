@@ -38,7 +38,7 @@ describe('KeyValue.UI: Tab from the browsed row', () => {
   for (const mode of ['static', 'projection', 'reorder'] as const) {
     // Motion shells must preserve both a multi-stop row and a row without stops.
     const cases = mode === 'static' ? traversal : [charlie, delta];
-    function table(id: string) {
+    const table = (id: string) => {
       const items = [...SAMPLE.items('links')!.slice(0, 5), row('last')];
       const changes: t.KeyValue.Cursor.Change[] = [];
       const cursor: t.KeyValue.Cursor.Props = {
@@ -48,7 +48,7 @@ describe('KeyValue.UI: Tab from the browsed row', () => {
       const animation = mode === 'projection';
       const reorder = mode === 'reorder' ? { onChange() {} } : undefined;
       return { changes, element: <KeyValue.UI {...{ items, cursor, animation, reorder }} /> };
-    }
+    };
 
     it(`${mode}: Shift+Tab finds the last stop before the item or leaves the table`, async () => {
       for (const { id, back } of cases) {
@@ -152,7 +152,7 @@ describe('KeyValue.UI: Tab from the browsed row', () => {
         <KeyValue.UI items={nested} />
       </>
     );
-    const copy = { label: 'Copy', onCopy: () => Promise.resolve() };
+    const copy = { label: 'Copy', write: () => Promise.resolve() };
     const items: t.KeyValue.Item[] = [
       { id: 'label', k: <button type='button'>Label</button>, v: skip, copy },
       { kind: 'group', id: 'group', items: [row('plain'), row('here')] },

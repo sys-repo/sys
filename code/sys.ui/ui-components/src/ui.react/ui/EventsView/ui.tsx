@@ -24,8 +24,7 @@ export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<
   return (
     <div className={root.class}>
       <Summary
-        rows={toRows(props, panel, onCopy)}
-        copyRevision={onCopy && revision}
+        rows={toRows(props, revision, panel, onCopy)}
         mono={mono && items.length > 0}
         {...{ debug, theme }}
       />
@@ -46,6 +45,7 @@ export function EventsView<E extends t.EventWithKind>(props: t.EventsView.Props<
  */
 function toRows<E extends t.EventWithKind>(
   props: t.EventsView.Props<E>,
+  revision: number,
   panel?: t.Panel,
   onCopy?: t.EventsView.OnCopy<E>,
 ): t.KeyValue.Item.Row[] {
@@ -53,7 +53,8 @@ function toRows<E extends t.EventWithKind>(
   const latest = items.at(-1);
   const copy = onCopy && {
     label: 'Copy all events',
-    onCopy: () => onCopy({ scope: 'all', items: items.slice() }),
+    revision,
+    write: () => onCopy({ scope: 'all', items: items.slice() }),
   };
 
   return [

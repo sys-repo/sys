@@ -2,7 +2,7 @@ import { Fragment, useId, useState } from 'react';
 import { KeyValue } from '../mod.ts';
 import type { DebugSignals } from './-SPEC.Debug.tsx';
 import { CursorDebug } from './-u.cursor-debug.tsx';
-import { Buttons, Color, css, D, Signal, Str, type t, Text } from './common.ts';
+import { Color, css, D, Signal, Str, type t, Text } from './common.ts';
 
 const sampleUrl = 'https://example.com/sample/documents/sample-001';
 const sampleReference = 'sample-reference-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789';
@@ -52,8 +52,6 @@ function Example(props: ExampleProps) {
   const v = Signal.toObject(debug.props);
   const { showCopy, narrow, rtl } = debug.rowCopy;
   const [order, setOrder] = useState(rows);
-  const copyDocument = useSampleCopy(props, 'document URL', sampleUrl);
-  const copyReference = useSampleCopy(props, 'sample reference', sampleReference);
   const items = order.map(withCopy);
   const reorder: t.KeyValue.Reorder | undefined = v.reorder
     ? {
@@ -100,20 +98,17 @@ function Example(props: ExampleProps) {
 
   function withCopy(item: t.KeyValue.Item.Row): t.KeyValue.Item.Row {
     if (!showCopy.value) return item;
-    if (item.id === 'document') return { ...item, copy: copyDocument };
-    if (item.id === 'reference') return { ...item, copy: copyReference };
+    if (item.id === 'document') return { ...item, copy: copy('document URL', sampleUrl) };
+    if (item.id === 'reference') {
+      return { ...item, copy: copy('sample reference', sampleReference) };
+    }
     return item;
   }
-}
 
-function useSampleCopy(
-  { label, write }: ExampleProps,
-  item: string,
-  text: string,
-): t.KeyValue.Item.Copy {
-  const name = `${label} · ${Str.capitalize(item)}`;
-  const { activate, status } = Buttons.Copy.useAction(() => write(name, text));
-  return { label: `Copy ${item}`, onCopy: activate, status };
+  function copy(item: string, text: string): t.KeyValue.Item.Copy {
+    const name = `${label} · ${Str.capitalize(item)}`;
+    return { label: `Copy ${item}`, write: () => props.write(name, text) };
+  }
 }
 
 type FooterProps = Props & {

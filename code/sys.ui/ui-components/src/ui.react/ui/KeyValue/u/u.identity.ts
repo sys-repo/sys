@@ -1,7 +1,9 @@
 import { Is, type t } from '../common.ts';
 
 export function keyOf(item: t.KeyValue.Item, index: number, duplicateIds: ReadonlySet<string>) {
-  return uniqueIdOf(item, duplicateIds) ?? index;
+  // React coerces numeric keys to strings. A slot must never inherit an explicit ID.
+  const id = uniqueIdOf(item, duplicateIds);
+  return id === undefined ? `slot:${index}` : `id:${id}`;
 }
 
 export function uniqueIdOf(item: t.KeyValue.Item, duplicateIds: ReadonlySet<string>) {

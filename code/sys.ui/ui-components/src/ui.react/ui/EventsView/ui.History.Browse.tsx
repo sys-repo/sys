@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { KeyValue } from '../KeyValue/mod.ts';
 import type { t } from './common.ts';
-import { CopyTable } from './ui.Copy.tsx';
 
 type Props = Pick<t.EventsView.Props, 'mono' | 'debug' | 'theme'> & {
   readonly rows: t.KeyValue.Item.Row[];
@@ -14,8 +13,9 @@ export function Browse({ rows, mono, debug, theme }: Props) {
   if (current && !model.current) setCurrent(undefined);
 
   return (
-    <CopyTable
-      rows={rows}
+    <KeyValue.UI
+      items={rows}
+      keySelectable={false}
       layout={{ kind: 'table', keyAlign: 'right', columnGap: 8 }}
       cursor={{ model, onChange: (e) => setCurrent(e.next.current) }}
       {...{ mono, debug, theme }}

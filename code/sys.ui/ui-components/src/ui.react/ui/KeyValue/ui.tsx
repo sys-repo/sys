@@ -15,6 +15,7 @@ import {
   toCursorBoundary,
 } from './ui.item/mod.ts';
 import { CursorArrivalStyles } from './ui.item/u.paint.tsx';
+import { Projection } from './ui.item/ui.Projection.tsx';
 import { ReorderList } from './ui/mod.ts';
 
 export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
@@ -45,7 +46,9 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     items,
     cursor: enabled && cursor?.entry !== false ? cursor : undefined,
   });
+  const currentCopy = React.useRef<t.CopyButton.Action['activate'] | null>(null);
   const cursorKeydown = toCursorKeyHandler({
+    currentCopy,
     items,
     cursor,
     enabled,
@@ -79,6 +82,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     layout,
     rootItems: items,
     cursor,
+    currentCopy,
     cursorCurrentFill: rootFocus.fill,
     cursorArrival,
     size,
@@ -112,15 +116,17 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
         cursorArrival={cursorArrival}
         cursorBoundary={cursorBoundary}
         cursorRootFocusHandlers={rootFocus.handlers}
-        renderItem={(item, boundary) => renderItemContent(item, renderContext, boundary)}
+        renderItem={(item, boundary) =>
+          renderItemContent(item, { ...renderContext, reorderItemId: item.id }, boundary)}
       />
     );
   }
 
+  const projection = toProjectionAnimation(props.animation, items);
   const elRows = renderItems(items, renderContext, {
     path: [],
     slots: dividers?.slots,
-    projection: toProjectionAnimation(props.animation, items),
+    projection: !!projection,
   });
 
   return (
@@ -133,6 +139,7 @@ export const KeyValue: React.FC<t.KeyValue.Props> = (props) => {
     >
       {cursorArrival && <CursorArrivalStyles />}
       {elRows}
+      {projection && <Projection root={cursorRootRef} {...projection} />}
     </div>
   );
 };

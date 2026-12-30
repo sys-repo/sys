@@ -389,7 +389,7 @@ describe('KeyValue.UI: cursor navigation', () => {
       model: { current: target('alpha') },
       onChange: (e) => changes.push(e),
     };
-    const copy = { label: 'Copy', onCopy: () => Promise.resolve() };
+    const copy = { label: 'Copy', write: () => Promise.resolve() };
     const childItems = [{ ...row('alpha'), v: <button type='button'>Child</button> }];
     const items = [
       { ...row('alpha'), copy, v: <KeyValue.UI items={childItems} cursor={cursor} /> },

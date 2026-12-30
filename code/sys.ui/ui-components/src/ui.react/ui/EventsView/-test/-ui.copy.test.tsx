@@ -8,7 +8,8 @@ import {
   it,
   TestReact,
 } from '../../../-test.ts';
-import { commandKey, keydown } from '../../KeyValue/-test/u.fixture.keyboard.ts';
+import { mouse, touch } from '../../Button/-test/u.fixture.ts';
+import { commandKey, keydown, keyup } from '../../KeyValue/-test/u.fixture.keyboard.ts';
 import { Schedule, type t } from '../common.ts';
 import { controls, recordClipboard } from './u.fixture.copy.ts';
 import {
@@ -122,6 +123,80 @@ describe('EventsView Copy', () => {
     expect(clipboard.writes).to.be.empty;
   });
 
+  const presses = [
+    {
+      input: 'mouse',
+      down: (el: HTMLElement) => mouse(el, 'mousedown'),
+      up: (el: HTMLElement) => mouse(el, 'mouseup'),
+    },
+    {
+      input: 'touch',
+      down: (el: HTMLElement) => touch(el, 'touchstart'),
+      up: (el: HTMLElement) => touch(el, 'touchend'),
+    },
+    {
+      input: 'Space',
+      down: (el: HTMLElement) => keydown(el, ' '),
+      up: (el: HTMLElement) => keyup(el, ' '),
+    },
+  ];
+  for (const { input, down, up } of presses) {
+    it(`Copy all → replacing a snapshot retires a held ${input} press, not the count`, async () => {
+      const writes: string[] = [];
+      const { Host, replace } = changingItems(EventsView.UI, {
+        items: [older],
+        copy(request) {
+          if (request.scope === 'all') writes.push(request.items[0].key);
+          return Promise.resolve();
+        },
+      });
+      using res = await TestReact.render(<Host />);
+      const { button } = controls(res.container);
+      const original = button(all);
+      const count = button(number.format(1));
+      const summary = count.closest<HTMLElement>(cursorRoot)!;
+      act(() => original.focus());
+      down(original);
+      await replace([newer]);
+      const replacement = button(all);
+      up(replacement);
+      expect(writes).to.be.empty;
+      expect(replacement).not.to.equal(original);
+      expect(document.activeElement).to.equal(summary);
+      act(() => replacement.focus());
+      down(replacement);
+      up(replacement);
+      await act(() => Schedule.micro());
+      expect(writes).to.eql(['newer']);
+      act(() => count.focus());
+      await replace([newer, appended]);
+      expect(button(number.format(2))).to.equal(count);
+      expect(document.activeElement).to.equal(count);
+    });
+  }
+
+  it('Copy all retires → keep focus moved by the host during replacement', async () => {
+    const { Host, replace } = changingItems(EventsView.UI, {
+      items: [older],
+      copy: () => Promise.resolve(),
+      renderItem: (event) => (
+        <button
+          type='button'
+          ref={(el) => {
+            if (event === newer) el?.focus();
+          }}
+        >
+          Inspect
+        </button>
+      ),
+    });
+    using res = await TestReact.render(<Host />);
+    const { button } = controls(res.container);
+    act(() => button(all).focus());
+    await replace([newer]);
+    expect(document.activeElement).to.equal(button('Inspect'));
+  });
+
   it('replace a keyless occurrence mid-press → retire the gesture and return focus to history', async () => {
     const calls: string[] = [];
     const { Host, replace } = changingItems(EventsView.UI, {
@@ -176,11 +251,11 @@ describe('EventsView Copy', () => {
     await act(() => original.event.resolve());
     expect(status(all)).to.eql('');
     expect(status(occurrence(1))).to.eql('');
+    await act(() => original.all.resolve());
+    expect(status(all)).to.eql('');
     await act(() => next.all.reject(new Error('Refused')));
     expect(status(all)).to.eql('Copy failed');
     expect(status(occurrence(1))).to.eql('');
-    await act(() => original.all.resolve());
-    expect(status(all)).to.eql('Copy failed');
     await act(() => next.event.resolve());
     expect(status(all)).to.eql('Copy failed');
     expect(status(occurrence(1))).to.eql('Copied');

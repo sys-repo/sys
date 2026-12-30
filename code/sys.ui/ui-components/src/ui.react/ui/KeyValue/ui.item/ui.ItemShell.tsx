@@ -1,8 +1,7 @@
-import type React from 'react';
-import { css, D, DataAttr, Motion, type t } from '../common.ts';
+import { css, D, DataAttr, type t } from '../common.ts';
 import type { CursorArrivalCue } from '../m.Cursor/u/use.arrival.ts';
 import type { Boundary as CursorBoundary } from '../m.Cursor/u/u.render.ts';
-import { isRow, type ProjectionAnimationModel, toCssSize, toLayout } from '../u/mod.ts';
+import { isRow, toCssSize, toLayout } from '../u/mod.ts';
 import { itemPaintProps } from './u.paint.tsx';
 import { type DividerSlot, splitsRowGap, toLayoutRowGap } from './u.dividers.ts';
 
@@ -15,9 +14,6 @@ type Shell = {
   divider?: DividerSlot;
   fg: t.Color.Theme['fg'];
 };
-
-type P = Shell & { children?: t.ReactNode };
-type ProjectionP = P & { projection: ProjectionAnimationModel };
 
 /** Apply the same boundary and paint to static, projection and reorder items. */
 export function itemShellProps(p: Shell) {
@@ -33,21 +29,6 @@ export function itemShellProps(p: Shell) {
     onClick: cursor?.onClick,
   };
 }
-
-export const ItemShell: React.FC<P> = (props) => (
-  <div {...itemShellProps(props)}>{props.children}</div>
-);
-
-export const ProjectionItemShell: React.FC<ProjectionP> = (props) => (
-  <Motion.div
-    layout='position'
-    transition={props.projection.transition}
-    {...{ [DataAttr.projection]: 'direct-child' }}
-    {...itemShellProps(props)}
-  >
-    {props.children}
-  </Motion.div>
-);
 
 function itemShellClass(
   item: t.KeyValue.Item,
