@@ -72,6 +72,59 @@ describe('KeyValue.Switches: cursor Space action', () => {
     });
   }
 
+  for (const override of [false, true]) {
+    it(`${override ? 'row override' : 'root fallback'} → label, switch and cursor Space`, async () => {
+      type Args = t.KeyValueSwitches.Item.Toggle.Args;
+      const rootToggles: Args[] = [];
+      const rowToggles: Args[] = [];
+      const row: t.KeyValueSwitches.Row = {
+        id: 'bravo',
+        label: 'Nested Bravo',
+        value: true,
+        onToggle: override ? (e) => rowToggles.push(e) : undefined,
+      };
+      using view = await TestReact.render(
+        <Switches.UI
+          cursor={{ model: { current }, onChange() {} }}
+          onToggle={(e) => rootToggles.push(e)}
+          items={[
+            { id: 'bravo' },
+            { id: 'before-group' },
+            { kind: 'hr' },
+            { id: 'group', kind: 'group', items: [{ kind: 'hr' }, row] },
+          ]}
+        />,
+      );
+
+      const controls = within(view.container);
+      const label = controls.getByText('Nested Bravo');
+      const button = controls.getByRole('switch', { name: 'Nested Bravo' });
+      act(() => DomMock.Mouse.click(label, { detail: 1 }));
+      act(() => DomMock.Mouse.click(button, { detail: 1 }));
+      const root = focusRoot(view.container);
+      expect(keydown(root, ' ').defaultPrevented).to.be.true;
+      expect(keydown(root, ' ', { repeat: true }).defaultPrevented).to.be.true;
+
+      const toggles = override ? rowToggles : rootToggles;
+      expect(override ? rootToggles : rowToggles).to.be.empty;
+      expect(toggles.map((e) => e.source.kind)).to.eql(['pointer', 'pointer', 'cursor-keyboard']);
+      expect(toggles[0].synthetic?.target).to.equal(label);
+      expect(toggles[1].synthetic?.target).to.equal(button);
+      expect(toggles[2].synthetic).to.be.undefined;
+      for (const e of toggles) {
+        expect(e.item).to.equal(row);
+        expect(e.index).to.equal(1);
+        expect(e.current).to.be.true;
+        expect(e.next).to.be.false;
+        expect(e.command).to.eql({
+          name: 'keyvalue-switches:toggle',
+          payload: { target: current, next: false },
+        });
+      }
+      expect(button.getAttribute('aria-checked')).to.equal('true'); // The host refused the request.
+    });
+  }
+
   it('keeps the toggled value with the current switch after keyboard reorder', async () => {
     function Probe() {
       const [items, setItems] = useState([
@@ -84,7 +137,8 @@ describe('KeyValue.Switches: cursor Space action', () => {
       return (
         <Switches.UI
           cursor={{ model: { current: { path: ['alpha'] } }, onChange() {} }}
-          items={items.map((item) => ({ ...item, onToggle }))}
+          items={items}
+          onToggle={onToggle}
           reorder={{
             onChange(e) {
               setItems(e.next.map(({ id }) => items.find((row) => row.id === id)!));
@@ -166,22 +220,29 @@ describe('KeyValue.Switches: cursor Space action', () => {
     expect(toggles).to.be.empty;
   });
 
-  it('does not toggle disabled rows or rows without handlers', async () => {
-    const toggles: string[] = [];
-    for (const id of ['alpha', 'bravo']) {
+  for (const blockedBy of ['disabled row', 'disabled table', 'missing handler'] as const) {
+    it(`${blockedBy} → no toggle, but the current row still owns Space`, async () => {
+      const toggles: string[] = [];
+      const onToggle: t.KeyValueSwitches.Item.Toggle.Handler = (e) => toggles.push(e.item.id);
       using view = await TestReact.render(
         <Switches.UI
-          cursor={{ model: { current: { path: [id] } }, onChange() {} }}
-          items={[
-            { id: 'alpha', enabled: false, onToggle: (e) => toggles.push(e.item.id) },
-            { id: 'bravo' },
-          ]}
+          cursor={{ model: { current: { path: ['alpha'] } }, onChange() {} }}
+          enabled={blockedBy !== 'disabled table'}
+          onToggle={blockedBy === 'missing handler' ? undefined : onToggle}
+          items={[{ id: 'alpha', enabled: blockedBy !== 'disabled row' }]}
         />,
       );
+      const controls = within(view.container);
+      const label = controls.getByText('alpha');
+      const button = controls.getByRole<HTMLButtonElement>('switch', { name: 'alpha' });
+      expect(label.getAttribute('aria-disabled')).to.equal('true');
+      expect(button.disabled).to.be.true;
+      act(() => DomMock.Mouse.click(label, { detail: 1 }));
+      act(() => DomMock.Mouse.click(button, { detail: 1 }));
       expect(keydown(focusRoot(view.container), ' ').defaultPrevented).to.be.true;
-    }
-    expect(toggles).to.be.empty;
-  });
+      expect(toggles).to.be.empty;
+    });
+  }
 
   it('does not add generic activation behavior to KeyValue.UI', async () => {
     const activations: string[] = [];

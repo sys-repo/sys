@@ -1,4 +1,3 @@
-import React from 'react';
 import { Color, css, type t } from './common.ts';
 import { Switches } from '../mod.ts';
 
@@ -8,8 +7,6 @@ export type SampleValues = Record<string, boolean>;
 type SampleRow = Omit<t.KeyValueSwitches.Row, 'value' | 'onToggle'>;
 type SampleGroup = Omit<t.KeyValueSwitches.Group, 'items'> & { items: SampleItem[] };
 type SampleItem = SampleRow | t.KeyValue.Item.Hr | SampleGroup;
-type ToggleHandler = t.KeyValueSwitches.Item.Toggle.Handler;
-type SampleOptions = { values?: SampleValues; onToggle?: ToggleHandler };
 
 const Styles = {
   customLabel: css({
@@ -42,11 +39,11 @@ const descriptors: Record<SampleKind, readonly SampleItem[]> = {
   mixed: [
     {
       id: 'custom',
-      label: <div className={Styles.customLabel.class}>{'custom label element'}</div>,
+      label: <div className={Styles.customLabel.class}>custom label element</div>,
     },
     {
       id: 'large',
-      label: <div>{'here - look, a large switch'}</div>,
+      label: <div>here - look, a large switch</div>,
       switch: { height: 18, width: 34 },
     },
     { id: 'mixed-divider', kind: 'hr', y: [8, 8] },
@@ -60,8 +57,8 @@ const descriptors: Record<SampleKind, readonly SampleItem[]> = {
       id: 'multiline',
       label: (
         <div>
-          <div>{'multi-line label row'}</div>
-          <div>{'second label line'}</div>
+          <div>multi-line label row</div>
+          <div>second label line</div>
         </div>
       ),
     },
@@ -94,27 +91,17 @@ export const SAMPLE = {
     return [...descriptors[sample ?? 'basic']];
   },
 
-  items(sample?: SampleKind, options: SampleOptions = {}): t.KeyValueSwitches.Item[] {
-    return SAMPLE.withValues(SAMPLE.source(sample), options);
-  },
-
   withValues(
     items: readonly t.KeyValueSwitches.Item[],
-    options: SampleOptions = {},
+    values?: SampleValues,
   ): t.KeyValueSwitches.Item[] {
-    const values: SampleValues = { ...defaultValues, ...options.values };
-    const onToggle = options.onToggle;
-
-    return items.map((item) => {
+    const resolved: SampleValues = { ...defaultValues, ...values };
+    const project = (item: t.KeyValueSwitches.Item): t.KeyValueSwitches.Item => {
       if (Switches.Is.hr(item)) return item;
-      if (Switches.Is.group(item)) {
-        return { ...item, items: SAMPLE.withValues(item.items, options) };
-      }
-
-      const row: t.KeyValueSwitches.Row = { ...item, value: values[item.id] ?? false };
-      if (onToggle) row.onToggle = onToggle;
-      return row;
-    });
+      if (Switches.Is.group(item)) return { ...item, items: item.items.map(project) };
+      return { ...item, value: resolved[item.id] ?? false };
+    };
+    return items.map(project);
   },
 
   reorder(

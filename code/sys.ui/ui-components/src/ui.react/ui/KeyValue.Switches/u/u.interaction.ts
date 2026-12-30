@@ -3,13 +3,12 @@ import { isCursorEntryClick } from '../../KeyValue/m.Cursor/u/u.event.ts';
 
 type CursorOptions = Pick<t.KeyValue.Cursor.Props, 'enabled' | 'entry'>;
 
-type ToggleArgsInput = {
+type ToggleInput = {
   readonly item: t.KeyValueSwitches.Row;
   readonly index: number;
   readonly enabled?: boolean;
-  readonly target: t.KeyValue.Cursor.Target;
-  readonly source: t.KeyValueSwitches.Item.Toggle.Source;
-  readonly next?: boolean;
+  readonly target?: t.KeyValue.Cursor.Target;
+  readonly onToggle?: t.KeyValueSwitches.Item.Toggle.Handler;
 };
 
 /** Row-local switch interaction shared by label and value-side control. */
@@ -19,58 +18,40 @@ export type SwitchRowInteraction = {
   toggle(synthetic: t.ReactMouseEvent, next?: boolean): void;
 };
 
-/** Build the single toggle action for one KeyValue.Switches row. */
-export function toInteraction(
-  item: t.KeyValueSwitches.Row,
-  index: number,
-  enabled?: boolean,
-  cursor?: CursorOptions,
-  target: t.KeyValue.Cursor.Target = { path: [item.id] },
-): SwitchRowInteraction {
-  const value = Boolean(item.value);
-  const isEnabled = (enabled ?? true) && (item.enabled ?? true) && Boolean(item.onToggle);
-
+/** Adapt the bound row toggle to clicks on the label or switch. */
+export function toInteraction(input: ToggleInput, cursor?: CursorOptions): SwitchRowInteraction {
+  const { value, toggle } = bindToggle(input);
   return {
     value,
-    enabled: isEnabled,
-    toggle(synthetic, next = !value) {
-      if (!isEnabled || synthetic.defaultPrevented) return;
+    enabled: toggle !== undefined,
+    toggle(synthetic, next) {
+      if (!toggle || synthetic.defaultPrevented) return;
       if (isCursorEntryIntent(synthetic, cursor)) return;
-      const args = toToggleArgs({
-        item,
-        index,
-        enabled,
-        target,
-        next,
-        source: { kind: 'pointer', event: synthetic },
-      });
-      if (args) item.onToggle?.(args);
+      toggle({ kind: 'pointer', event: synthetic }, next);
     },
   };
 }
 
-export function toToggleArgs(
-  input: ToggleArgsInput,
-): t.KeyValueSwitches.Item.Toggle.Args | undefined {
-  const current = Boolean(input.item.value);
-  const next = input.next ?? !current;
-  const isEnabled = (input.enabled ?? true) && (input.item.enabled ?? true) &&
-    Boolean(input.item.onToggle);
-  if (!isEnabled) return undefined;
+/** Resolve eligibility and bind the same toggle intent for every activation source. */
+export function bindToggle(input: ToggleInput) {
+  const { item, index, enabled, onToggle: rootOnToggle, target = { path: [item.id] } } = input;
+  const value = Boolean(item.value);
+  const handler = item.onToggle ?? rootOnToggle;
+  if (enabled === false || item.enabled === false || !handler) return { value, toggle: undefined };
 
-  const command: t.KeyValueSwitches.Item.Toggle.Command = {
-    name: 'keyvalue-switches:toggle',
-    payload: { target: input.target, next },
-  };
-  const synthetic = input.source.kind === 'pointer' ? input.source.event : undefined;
   return {
-    current,
-    next,
-    item: input.item,
-    index: input.index,
-    command,
-    source: input.source,
-    synthetic,
+    value,
+    toggle(source: t.KeyValueSwitches.Item.Toggle.Source, next = !value) {
+      handler({
+        current: value,
+        next,
+        item,
+        index,
+        command: { name: 'keyvalue-switches:toggle', payload: { target, next } },
+        source,
+        synthetic: source.kind === 'pointer' ? source.event : undefined,
+      });
+    },
   };
 }
 

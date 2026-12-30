@@ -4,34 +4,31 @@ import { SwitchValue } from '../ui.Switch.tsx';
 import { type SwitchRowInteraction, toInteraction } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';
 
-type ToItemsRenderOptions = t.KeyValueSwitches.ToItems.Options & {
-  cursor?: t.KeyValue.Cursor.Props;
-  labelIdScope: string;
-};
-type ToItemsInternalOptions = t.KeyValueSwitches.ToItems.Options & {
-  cursor?: t.KeyValue.Cursor.Props;
+type InteractionOptions = Pick<t.KeyValueSwitches.Props, 'cursor' | 'onToggle'>;
+type RenderOptions = t.KeyValueSwitches.ToItems.Options & InteractionOptions;
+type ToItemsRenderOptions = RenderOptions & { labelIdScope: string };
+type ToItemsInternalOptions = RenderOptions & {
   labelIdScope?: string;
   path?: readonly number[];
   targetPath?: t.ObjectPath;
 };
-type ToItemInternalOptions = t.KeyValueSwitches.ToItem.Options & {
-  cursor?: t.KeyValue.Cursor.Props;
+type ToItemInternalOptions = t.KeyValueSwitches.ToItem.Options & InteractionOptions & {
   labelId?: string;
   target?: t.KeyValue.Cursor.Target;
 };
 
-/** Convert one switch input into a KeyValue row. */
+/** Convert one switch input into a KeyValue row using only public conversion options. */
 export const toItem: t.KeyValueSwitches.ToItem = (item, options = {}) => {
-  return toItemInternal(item, options);
+  const { enabled, theme, switch: switchOptions, index } = options;
+  return toItemInternal(item, { enabled, theme, switch: switchOptions, index });
 };
 
 function toItemInternal(
   item: t.KeyValueSwitches.Row,
   options: ToItemInternalOptions = {},
 ): t.KeyValue.Item.Row {
-  const index = options.index ?? 0;
-  const interaction = toInteraction(item, index, options.enabled, options.cursor, options.target);
-  const labelId = options.labelId;
+  const { enabled, cursor, onToggle, labelId, target, index = 0 } = options;
+  const interaction = toInteraction({ item, index, enabled, target, onToggle }, cursor);
 
   return {
     id: item.id,
@@ -85,9 +82,10 @@ const SwitchLabel: t.FC<SwitchLabelProps> = (props) => {
   );
 };
 
-/** Convert switch inputs into KeyValue items. */
+/** Convert switch inputs into KeyValue items using only public conversion options. */
 export const toItems: t.KeyValueSwitches.ToItems = (items = [], options = {}) => {
-  return toItemsInternal(items, options);
+  const { enabled, theme, switch: switchOptions } = options;
+  return toItemsInternal(items, { enabled, theme, switch: switchOptions });
 };
 
 /** Convert switch inputs for the render-owned `Switches.UI` surface. */
@@ -133,6 +131,7 @@ function toItemsInternal(
       theme: options.theme,
       switch: options.switch,
       cursor: options.cursor,
+      onToggle: options.onToggle,
       index,
       labelId,
       target: { path: itemTargetPath },

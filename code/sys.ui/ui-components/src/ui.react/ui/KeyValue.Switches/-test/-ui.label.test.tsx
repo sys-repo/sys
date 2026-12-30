@@ -239,6 +239,28 @@ describe('KeyValue.Switches: label interaction', () => {
     await Promise.resolve();
   });
 
+  for (const convert of ['toItem', 'toItems'] as const) {
+    it(`${convert} → extra options do not give a handlerless row a toggle`, async () => {
+      const received: boolean[] = [];
+      const options = { enabled: true, onToggle: (next: boolean) => received.push(next) };
+      const row = { id: 'read-only', label: 'Read-only switch' };
+      const items = convert === 'toItem'
+        ? [KeyValue.Switches.toItem(row, options)]
+        : KeyValue.Switches.toItems([row], options);
+      using view = await TestReact.render(<KeyValue.UI items={items} />);
+      const content = within(view.container);
+      const label = content.getByText(row.label);
+      const button = content.getByRole<HTMLButtonElement>('switch', { name: row.label });
+
+      act(() => DomMock.Mouse.click(label, { detail: 1 }));
+      act(() => button.click());
+
+      expect(received).to.be.empty;
+      expect(button.disabled).to.be.true;
+      expect(label.getAttribute('aria-disabled')).to.equal('true');
+    });
+  }
+
   it('does not toggle disabled labels or rows without handlers', async () => {
     const events: string[] = [];
     const res = await TestReact.render(

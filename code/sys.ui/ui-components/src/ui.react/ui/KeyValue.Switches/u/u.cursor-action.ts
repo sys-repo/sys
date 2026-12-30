@@ -1,7 +1,7 @@
 import { DataAttr, Is, type t } from '../common.ts';
 import { isCursorRootFocused } from '../../KeyValue/m.Cursor/u/u.dom.ts';
 import { isRowTarget, target as toTarget } from '../../KeyValue/m.Cursor/u/u.resolve.ts';
-import { toToggleArgs } from './u.interaction.ts';
+import { bindToggle } from './u.interaction.ts';
 import { SwitchesIs } from './u.is.ts';
 
 type ResolveResult = {
@@ -15,6 +15,7 @@ export function toggleCursorSpace(args: {
   readonly items?: readonly t.KeyValueSwitches.Item[];
   readonly enabled?: boolean;
   readonly cursor?: t.KeyValue.Cursor.Props;
+  readonly onToggle?: t.KeyValueSwitches.Item.Toggle.Handler;
 }): boolean {
   const { event, cursor } = args;
   if (event.defaultPrevented || event.nativeEvent.isComposing) return false;
@@ -30,14 +31,8 @@ export function toggleCursorSpace(args: {
   if (!match) return false;
   if (event.repeat) return true; // Keep Space owned without issuing another toggle.
 
-  const toggle = toToggleArgs({
-    item: match.item,
-    index: match.index,
-    enabled: args.enabled,
-    target: match.target,
-    source: { kind: 'cursor-keyboard', event },
-  });
-  if (toggle) match.item.onToggle?.(toggle);
+  const { toggle } = bindToggle({ ...match, enabled: args.enabled, onToggle: args.onToggle });
+  toggle?.({ kind: 'cursor-keyboard', event });
   return true;
 }
 

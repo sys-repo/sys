@@ -12,10 +12,7 @@ export default Spec.describe(D.displayName, (e) => {
   function Root() {
     const v = Signal.toObject(p);
     const currentItems = p.items.value ?? SAMPLE.source(v.sample);
-    const items = SAMPLE.withValues(currentItems, {
-      values: v.values,
-      onToggle: (e) => (p.values.value = { ...p.values.value, [e.item.id]: e.next }),
-    });
+    const items = SAMPLE.withValues(currentItems, v.values);
 
     const onReorder: t.KeyValue.Reorder.ChangeHandler = (e) => {
       p.items.value = SAMPLE.reorder(currentItems, e.next);
@@ -38,13 +35,14 @@ export default Spec.describe(D.displayName, (e) => {
           theme={v.theme}
           enabled={v.enabled}
           reorder={v.reorder ? { onChange: onReorder } : undefined}
+          items={items}
           cursor={{
             enabled: v.cursor.enabled,
             arrival: v.cursor.arrival,
             model: v.cursor.model,
             onChange: (e) => p.cursor.model.value = e.next,
           }}
-          items={items}
+          onToggle={(e) => (p.values.value = { ...p.values.value, [e.item.id]: e.next })}
         />
       </div>
     );

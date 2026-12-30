@@ -21,6 +21,8 @@ export declare namespace KeyValueSwitches {
     items?: Item[];
     /** Default switch options for every row; item options override these. */
     switch?: Item.SwitchOptions;
+    /** Receive toggle requests from rows without their own handler. Set the row's value to accept. */
+    onToggle?: Item.Toggle.Handler;
   };
 
   /** Ordered switch item input mapped into `KeyValue` items. */
@@ -44,7 +46,7 @@ export declare namespace KeyValueSwitches {
     label?: t.ReactNode;
     /** Current switch value. */
     value?: boolean;
-    /** A switch also requires an enabled table and an `onToggle` handler. */
+    /** A switch also requires an enabled table and a row or table `onToggle` handler. */
     enabled?: boolean;
     /** Native tooltip for the switch control. */
     tooltip?: string;
@@ -56,7 +58,7 @@ export declare namespace KeyValueSwitches {
     x?: t.KeyValue.Item.Row['x'];
     /** Vertical spacing forwarded to the underlying `KeyValue` row. */
     y?: t.KeyValue.Item.Row['y'];
-    /** Set `value` to `e.next` to accept the change. */
+    /** Overrides the table handler. Set `value` to `e.next` to accept the change. */
     onToggle?: Item.Toggle.Handler;
   };
 

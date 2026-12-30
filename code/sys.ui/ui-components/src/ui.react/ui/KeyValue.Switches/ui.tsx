@@ -6,7 +6,7 @@ import { toItemsForRender } from './u/u.items.tsx';
 import { toSwitchLayout } from './u/u.layout.ts';
 
 export const Switches: t.FC<t.KeyValueSwitches.Props> = (props) => {
-  const { items, switch: switchOptions, layout, cursor, ...keyValueProps } = props;
+  const { items, onToggle, switch: switchOptions, layout, cursor, ...keyValueProps } = props;
   const theme = Color.theme(props.theme);
   const labelIdScope = useId();
   const resolvedLayout = toSwitchLayout(layout);
@@ -15,7 +15,7 @@ export const Switches: t.FC<t.KeyValueSwitches.Props> = (props) => {
     <div
       style={{ display: 'contents' }}
       onKeyDown={(event) => {
-        if (toggleCursorSpace({ event, items, enabled: props.enabled, cursor })) {
+        if (toggleCursorSpace({ event, items, enabled: props.enabled, cursor, onToggle })) {
           event.preventDefault();
         }
       }}
@@ -30,6 +30,7 @@ export const Switches: t.FC<t.KeyValueSwitches.Props> = (props) => {
           theme: theme.name,
           switch: switchOptions,
           cursor,
+          onToggle,
           labelIdScope,
         })}
       />
