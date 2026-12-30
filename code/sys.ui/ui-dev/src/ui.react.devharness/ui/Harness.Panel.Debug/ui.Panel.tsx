@@ -74,6 +74,8 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
       display: 'grid',
       gridTemplateColumns: 'minmax(0, 1fr)',
       gridTemplateRows: 'minmax(0, 1fr)',
+      // Blank clicks keep Tab and Escape local to DEBUG. Only controls draw a focus ring.
+      outline: 'none',
       // Keep the pointer inside the stationary edge through travel and overshoot.
       pointerEvents: revealed ? 'auto' : undefined,
       // Keep the right edge opaque for the few pixels the drawer travels past open.
@@ -131,7 +133,7 @@ export const DebugPanel: React.FC<DebugPanelProps> = (props) => {
     <div className={styles.clip.class}>
       <motion.div
         ref={reveal.region}
-        tabIndex={revealed ? -1 : undefined}
+        tabIndex={placement === 'docked' || revealed ? -1 : undefined}
         style={{ filter: travel.filter }}
         data-component={`${D.displayName}.Edge`}
         className={styles.edge.class}
